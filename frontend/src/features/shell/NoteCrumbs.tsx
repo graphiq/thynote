@@ -2,9 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { Notes, type notes } from '../../lib/api';
 import { focusOnMount } from '../../lib/focus';
 import { pretty } from '../../lib/format';
-import { current, filedBy, moveCurrent, saveState, suggestion } from '../../state/notes';
+import { current, declineSuggestion, filedBy, moveCurrent, saveState, suggestion } from '../../state/notes';
 import { Icon } from '../../ui/Icon';
-
 
 /**
  * The open note's place and state, in the top bar so the page holds only
@@ -18,11 +17,16 @@ export function NoteCrumbs() {
   return (
     <div class="crumbs">
       <FolderPicker folder={note.folder} filed={!!filedBy.value} />
-      {offer && !note.folder && (
-        <button class="crumb-offer" onClick={() => moveCurrent(offer.folder)}>
-          <Icon name="folder" size={14} />
-          File in {pretty(offer.folder)}?
-        </button>
+      {offer && (
+        <span class="crumb-offer">
+          <button class="crumb-offer-main" onClick={() => moveCurrent(offer.folder)}>
+            <Icon name="folder" size={14} />
+            File in {pretty(offer.folder)}?
+          </button>
+          <button class="crumb-offer-x" title="Keep it unfiled" aria-label="Keep it unfiled" onClick={() => declineSuggestion(note.id)}>
+            <Icon name="close" size={12} />
+          </button>
+        </span>
       )}
       <SaveState />
     </div>

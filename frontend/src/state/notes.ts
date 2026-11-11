@@ -1,9 +1,10 @@
 // The open note and its save lifecycle. The editor owns the document; this
 // module only asks for the body when it's actually time to save, so typing
 // never serialises the document or re-renders anything.
-import { batch, signal } from '@preact/signals';
+import { batch, computed, signal } from '@preact/signals';
 import { Notes, message, on, type notes, type schedule } from '../lib/api';
 import { pretty } from '../lib/format';
+import { activeContext } from './context';
 import { toast } from './feedback';
 import { go } from './ui';
 
@@ -14,8 +15,26 @@ export const title = signal('');
 export const saveState = signal<SaveState>('saved');
 /** Set when a new note was filed automatically from the schedule. */
 export const filedBy = signal<schedule.Context | null>(null);
-/** Offer to file an unfiled note into the current context. */
-export const suggestion = signal<schedule.Context | null>(null);
+
+/** Notes the user chose to keep unfiled this session (undo, remove, dismiss). */
+const declined = signal<Set<string>>(new Set());
+
+/**
+ * Offer to file the open note into what's happening now. Live: it appears
+ * however the note was made, and as soon as a block starts, unless the
+ * user already said no for this note.
+ */
+export const suggestion = computed(() => {
+  const n = current.value;
+  const ctx = activeContext.value;
+  if (!n || n.folder || !ctx || declined.value.has(n.id)) return null;
+  return ctx;
+});
+
+/** Keep this note unfiled; stop offering. */
+export function declineSuggestion(id: string) {
+  declined.value = new Set(declined.peek()).add(id);
+}
 
 const SAVE_DELAY = 600;
 let getBody: (() => string) | null = null;
@@ -104,7 +123,6 @@ function show(n: notes.Note, filed: schedule.Context | null = null) {
     title.value = n.title;
     saveState.value = 'saved';
     filedBy.value = filed;
-    suggestion.value = null;
   });
   go('note');
 }
@@ -114,7 +132,6 @@ export async function openNote(id: string) {
   await flush();
   try {
     show(await Notes.Get(id));
-    suggestion.value = await Notes.Suggestion(id);
   } catch (e) {
     toast(message(e));
   }
@@ -160,8 +177,10 @@ export async function moveCurrent(folder: string) {
     await Notes.Move(n.id, folder);
     batch(() => {
       current.value = { ...n, folder } as notes.Note;
-      suggestion.value = null;
-      if (!folder) filedBy.value = null;
+      if (!folder) {
+        filedBy.value = null;
+        declineSuggestion(n.id); // unfiled on purpose: don't offer it straight back
+      }
     });
   } catch (e) {
     toast(message(e));

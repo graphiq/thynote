@@ -36,7 +36,7 @@ func main() {
 		Title:            "thynote",
 		Width:            960,
 		Height:           640,
-		MinWidth:         480,
+		MinWidth:         680,
 		MinHeight:        360,
 		AssetServer:      &assetserver.Options{Assets: assets, Middleware: a.MediaMiddleware},
 		BackgroundColour: bg,

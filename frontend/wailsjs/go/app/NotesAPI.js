@@ -53,7 +53,3 @@ export function Restore(arg1) {
 export function Save(arg1, arg2, arg3) {
   return window['go']['app']['NotesAPI']['Save'](arg1, arg2, arg3);
 }
-
-export function Suggestion(arg1) {
-  return window['go']['app']['NotesAPI']['Suggestion'](arg1);
-}

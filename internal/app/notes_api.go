@@ -97,13 +97,3 @@ func (n *NotesAPI) DeleteFolder(name string) error {
 func (n *NotesAPI) Folders() ([]notes.Folder, error) {
 	return n.a.notes.Folders(n.a.ctx)
 }
-
-// Suggestion offers to file an unfiled note into the current context,
-// e.g. reopening a stray note during "Data Structures".
-func (n *NotesAPI) Suggestion(id string) (*schedule.Context, error) {
-	note, err := n.a.notes.Get(n.a.ctx, id)
-	if err != nil || note.Folder != "" {
-		return nil, err
-	}
-	return n.a.schedule.Active(n.a.ctx)
-}

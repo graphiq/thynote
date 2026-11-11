@@ -37,7 +37,7 @@ function Panel() {
             }}
           />
         </label>
-        <button class="icon-btn" title="New note" onClick={() => void newNote('')}>
+        <button class="icon-btn" title="New note (filed by what you're doing now)" onClick={() => void newNote()}>
           <Icon name="write" size={16} />
         </button>
         <button class="icon-btn" title="New folder" onClick={() => (editing.value = { kind: 'new', parent: '' })}>
