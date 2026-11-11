@@ -1,16 +1,36 @@
 import type { ComponentChildren } from 'preact';
+import type { agent } from '../../lib/api';
+import { openNote } from '../../state/notes';
+import { linker } from './noteLinks';
+
+type Linker = ReturnType<typeof linker>;
 
 // Minimal, safe rendering of model output: paragraphs, bullet lists,
-// **bold** and `code`. No HTML injection: everything is JSX text.
-function inline(s: string): ComponentChildren[] {
+// **bold** and `code`. No HTML injection: everything is JSX text. Titles of
+// notes the assistant touched become links.
+function inline(s: string, links: Linker): ComponentChildren[] {
   return s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{linked(part.slice(2, -2), links)}</strong>;
     if (part.startsWith('`') && part.endsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>;
-    return part;
+    return linked(part, links);
   });
 }
 
-export function RichText({ text }: { text: string }) {
+function linked(text: string, links: Linker): ComponentChildren {
+  if (!links) return text;
+  return links.split(text).map((piece, i) =>
+    typeof piece === 'string' ? (
+      piece
+    ) : (
+      <button key={i} class="note-link" title="Open note" onClick={() => void openNote(piece.id)}>
+        {piece.title}
+      </button>
+    ),
+  );
+}
+
+export function RichText({ text, refs }: { text: string; refs?: agent.Ref[] }) {
+  const links = linker(refs);
   const blocks: ComponentChildren[] = [];
   let list: string[] = [];
   const flush = () => {
@@ -18,7 +38,7 @@ export function RichText({ text }: { text: string }) {
       blocks.push(
         <ul key={blocks.length}>
           {list.map((l, i) => (
-            <li key={i}>{inline(l)}</li>
+            <li key={i}>{inline(l, links)}</li>
           ))}
         </ul>,
       );
@@ -35,7 +55,15 @@ export function RichText({ text }: { text: string }) {
     flush();
     if (!line) continue;
     const heading = line.match(/^#{1,4}\s+(.*)$/);
-    blocks.push(heading ? <p key={blocks.length}><strong>{inline(heading[1])}</strong></p> : <p key={blocks.length}>{inline(line)}</p>);
+    blocks.push(
+      heading ? (
+        <p key={blocks.length}>
+          <strong>{inline(heading[1], links)}</strong>
+        </p>
+      ) : (
+        <p key={blocks.length}>{inline(line, links)}</p>
+      ),
+    );
   }
   flush();
   return <div class="rich">{blocks}</div>;

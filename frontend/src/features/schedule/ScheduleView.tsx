@@ -4,7 +4,9 @@ import { Schedule, message, type schedule } from '../../lib/api';
 import { clock, day } from '../../lib/time';
 import { refreshContext } from '../../state/context';
 import { confirm, toast } from '../../state/feedback';
+import { pretty } from '../../lib/format';
 import { Icon } from '../../ui/Icon';
+import { Ring } from '../../ui/Ring';
 import { BlockForm } from './BlockForm';
 import { WeekBlocks } from './WeekBlocks';
 import './schedule.css';
@@ -31,7 +33,7 @@ export function ScheduleView() {
       const res = await Schedule.ImportCalendar();
       if (!res) return;
       const skipped = res.skippedAllDay ? `, ${res.skippedAllDay} all-day skipped` : '';
-      toast(`Imported ${res.source}: ${res.events} events${skipped}`, { tone: 'state' });
+      toast(`Imported ${res.source}: ${res.events} events${skipped}`, { tone: 'state', icon: 'calendar' });
       void load();
     } catch (e) {
       toast(message(e));
@@ -62,10 +64,10 @@ export function ScheduleView() {
         <div class="now" data-active={!!active}>
           {active ? (
             <>
-              <span class="dot" />
+              <Ring start={active.startsAt} end={active.endsAt} size={16} />
               <span>
                 Right now: <strong>{active.title}</strong> until {clock(active.endsAt)}
-                <span class="muted"> · notes go to {active.folder}</span>
+                <span class="muted"> · notes go to {pretty(active.folder)}</span>
               </span>
             </>
           ) : (
@@ -161,7 +163,7 @@ function EventRow({ event: e, onChanged }: { event: schedule.Event; onChanged: (
       ) : (
         <button class="row-folder" onClick={() => setEditing(true)} title="Choose the folder notes go to">
           <Icon name="folder" size={14} />
-          {e.folder || e.title}
+          {pretty(e.folder || e.title)}
         </button>
       )}
     </li>

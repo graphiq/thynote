@@ -103,6 +103,7 @@ func (a *App) Startup(ctx context.Context) {
 		if a.ensureOllama(ctx) {
 			a.indexer.Reload(ctx) // vectors couldn't be built while it was down
 		}
+		a.search.Warm() // first search of the session shouldn't wait on a cold model
 	}()
 }
 

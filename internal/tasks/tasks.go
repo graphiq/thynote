@@ -85,7 +85,12 @@ func (s *Service) SyncNote(ctx context.Context, noteID, plain string) error {
 		if c.Due != nil {
 			due, hasTime = c.Due.At.UnixMilli(), c.Due.HasTime
 		}
-		done := c.Done || existing[c.Fingerprint]
+		// A checkbox says whether it's done; for TODO and "remember to"
+		// lines, a task ticked off in the task list stays ticked.
+		done := c.Done
+		if !c.Checkbox {
+			done = done || existing[c.Fingerprint]
+		}
 		_, err := tx.ExecContext(ctx,
 			`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
 			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -143,6 +148,20 @@ func (s *Service) SetDone(ctx context.Context, id string, done bool) error {
 		return errors.New("task not found")
 	}
 	return nil
+}
+
+// Origin says where a task came from: its note and fingerprint, and
+// whether it was extracted (so it may have a checkbox in that note).
+func (s *Service) Origin(ctx context.Context, id string) (noteID, fingerprint string, extracted bool, err error) {
+	var note sql.NullString
+	var source string
+	err = s.db.QueryRowContext(ctx, `SELECT note_id, fingerprint, source FROM tasks WHERE id = ?`, id).Scan(&note, &fingerprint, &source)
+	return note.String, fingerprint, source == SourceExtracted, err
+}
+
+// MatchesLine reports whether a note line is the one that produced a task.
+func (s *Service) MatchesLine(line, fingerprint string) bool {
+	return s.extractor().FingerprintOf(line, s.now()) == fingerprint
 }
 
 // Add creates a task directly (manual entry or agent action).

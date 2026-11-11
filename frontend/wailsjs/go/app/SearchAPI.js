@@ -9,3 +9,7 @@ export function Search(arg1, arg2) {
 export function Status() {
   return window['go']['app']['SearchAPI']['Status']();
 }
+
+export function Warm() {
+  return window['go']['app']['SearchAPI']['Warm']();
+}

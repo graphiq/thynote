@@ -6,6 +6,7 @@ import { current, deleteCurrent, newNote } from '../../state/notes';
 import { sidebarOpen, toggleSidebar } from '../../state/tree';
 import { agentOpen, finderOpen, go, view, type View } from '../../state/ui';
 import { Icon, type IconName } from '../../ui/Icon';
+import { Ring } from '../../ui/Ring';
 import { NoteCrumbs } from './NoteCrumbs';
 import './shell.css';
 
@@ -76,7 +77,7 @@ function ContextChip() {
   const left = until(ctx.endsAt);
   return (
     <button class="context-chip" title={`New notes are filed in ${ctx.folder}`} onClick={() => go('schedule')}>
-      <span class="dot" />
+      <Ring start={ctx.startsAt} end={ctx.endsAt} />
       <span class="context-title">{ctx.title}</span>
       {left && <span class="context-until">{left} left</span>}
     </button>

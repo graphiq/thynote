@@ -61,6 +61,23 @@ func ensureFolder(ctx context.Context, q execQuerier, now time.Time, path string
 	return id, nil
 }
 
+// FirstMissingFolder returns the top-most folder along a path that doesn't
+// exist yet ("School" for "School/Physics" in an empty database), or "".
+func (s *Service) FirstMissingFolder(ctx context.Context, path string) string {
+	segs := strings.Split(CleanPath(path), "/")
+	for i := range segs {
+		prefix := strings.Join(segs[:i+1], "/")
+		if prefix == "" {
+			return ""
+		}
+		var id string
+		if s.db.QueryRowContext(ctx, `SELECT id FROM folders WHERE name = ?`, prefix).Scan(&id) != nil {
+			return prefix
+		}
+	}
+	return ""
+}
+
 // Folders lists every folder path with the number of notes directly in it.
 func (s *Service) Folders(ctx context.Context) ([]Folder, error) {
 	rows, err := s.db.QueryContext(ctx,

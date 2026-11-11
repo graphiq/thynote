@@ -106,6 +106,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.crumb-offer > .icon {
+  color: inherit;
+}
 .crumb-offer {
   display: inline-flex;
   align-items: center;

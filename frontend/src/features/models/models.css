@@ -7,17 +7,14 @@
   border-radius: var(--r-md);
   background: var(--surface-1);
 }
-.ollama-status > span:not(.dot) {
+.ollama-status > .icon {
+  color: var(--accent);
+}
+.ollama-status > span {
   flex: 1;
 }
 .ollama-status[data-up='true'] {
   background: var(--accent-soft);
-}
-
-.h2-aside {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  margin-left: var(--s-2);
 }
 
 .disk {

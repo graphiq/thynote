@@ -9,6 +9,9 @@
 .now[data-active='true'] {
   background: var(--accent-soft);
 }
+.now > .ring {
+  color: var(--accent);
+}
 .now strong {
   font-weight: 750;
 }

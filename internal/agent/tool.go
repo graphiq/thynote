@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,33 @@ type Tool struct {
 type Result struct {
 	Output string                      // what the model sees
 	Undo   func(context.Context) error // required for Write tools
+	Refs   []Ref                       // notes involved, for links in the reply; never sent to the model
+}
+
+// Ref is a note a tool touched. The UI links it from the reply, so the
+// model never has to repeat ids (no extra tokens, nothing to mistype).
+type Ref struct {
+	NoteID string `json:"noteId"`
+	Title  string `json:"title"`
+	Role   string `json:"role"` // found | read | changed | created
+}
+
+// refRank orders roles so a note keeps its strongest role in a run.
+var refRank = map[string]int{"found": 0, "read": 1, "changed": 2, "created": 3}
+
+// mergeRefs adds refs to list, de-duplicated by note, keeping the
+// strongest role and the latest title.
+func mergeRefs(list []Ref, add []Ref) []Ref {
+	for _, r := range add {
+		i := slices.IndexFunc(list, func(x Ref) bool { return x.NoteID == r.NoteID })
+		switch {
+		case i < 0:
+			list = append(list, r)
+		case refRank[r.Role] >= refRank[list[i].Role]:
+			list[i] = r
+		}
+	}
+	return list
 }
 
 func (t Tool) spec() llm.ToolSpec {

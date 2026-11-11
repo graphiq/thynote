@@ -5,3 +5,5 @@ import {search} from '../models';
 export function Search(arg1:string,arg2:number):Promise<Array<search.Hit>>;
 
 export function Status():Promise<search.IndexStatus>;
+
+export function Warm():Promise<void>;

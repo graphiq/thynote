@@ -154,11 +154,18 @@ input::placeholder {
   color: var(--text-3);
 }
 
+/* A quiet note beside a heading, e.g. "12 in 30 days". */
+.h2-aside {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  margin-left: var(--s-2);
+}
+
+/* Small section labels: sentence case, quiet. */
 .label {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  letter-spacing: 0;
   color: var(--text-3);
 }
 
@@ -175,12 +182,22 @@ input::placeholder {
   background: var(--surface-2);
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+/* Progress through a time span (ui/Ring.tsx). */
+.ring {
   flex: none;
+}
+.ring-track {
+  stroke: currentColor;
+  opacity: 0.45;
+}
+.ring-fill {
+  fill: currentColor;
+}
+
+@keyframes tick-pop {
+  50% {
+    transform: scale(1.18);
+  }
 }
 
 /* Popovers: small contextual menus. */

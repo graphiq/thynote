@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { confirmation, dismiss, toasts } from '../state/feedback';
 import { onEscape } from '../lib/keys';
+import { Icon } from './Icon';
 import './feedback.css';
 
 export function Toasts() {
@@ -8,7 +9,7 @@ export function Toasts() {
     <div class="toasts" role="status" aria-live="polite">
       {toasts.value.map((t) => (
         <div key={t.id} class="toast" data-tone={t.tone}>
-          {t.tone === 'state' && <span class="dot" />}
+          {t.icon && <Icon name={t.icon} size={15} />}
           <span>{t.text}</span>
           {t.action && (
             <button

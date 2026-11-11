@@ -2,7 +2,8 @@
 // module only asks for the body when it's actually time to save, so typing
 // never serialises the document or re-renders anything.
 import { batch, signal } from '@preact/signals';
-import { Notes, message, type notes, type schedule } from '../lib/api';
+import { Notes, message, on, type notes, type schedule } from '../lib/api';
+import { pretty } from '../lib/format';
 import { toast } from './feedback';
 import { go } from './ui';
 
@@ -23,9 +24,35 @@ let version = 0; // bumps on every edit
 let chain: Promise<void> = Promise.resolve();
 let failures = 0;
 
-/** The editor registers how to read its document. */
-export function attachBody(fn: (() => string) | null) {
-  getBody = fn;
+let replaceBody: ((body: string) => void) | null = null;
+
+/** The editor registers how to read its document, and how to replace it. */
+export function attachBody(read: (() => string) | null, replace: ((body: string) => void) | null = null) {
+  getBody = read;
+  replaceBody = replace;
+}
+
+// The open note can change elsewhere: a task ticked in the task list, the
+// assistant appending to it. Show the new version, unless there's unsaved
+// typing (then the user's version is saved and wins).
+on<string>('notes:changed', (id) => void followExternal(id));
+
+async function followExternal(id: string) {
+  if (current.peek()?.id !== id) return;
+  await chain; // let our own in-flight save land first
+  const mine = current.peek();
+  if (!mine || mine.id !== id || saveState.peek() !== 'saved') return;
+  try {
+    const fresh = await Notes.Get(id);
+    if (fresh.updatedAt === mine.updatedAt || current.peek()?.id !== id || saveState.peek() !== 'saved') return; // our own save
+    batch(() => {
+      current.value = fresh;
+      title.value = fresh.title;
+    });
+    replaceBody?.(fresh.body);
+  } catch {
+    /* the note was deleted; deleteCurrent handles that path */
+  }
 }
 
 export function markDirty() {
@@ -105,12 +132,20 @@ export async function newNote(folder?: string) {
     return;
   }
   try {
-    const { note, filedBy: ctx } = await Notes.Create();
+    const { note, filedBy: ctx, newFolder } = await Notes.Create();
     show(note, ctx ?? null);
     if (ctx) {
-      toast(`Filed in ${ctx.folder}`, {
+      toast(`Filed in ${pretty(ctx.folder)}`, {
         tone: 'state',
-        action: { label: 'Undo', run: () => void moveCurrent('') },
+        icon: 'folder',
+        action: {
+          label: 'Undo',
+          // Unfile it, and remove the folder if filing is what created it.
+          run: () =>
+            void moveCurrent('').then(async () => {
+              if (newFolder) await Notes.DeleteFolder(newFolder);
+            }),
+        },
       });
     }
   } catch (e) {

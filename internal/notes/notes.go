@@ -175,7 +175,7 @@ func (s *Service) summaries(ctx context.Context, where string, args ...any) ([]S
 		if err := rows.Scan(&sm.ID, &sm.Title, &sm.Folder, &sm.Snippet, &sm.UpdatedAt); err != nil {
 			return nil, err
 		}
-		sm.Snippet = oneLine(sm.Snippet)
+		sm.Snippet = previewLine(sm.Snippet)
 		out = append(out, sm)
 	}
 	return out, rows.Err()
@@ -244,6 +244,18 @@ func (s *Service) AllIDs(ctx context.Context) ([]string, error) {
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+// previewLine turns the start of a note into one line for lists, keeping
+// line breaks visible as " · " ("Packing · warm jacket · power bank").
+func previewLine(s string) string {
+	var parts []string
+	for _, line := range strings.Split(s, "\n") {
+		if line = oneLine(line); line != "" {
+			parts = append(parts, line)
+		}
+	}
+	return strings.Join(parts, " · ")
 }
 
 func oneLine(s string) string {

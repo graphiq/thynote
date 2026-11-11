@@ -239,6 +239,9 @@
   gap: var(--s-2);
   font-weight: 700;
 }
+.approval-head > .icon {
+  color: var(--accent);
+}
 .approval-reason {
   margin: var(--s-1) 0 var(--s-3);
   font-size: var(--fs-sm);
@@ -387,4 +390,65 @@
   display: block;
   margin-bottom: 2px;
   font-size: 10px;
+}
+
+/* Note titles in a reply link to the note. */
+.note-link {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color var(--t-fast);
+}
+.note-link:hover {
+  color: var(--accent);
+}
+
+/* The notes behind a reply, as compact cards. */
+.msg-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-top: var(--s-3);
+}
+.msg-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 11px 0 9px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-2);
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out);
+}
+.msg-ref:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.msg-ref:active {
+  transform: scale(0.97);
+}
+.msg-ref > .icon {
+  color: var(--text-3);
+}
+.msg-ref-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msg-ref-role {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--accent);
 }

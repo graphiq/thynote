@@ -56,6 +56,14 @@ prompt ─▶ model ─▶ tool calls? ──no──▶ reply
    every arrow ─▶ Journal (agent_runs, agent_events)
 ```
 
+### Links to notes in replies
+
+Tools report the notes they touched (`Result.Refs`: found, read, changed, created). The runner collects them on the `Outcome`, de-duplicated so each note keeps its strongest role. The UI then:
+- links the first mention of each title in the reply
+- shows cards under the reply for notes read, changed or created, plus search results the reply mentions
+
+The model never sees or writes ids for this, so links cost no tokens and can't point at a note that doesn't exist. Declined calls contribute nothing.
+
 ### Approval gate: who approves, and when
 
 The user approves, through an inline card in the assistant pane (`ApprovalCard`), which goes to `AgentAPI.Resolve`. The options are **Don't allow**, **Allow once**, or **Allow for this request**. An unanswered prompt counts as declined after 2 minutes.
@@ -109,6 +117,7 @@ In the UI, "Why? What was sent?" under each reply renders this log. The same eve
 |---|---|
 | Save fails | Edits stay in memory. Retries with exponential backoff (up to 30 s). The meta line shows "Not saved yet. Retrying". Saves are serialised; no work is dropped. |
 | Embedder down (Ollama off, no key) | Search falls back to word matching silently. The indexer keeps the queue and retries every 30 s. Settings shows "Paused: reason". |
+| Embedding model cold (Ollama unloaded it) | The search answers with words within 2 s. The embedding request keeps running in the background, so the next search matches by meaning too. The model is also loaded at startup and when the finder opens, and kept loaded while thynote runs (it's ~0.3 GB). |
 | Model rate-limited or 5xx | Up to 2 retries with backoff (respects `Retry-After` ≤ 10 s). Local "unavailable" isn't retried, since a stopped server won't start by itself. |
 | Model auth, bad request, context too long | Run ends `failed`, with a plain hint ("API key missing… update it in Settings"). |
 | Tool error or unknown tool | Returned to the model as text so it can recover. The run continues. |

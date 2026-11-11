@@ -10,8 +10,19 @@ func (t *TasksAPI) List(includeDone bool) ([]tasks.Task, error) {
 	return t.a.tasks.List(t.a.ctx, includeDone)
 }
 
+// SetDone ticks a task and, if it came from a checkbox, that checkbox in
+// its note too, so the note and the task list never disagree.
 func (t *TasksAPI) SetDone(id string, done bool) error {
-	return t.a.tasks.SetDone(t.a.ctx, id, done)
+	a := t.a
+	if err := a.tasks.SetDone(a.ctx, id, done); err != nil {
+		return err
+	}
+	noteID, fp, extracted, err := a.tasks.Origin(a.ctx, id)
+	if err != nil || noteID == "" || !extracted {
+		return nil // manual tasks and agent tasks have no checkbox
+	}
+	_, err = a.notes.SetChecked(a.ctx, noteID, func(line string) bool { return a.tasks.MatchesLine(line, fp) }, done)
+	return err
 }
 
 // Add parses natural dates in the text: "call lab tomorrow 3pm".

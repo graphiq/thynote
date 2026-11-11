@@ -178,13 +178,31 @@ function Activity({ days, data }: { days: number; data: telemetry.DayCount[] }) 
     return out;
   }, [days, data]);
   const max = Math.max(1, ...series.map((s) => s.count));
+  const total = series.reduce((n, s) => n + s.count, 0);
+  const label = (key: string) => new Date(`${key}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   return (
     <section>
-      <h2>Notes edited per day</h2>
-      <div class="activity" role="img" aria-label="Notes edited per day">
-        {series.map((s) => (
-          <span key={s.day} class="activity-bar" title={`${s.day}: ${s.count}`} style={{ '--h': s.count / max } as any} />
+      <h2>
+        Notes edited per day
+        <span class="h2-aside muted">
+          {total} in {days} days
+        </span>
+      </h2>
+      <div class="activity" role="img" aria-label={`Notes edited per day: ${total} in ${days} days`}>
+        {series.map((s, i) => (
+          <span
+            key={s.day}
+            class="activity-bar"
+            data-empty={s.count === 0}
+            data-today={i === series.length - 1}
+            title={`${label(s.day)}: ${s.count} ${s.count === 1 ? 'note' : 'notes'}`}
+            style={{ '--h': s.count / max } as any}
+          />
         ))}
+      </div>
+      <div class="activity-axis">
+        <span>{label(series[0].day)}</span>
+        <span>Today</span>
       </div>
     </section>
   );

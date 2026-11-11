@@ -39,6 +39,12 @@ func Embedding(s settings.Settings, keys secrets.Store) search.Embedding {
 	if s.EmbedProvider == "off" {
 		return search.Embedding{}
 	}
+	if s.EmbedProvider == "ollama" {
+		// The embedding model is small (~0.3 GB) and every search needs it.
+		// Loading it cold takes seconds, longer than a search can wait, so
+		// it stays loaded while thynote runs and is unloaded on exit.
+		s.KeepAlive = "forever"
+	}
 	p, err := New(s.EmbedProvider, s, keys)
 	if err != nil {
 		return search.Embedding{}

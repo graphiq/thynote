@@ -1,6 +1,7 @@
 import { Schedule, type schedule } from '../../lib/api';
 import { day, minutesToClock } from '../../lib/time';
 import { Icon } from '../../ui/Icon';
+import { pretty } from '../../lib/format';
 
 export const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -19,7 +20,7 @@ export function WeekBlocks({ blocks, onChanged }: { blocks: schedule.Block[]; on
           {b.validUntil && <span class="muted">until {day(b.validUntil)}</span>}
           <span class="row-folder static">
             <Icon name="folder" size={14} />
-            {b.folder || b.title}
+            {pretty(b.folder || b.title)}
           </span>
           <button
             class="icon-btn row-hover"

@@ -8,6 +8,7 @@ import { Downloads } from './Downloads';
 import { InMemory } from './InMemory';
 import { Installed } from './Installed';
 import './models.css';
+import { Icon } from '../../ui/Icon';
 
 /** Local models: is Ollama up, what's in memory, what's on disk, what to get. */
 export function ModelsView() {
@@ -86,7 +87,7 @@ function StatusLine({ status: s, onChange }: { status: localai.Status | null; on
   }
   return (
     <div class="ollama-status" data-up="true">
-      <span class="dot" />
+      <Icon name="cpu" size={16} />
       <span>
         Ollama {s.version} is running
         <span class="muted">{s.startedByUs ? ' · started by thynote, stops when you close it' : ' · started outside thynote, left running on exit'}</span>

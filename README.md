@@ -1,3 +1,5 @@
+<img src="docs/logo.svg" width="72" alt="" />
+
 # thynote
 
 A note-taking app that happens to be intelligent: fast, private by default, and it knows what you're doing.
@@ -7,7 +9,7 @@ A note-taking app that happens to be intelligent: fast, private by default, and 
 - **Media:** drop or paste images, video, audio or any file into a note (or Ctrl K › Add image, video or file). Drag an image or video's right edge to resize. Other files show as a card that opens in their usual app. Files are stored locally next to the database.
 - **Context-aware filing.** Add weekly blocks or import `.ics` calendars (Google, Outlook, Apple). A note started during "Data Structures" is filed there, with an undo.
 - **Hybrid search** (⌘/Ctrl K): exact words via SQLite FTS5, plus meaning via local embeddings.
-- **Automatic tasks** from checkboxes, "TODO", "remember to…", and due dates written in plain language ("friday 5pm", "03/12", "in 3 days").
+- **Automatic tasks** (ticking one in Tasks ticks its checkbox in the note, and the other way round) from checkboxes, "TODO", "remember to…", and due dates written in plain language ("friday 5pm", "03/12", "in 3 days").
 - **Assistant pane** (⌘/Ctrl J): local (Ollama) or free cloud (Gemini, Groq) models, with an approval gate, limits, undo, and a readable decision log.
 - **Local models screen:** download models with progress, see what's in memory live, unload or delete them. thynote starts Ollama when needed and stops it on exit if it started it.
 - **Appearance:** pick note and interface fonts (presets or any installed font) and the note text size.
@@ -62,4 +64,4 @@ thynote eval [--provider ollama] [--model m] [--trace]  # deterministic evals, +
 | 4. Intelligence | Provider abstraction (Ollama, Gemini, Groq), agent loop, approval gate, limits, undo, decision log | done |
 | 5. Semantic search | Local embeddings, background indexer, hybrid ranking | done |
 | 6. Observability | Local metrics, report (UI, export, CLI), evals harness | done |
-| 7. Next | Streaming replies; calendar subscriptions by URL (auto-refresh); writing a task's done-state back into its note checkbox; LLM-assisted task extraction as an opt-in agent tool; in-process embeddings (no Ollama needed); note links and backlinks; encrypted backup/sync | planned |
+| 7. Next | Streaming replies; calendar subscriptions by URL (auto-refresh); LLM-assisted task extraction as an opt-in agent tool; in-process embeddings (no Ollama needed); note links and backlinks; encrypted backup/sync | planned |

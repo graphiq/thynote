@@ -11,3 +11,7 @@ func (s *SearchAPI) Search(query string, limit int) ([]search.Hit, error) {
 }
 
 func (s *SearchAPI) Status() search.IndexStatus { return s.a.indexer.Status() }
+
+// Warm loads the embedding model in the background, so the search that
+// follows (the finder just opened) can match by meaning straight away.
+func (s *SearchAPI) Warm() { s.a.search.Warm() }

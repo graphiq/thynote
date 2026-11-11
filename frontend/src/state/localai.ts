@@ -30,7 +30,7 @@ on<Progress>('localai:pull', (p) => {
   downloads.value = next;
   installedVersion.value++;
   if (p.error) toast(`Couldn't download ${p.model}: ${p.error}`);
-  else if (p.status === 'done') toast(`${p.model} is ready`, { tone: 'state' });
+  else if (p.status === 'done') toast(`${p.model} is ready`, { tone: 'state', icon: 'check' });
 });
 
 export function startDownload(model: string) {

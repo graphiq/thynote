@@ -12,6 +12,8 @@ export type ChatMessage = {
   hint?: string;
   runId?: string;
   actions?: agent.Action[];
+  /** Notes the assistant found, read, changed or created: linked from the reply. */
+  refs?: agent.Ref[];
 };
 
 export type Approval = {
@@ -65,6 +67,7 @@ export async function ask(prompt: string) {
         hint: out.hint,
         runId: out.runId,
         actions: out.actions ?? [],
+        refs: out.refs ?? [],
       },
     ];
   } catch (e) {

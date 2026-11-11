@@ -79,7 +79,21 @@ export function Editor() {
       },
     });
     instance = editor;
-    attachBody(() => JSON.stringify(editor.getJSON()));
+    attachBody(
+      () => JSON.stringify(editor.getJSON()),
+      // A newer version saved elsewhere: swap it in where the cursor was,
+      // without an undo step (undo shouldn't revert someone else's change).
+      (body) => {
+        const at = editor.state.selection.from;
+        editor.chain().setMeta('addToHistory', false).setContent(parse(body), { emitUpdate: false }).run();
+        const pos = Math.min(at, editor.state.doc.content.size);
+        try {
+          editor.commands.setTextSelection(pos);
+        } catch {
+          /* position no longer valid; leave the default */
+        }
+      },
+    );
     return () => {
       attachBody(null);
       instance = null;

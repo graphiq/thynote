@@ -3,6 +3,7 @@ import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Notes, Search, type search } from '../../lib/api';
 import { modLabel, onEscape } from '../../lib/keys';
+import { cleanSnippet, pretty } from '../../lib/format';
 import { ago } from '../../lib/time';
 import { ask } from '../../state/agent';
 import { toggleSidebar } from '../../state/tree';
@@ -59,6 +60,8 @@ export function Finder() {
 
   const close = () => (finderOpen.value = false);
   useEffect(() => onEscape(close), []);
+  // Load the embedding model while the user is still typing.
+  useEffect(() => void Search.Warm().catch(() => {}), []);
 
   // Empty query shows recent notes; otherwise debounced hybrid search.
   // Responses that arrive out of order are dropped.
@@ -176,11 +179,11 @@ function NoteRow({ hit }: { hit: search.Hit }) {
         </span>
         {hit.snippet && (
           <span class="finder-snippet">
-            <Highlight text={hit.snippet} />
+            <Highlight text={cleanSnippet(hit.snippet)} />
           </span>
         )}
       </span>
-      <span class="finder-aside">{hit.folder || ago(hit.updatedAt)}</span>
+      <span class="finder-aside">{hit.folder ? pretty(hit.folder) : ago(hit.updatedAt)}</span>
     </>
   );
 }

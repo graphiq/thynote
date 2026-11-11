@@ -115,10 +115,11 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 
 // Context is what the user is doing at a moment, from either source.
 type Context struct {
-	Title  string `json:"title"`
-	Folder string `json:"folder"`
-	Source string `json:"source"` // "schedule" or a calendar name
-	EndsAt int64  `json:"endsAt"`
+	Title    string `json:"title"`
+	Folder   string `json:"folder"`
+	Source   string `json:"source"` // "schedule" or a calendar name
+	StartsAt int64  `json:"startsAt"`
+	EndsAt   int64  `json:"endsAt"`
 }
 
 // Active returns the context in progress right now, if any.
@@ -138,7 +139,7 @@ func (s *Service) ActiveAt(ctx context.Context, t time.Time) (*Context, error) {
 		if folder == "" {
 			folder = e.Title
 		}
-		return &Context{Title: e.Title, Folder: folder, Source: e.Source, EndsAt: e.EndAt}, nil
+		return &Context{Title: e.Title, Folder: folder, Source: e.Source, StartsAt: e.StartAt, EndsAt: e.EndAt}, nil
 	}
 	blocks, err := s.List(ctx)
 	if err != nil {
@@ -149,8 +150,9 @@ func (s *Service) ActiveAt(ctx context.Context, t time.Time) (*Context, error) {
 		return nil, nil
 	}
 	y, m, d := t.Date()
+	start := time.Date(y, m, d, 0, b.StartMin, 0, 0, t.Location())
 	end := time.Date(y, m, d, 0, b.EndMin, 0, 0, t.Location())
-	return &Context{Title: b.Title, Folder: b.FolderName(), Source: "schedule", EndsAt: end.UnixMilli()}, nil
+	return &Context{Title: b.Title, Folder: b.FolderName(), Source: "schedule", StartsAt: start.UnixMilli(), EndsAt: end.UnixMilli()}, nil
 }
 
 func latestEvent(events []Event, t time.Time) *Event {

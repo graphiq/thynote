@@ -14,6 +14,9 @@ type NotesAPI struct{ a *App }
 type Created struct {
 	Note    notes.Note        `json:"note"`
 	FiledBy *schedule.Context `json:"filedBy"` // nil when not auto-filed
+	// NewFolder is the top-most folder created to file this note ("" if it
+	// all existed), so undoing the filing can remove it again.
+	NewFolder string `json:"newFolder"`
 }
 
 // Create makes a note and files it under whatever the user is doing now.
@@ -24,6 +27,7 @@ func (n *NotesAPI) Create() (Created, error) {
 	if active != nil {
 		folder, label = active.Folder, active.Title
 	}
+	newFolder := a.notes.FirstMissingFolder(a.ctx, folder)
 	note, err := a.notes.Create(a.ctx, folder, label)
 	if err != nil {
 		return Created{}, err
@@ -32,7 +36,7 @@ func (n *NotesAPI) Create() (Created, error) {
 	if active != nil {
 		a.rec.Record(telemetry.ContextFiled, 1, map[string]string{"source": active.Source})
 	}
-	return Created{Note: note, FiledBy: active}, nil
+	return Created{Note: note, FiledBy: active, NewFolder: newFolder}, nil
 }
 
 // CreateIn makes a note directly in a folder, e.g. from the library.

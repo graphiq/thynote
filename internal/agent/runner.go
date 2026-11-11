@@ -63,6 +63,7 @@ type Outcome struct {
 	Reply   string       `json:"reply"`
 	Hint    string       `json:"hint,omitempty"` // what the user can do about a failure
 	Actions []Action     `json:"actions"`
+	Refs    []Ref        `json:"refs"` // notes found, read, changed or created, for links in the UI
 	Steps   int          `json:"steps"`
 	Usage   llm.Usage    `json:"usage"`
 	Trace   []TraceEvent `json:"-"` // for evals
@@ -290,6 +291,7 @@ func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim L
 		log.add(EvToolResult, entry)
 		return "Error: " + runErr.Error()
 	}
+	out.Refs = mergeRefs(out.Refs, res.Refs)
 	if t.Effect != Read {
 		a := Action{ID: uuid.Must(uuid.NewV7()).String(), Tool: t.Name, Summary: action, CanUndo: res.Undo != nil}
 		if res.Undo != nil {

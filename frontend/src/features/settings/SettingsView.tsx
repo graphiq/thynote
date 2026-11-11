@@ -73,7 +73,7 @@ export function SettingsView() {
         </div>
         {c.embedProvider !== 'off' && embedders.find((p) => p.id === c.embedProvider)?.locality === 'cloud' && (
           <p class="warning">
-            <span class="dot" /> The full text of every note is sent to {embedders.find((p) => p.id === c.embedProvider)?.name} to build the index, and every search query too.
+            <Icon name="cloud" size={15} /> The full text of every note is sent to {embedders.find((p) => p.id === c.embedProvider)?.name} to build the index, and every search query too.
           </p>
         )}
 

@@ -1,12 +1,15 @@
 // Toasts and confirmations. Native dialogs are never used: they break
 // the visual language and block the whole window.
 import { signal } from '@preact/signals';
+import type { IconName } from '../ui/Icon';
 
 export type Toast = {
   id: number;
   text: string;
   action?: { label: string; run: () => void };
   tone?: 'state' | 'plain';
+  /** What happened, shown before the text: filed, imported, ready… */
+  icon?: IconName;
 };
 
 export const toasts = signal<Toast[]>([]);

@@ -207,13 +207,18 @@
 
 .warning {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--s-2);
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-md);
   background: var(--accent-soft);
   font-size: var(--fs-sm);
   color: var(--text-2);
+}
+
+.warning > .icon {
+  margin-top: 2px;
+  color: var(--accent);
 }
 
 .setting-stack {

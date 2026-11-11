@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -36,10 +37,11 @@ type Embedding struct {
 }
 
 type Service struct {
-	db      *sql.DB
-	vectors *vectorIndex
-	rec     *telemetry.Recorder
-	current func() Embedding
+	db       *sql.DB
+	vectors  *vectorIndex
+	rec      *telemetry.Recorder
+	current  func() Embedding
+	lastWarm atomic.Int64 // unix ms of the last successful query embedding
 }
 
 func NewService(db *sql.DB, rec *telemetry.Recorder, current func() Embedding) *Service {
@@ -49,7 +51,9 @@ func NewService(db *sql.DB, rec *telemetry.Recorder, current func() Embedding) *
 const (
 	rrfK          = 60
 	minSimilarity = 0.45
-	queryTimeout  = 2 * time.Second
+	queryTimeout  = 2 * time.Second  // how long a search waits for its query vector
+	loadTimeout   = 60 * time.Second // how long that request may keep going to load the model
+	warmEvery     = 2 * time.Minute
 )
 
 // Search never fails because of the semantic side: if embeddings are off
@@ -154,13 +158,49 @@ func (s *Service) semantic(ctx context.Context, query string, limit int) []vecto
 	if emb.Embedder == nil || s.vectors.size() == 0 {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, queryTimeout)
-	defer cancel()
-	vecs, err := emb.Embedder.Embed(ctx, emb.Model, []string{emb.QueryPrefix + query})
-	if err != nil || len(vecs) == 0 {
+	// The request runs detached: if the model is cold, this search falls back
+	// to words, but loading carries on so the next search has meaning too.
+	type result struct {
+		vecs [][]float32
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		ectx, cancel := context.WithTimeout(context.Background(), loadTimeout)
+		defer cancel()
+		v, err := emb.Embedder.Embed(ectx, emb.Model, []string{emb.QueryPrefix + query})
+		done <- result{v, err}
+	}()
+	select {
+	case r := <-done:
+		if r.err != nil || len(r.vecs) == 0 {
+			return nil
+		}
+		s.lastWarm.Store(time.Now().UnixMilli())
+		return s.vectors.query(r.vecs[0], limit, minSimilarity)
+	case <-time.After(queryTimeout):
+		return nil
+	case <-ctx.Done():
 		return nil
 	}
-	return s.vectors.query(vecs[0], limit, minSimilarity)
+}
+
+// Warm loads the embedding model ahead of a search (at startup, when the
+// finder opens) so queries get meaning results straight away. It returns
+// at once; it's a no-op when the model was used recently.
+func (s *Service) Warm() {
+	emb := s.current()
+	last := s.lastWarm.Load()
+	if emb.Embedder == nil || time.Since(time.UnixMilli(last)) < warmEvery || !s.lastWarm.CompareAndSwap(last, time.Now().UnixMilli()) {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), loadTimeout)
+		defer cancel()
+		if _, err := emb.Embedder.Embed(ctx, emb.Model, []string{emb.QueryPrefix + "warm up"}); err != nil {
+			s.lastWarm.Store(0) // try again next time
+		}
+	}()
 }
 
 func (s *Service) fillMeta(ctx context.Context, hits map[string]*Hit, ids []string) error {

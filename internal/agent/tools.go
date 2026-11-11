@@ -62,11 +62,13 @@ func searchNotes(d Deps) Tool {
 				return Result{Output: "No matching notes."}, nil
 			}
 			var b strings.Builder
+			var refs []Ref
 			for _, h := range hits {
 				fmt.Fprintf(&b, "- id=%s title=%q folder=%q updated=%s\n  %s\n", h.NoteID, orUntitled(h.Title), h.Folder,
 					time.UnixMilli(h.UpdatedAt).Format("2006-01-02"), stripMarks(h.Snippet))
+				refs = append(refs, Ref{NoteID: h.NoteID, Title: h.Title, Role: "found"})
 			}
-			return Result{Output: b.String()}, nil
+			return Result{Output: b.String(), Refs: refs}, nil
 		},
 	}
 }
@@ -92,8 +94,11 @@ func readNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Output: fmt.Sprintf("Title: %s\nFolder: %s\nUpdated: %s\n\n%s",
-				orUntitled(n.Title), n.Folder, time.UnixMilli(n.UpdatedAt).Format("2006-01-02 15:04"), n.Plain)}, nil
+			return Result{
+				Output: fmt.Sprintf("Title: %s\nFolder: %s\nUpdated: %s\n\n%s",
+					orUntitled(n.Title), n.Folder, time.UnixMilli(n.UpdatedAt).Format("2006-01-02 15:04"), n.Plain),
+				Refs: []Ref{{NoteID: n.ID, Title: n.Title, Role: "read"}},
+			}, nil
 		},
 	}
 }
@@ -205,6 +210,7 @@ func createNote(d Deps) Tool {
 			}
 			return Result{
 				Output: "Created note id=" + n.ID,
+				Refs:   []Ref{{NoteID: n.ID, Title: n.Title, Role: "created"}},
 				Undo:   func(ctx context.Context) error { return d.Notes.Delete(ctx, n.ID) },
 			}, nil
 		},
@@ -238,6 +244,7 @@ func appendToNote(d Deps) Tool {
 			}
 			return Result{
 				Output: "Appended.",
+				Refs:   []Ref{{NoteID: a.ID, Title: before.Title, Role: "changed"}},
 				Undo: func(ctx context.Context) error {
 					_, err := d.Notes.Save(ctx, before.ID, before.Title, before.Body)
 					return err
@@ -274,6 +281,7 @@ func moveNote(d Deps) Tool {
 			}
 			return Result{
 				Output: "Moved.",
+				Refs:   []Ref{{NoteID: a.ID, Title: before.Title, Role: "changed"}},
 				Undo:   func(ctx context.Context) error { return d.Notes.Move(ctx, a.ID, before.Folder) },
 			}, nil
 		},

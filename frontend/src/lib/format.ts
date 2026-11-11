@@ -1,3 +1,18 @@
+/** "School/Data Structures" → "School / Data Structures". */
+export const pretty = (path: string) => path.split('/').join(' / ');
+
+/**
+ * Note text for previews: drops the list, heading and checkbox markers that
+ * plain text keeps ("# Idea", "- eggs", "[x] Q1"), which read as raw markup.
+ */
+export function cleanSnippet(s: string): string {
+  return s
+    .replace(/\s*\n+\s*/g, ' · ') // keep line breaks visible in one-line previews
+    .replace(/(^|\s)(#{1,3}|[-•]|\[[ x]\])(?=\s)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 const units = ['B', 'KB', 'MB', 'GB', 'TB'];
 
 /** 1536 → "1.5 KB". */

@@ -85,7 +85,7 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
   font-weight: 600;
-  cursor: default;
+  cursor: pointer;
   user-select: none;
   transition: background var(--t-fast), color var(--t-fast);
 }

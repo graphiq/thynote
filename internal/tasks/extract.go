@@ -16,6 +16,7 @@ type Candidate struct {
 	Due         *When
 	Done        bool
 	Fingerprint string
+	Checkbox    bool // came from a checkbox, whose state is the source of truth
 }
 
 // Extractor turns note text into task candidates using explicit signals
@@ -42,7 +43,7 @@ func (e Extractor) Extract(plain string, now time.Time) []Candidate {
 		if sig == none {
 			continue
 		}
-		c := Candidate{Done: done}
+		c := Candidate{Done: done, Checkbox: strings.HasPrefix(line, "[ ] ") || strings.HasPrefix(line, "[x] ")}
 		if w, rest, found := e.Dates.Find(text, now); found {
 			c.Due = &w
 			text = rest
@@ -126,6 +127,15 @@ func tidy(s string) string {
 
 // fingerprint identifies a task across edits so its done-state survives
 // small rewording elsewhere in the note.
+// FingerprintOf identifies the task a single line would produce ("" if
+// none), the same way extraction does. Used to find a task's checkbox.
+func (e Extractor) FingerprintOf(line string, now time.Time) string {
+	if found := e.Extract(line, now); len(found) == 1 {
+		return found[0].Fingerprint
+	}
+	return ""
+}
+
 func fingerprint(text string) string {
 	norm := strings.Join(strings.Fields(strings.ToLower(text)), " ")
 	sum := sha1.Sum([]byte(norm))

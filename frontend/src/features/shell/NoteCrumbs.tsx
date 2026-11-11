@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Notes, type notes } from '../../lib/api';
 import { focusOnMount } from '../../lib/focus';
+import { pretty } from '../../lib/format';
 import { current, filedBy, moveCurrent, saveState, suggestion } from '../../state/notes';
 import { Icon } from '../../ui/Icon';
 
-const pretty = (path: string) => path.split('/').join(' / ');
 
 /**
  * The open note's place and state, in the top bar so the page holds only
@@ -20,7 +20,7 @@ export function NoteCrumbs() {
       <FolderPicker folder={note.folder} filed={!!filedBy.value} />
       {offer && !note.folder && (
         <button class="crumb-offer" onClick={() => moveCurrent(offer.folder)}>
-          <span class="dot" />
+          <Icon name="folder" size={14} />
           File in {pretty(offer.folder)}?
         </button>
       )}

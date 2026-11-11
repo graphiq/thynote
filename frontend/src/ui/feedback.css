@@ -25,6 +25,9 @@
   font-weight: 600;
   animation: toast-in var(--t-slow) var(--ease-spring);
 }
+.toast[data-tone='state'] > .icon {
+  color: var(--accent);
+}
 .toast:not(:has(.toast-action)) {
   padding-right: var(--s-4);
 }

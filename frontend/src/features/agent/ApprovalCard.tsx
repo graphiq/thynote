@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { resolve, type Approval } from '../../state/agent';
+import { Icon } from '../../ui/Icon';
 
 /** The human gate. Shows exactly what would be sent or changed. */
 export function ApprovalCard({ approval }: { approval: Approval }) {
@@ -11,7 +12,7 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   return (
     <div class="approval" role="group" aria-label="Approval needed">
       <div class="approval-head">
-        <span class="dot" />
+        <Icon name="lock" size={15} />
         <span>{approval.action}</span>
       </div>
       <p class="approval-reason">{approval.reason}</p>

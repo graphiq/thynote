@@ -123,3 +123,36 @@ func (failing) Models(context.Context) ([]string, error) { return nil, nil }
 func (failing) Chat(context.Context, llm.Request) (llm.Response, error) {
 	return llm.Response{}, &llm.Error{Kind: llm.ErrAuth, Provider: "groq", Message: "401"}
 }
+
+func refTool(name, role string, ids ...string) Tool {
+	return Tool{Name: name, Effect: Read, Params: `{"type":"object","properties":{}}`,
+		Run: func(context.Context, json.RawMessage) (Result, error) {
+			var refs []Ref
+			for _, id := range ids {
+				refs = append(refs, Ref{NoteID: id, Title: "Note " + id, Role: role})
+			}
+			return Result{Output: "ok", Refs: refs}, nil
+		}}
+}
+
+// Notes the tools touched come back for linking, once each, with their
+// strongest role; the model never sees or repeats ids for this.
+func TestRefsAreCollectedForLinks(t *testing.T) {
+	p := &scripted{locality: llm.Local, replies: []llm.Message{call("find"), call("open"), {Role: llm.RoleAssistant, Content: "See Note a."}}}
+	tools := []Tool{refTool("find", "found", "a", "b"), refTool("open", "read", "a")}
+	out := NewRunner(tools, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	if len(out.Refs) != 2 || out.Refs[0].NoteID != "a" || out.Refs[0].Role != "read" || out.Refs[1].Role != "found" {
+		t.Fatalf("refs %+v", out.Refs)
+	}
+}
+
+func TestDeclinedCallsAddNoRefs(t *testing.T) {
+	deny := ApproverFunc(func(context.Context, ApprovalRequest) (Decision, error) { return Deny, nil })
+	secret := refTool("find", "found", "a")
+	secret.Egress = true
+	p := &scripted{locality: llm.Cloud, replies: []llm.Message{call("find"), {Role: llm.RoleAssistant, Content: "ok"}}}
+	out := NewRunner([]Tool{secret}, nil, deny, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	if len(out.Refs) != 0 {
+		t.Fatalf("declined search leaked refs: %+v", out.Refs)
+	}
+}

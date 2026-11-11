@@ -18,12 +18,29 @@ export namespace agent {
 	        this.canUndo = source["canUndo"];
 	    }
 	}
+	export class Ref {
+	    noteId: string;
+	    title: string;
+	    role: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Ref(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.noteId = source["noteId"];
+	        this.title = source["title"];
+	        this.role = source["role"];
+	    }
+	}
 	export class Outcome {
 	    runId: string;
 	    status: string;
 	    reply: string;
 	    hint?: string;
 	    actions: Action[];
+	    refs: Ref[];
 	    steps: number;
 	    usage: llm.Usage;
 	
@@ -38,6 +55,7 @@ export namespace agent {
 	        this.reply = source["reply"];
 	        this.hint = source["hint"];
 	        this.actions = this.convertValues(source["actions"], Action);
+	        this.refs = this.convertValues(source["refs"], Ref);
 	        this.steps = source["steps"];
 	        this.usage = this.convertValues(source["usage"], llm.Usage);
 	    }
@@ -60,6 +78,7 @@ export namespace agent {
 		    return a;
 		}
 	}
+	
 	export class RunSummary {
 	    id: string;
 	    startedAt: number;
@@ -118,6 +137,7 @@ export namespace app {
 	export class Created {
 	    note: notes.Note;
 	    filedBy?: schedule.Context;
+	    newFolder: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Created(source);
@@ -127,6 +147,7 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.note = this.convertValues(source["note"], notes.Note);
 	        this.filedBy = this.convertValues(source["filedBy"], schedule.Context);
+	        this.newFolder = source["newFolder"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -436,6 +457,7 @@ export namespace schedule {
 	    title: string;
 	    folder: string;
 	    source: string;
+	    startsAt: number;
 	    endsAt: number;
 	
 	    static createFrom(source: any = {}) {
@@ -447,6 +469,7 @@ export namespace schedule {
 	        this.title = source["title"];
 	        this.folder = source["folder"];
 	        this.source = source["source"];
+	        this.startsAt = source["startsAt"];
 	        this.endsAt = source["endsAt"];
 	    }
 	}

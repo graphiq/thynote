@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { notes } from '../../lib/api';
 import { focusOnMount } from '../../lib/focus';
+import { cleanSnippet } from '../../lib/format';
 import { current, newNote, openNote, title } from '../../state/notes';
 import {
   createFolder, deleteFolder, deleteNote, expanded, moveFolder, moveNote, parentOf, setExpanded, type FolderNode,
@@ -101,7 +102,7 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
       tabIndex={0}
       data-current={isCurrent && view.value === 'note'}
       data-untitled={label === 'Untitled'}
-      title={n.snippet || undefined}
+      title={cleanSnippet(n.snippet) || undefined}
       {...dragNote(n.id)}
       onClick={() => void openNote(n.id)}
       onKeyDown={(ev) => ev.key === 'Enter' && void openNote(n.id)}
