@@ -8,6 +8,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { attachBody, current, markDirty } from '../../state/notes';
 import { Bubble, type BubbleState } from './Bubble';
 import { Media, pickMedia } from './media';
+import { Subscript, Superscript } from './scripts';
 import './editor.css';
 
 const bubble = signal<BubbleState | null>(null);
@@ -57,6 +58,8 @@ export function Editor() {
         TaskItem.configure({ nested: true }),
         Placeholder.configure({ placeholder: 'Start writing…' }),
         Media,
+        Superscript,
+        Subscript,
       ],
       editorProps: { attributes: { class: 'prose', spellcheck: 'true' } },
       onUpdate: () => markDirty(),

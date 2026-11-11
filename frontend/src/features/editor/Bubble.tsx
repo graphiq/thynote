@@ -14,6 +14,7 @@ const marks: Mark[] = [
   { icon: 'strike', title: 'Strikethrough', active: 'strike', run: (e) => e.chain().focus().toggleStrike().run() },
   { icon: 'code', title: 'Code', active: 'code', run: (e) => e.chain().focus().toggleCode().run() },
   { icon: 'heading', title: 'Heading', active: 'heading', run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run() },
+  { icon: 'superscript', title: 'Superscript (or type x^2 then space)', active: 'superscript', run: (e) => e.chain().focus().toggleSuperscript().run() },
   { icon: 'checkSquare', title: 'Checklist', active: 'taskItem', run: (e) => e.chain().focus().toggleTaskList().run() },
 ];
 

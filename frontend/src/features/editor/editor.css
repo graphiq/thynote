@@ -74,6 +74,19 @@
   font-weight: 700;
   color: var(--text-2);
 }
+/* Exponents and indices sit close to the line without stretching it. */
+.prose sup,
+.prose sub {
+  font-size: 0.72em;
+  line-height: 0;
+}
+.prose sup {
+  vertical-align: 0.5em;
+}
+.prose sub {
+  vertical-align: -0.25em;
+}
+
 .prose strong {
   font-weight: 750;
 }

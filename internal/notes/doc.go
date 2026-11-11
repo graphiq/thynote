@@ -11,6 +11,23 @@ type node struct {
 	Text    string         `json:"text,omitempty"`
 	Attrs   map[string]any `json:"attrs,omitempty"`
 	Content []node         `json:"content,omitempty"`
+	Marks   []struct {
+		Type string `json:"type"`
+	} `json:"marks,omitempty"`
+}
+
+// scriptPrefix keeps exponents and indices readable in plain text, so
+// search and the assistant see "R^2" and "H_2", not "R2" and "H2".
+func scriptPrefix(n node) string {
+	for _, m := range n.Marks {
+		switch m.Type {
+		case "superscript":
+			return "^"
+		case "subscript":
+			return "_"
+		}
+	}
+	return ""
 }
 
 // PlainText flattens a TipTap JSON document into line-oriented text.
@@ -32,7 +49,11 @@ func PlainText(body string) string {
 func writeBlock(b *strings.Builder, n node) {
 	switch n.Type {
 	case "text":
-		b.WriteString(n.Text)
+		if p := scriptPrefix(n); p != "" && strings.ContainsAny(n.Text, " +-") {
+			b.WriteString(p + "{" + n.Text + "}")
+		} else {
+			b.WriteString(p + n.Text)
+		}
 		return
 	case "hardBreak":
 		b.WriteByte('\n')

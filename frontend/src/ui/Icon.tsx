@@ -21,6 +21,7 @@ import code from '@phosphor-icons/core/regular/code.svg?raw';
 import heading from '@phosphor-icons/core/regular/text-h.svg?raw';
 import checkSquare from '@phosphor-icons/core/regular/check-square.svg?raw';
 import paperclip from '@phosphor-icons/core/regular/paperclip.svg?raw';
+import superscript from '@phosphor-icons/core/regular/text-superscript.svg?raw';
 
 import books from '@phosphor-icons/core/duotone/books-duotone.svg?raw';
 import calendar from '@phosphor-icons/core/duotone/calendar-blank-duotone.svg?raw';
@@ -48,7 +49,7 @@ import tray from '@phosphor-icons/core/duotone/tray-duotone.svg?raw';
 import write from '@phosphor-icons/core/duotone/note-pencil-duotone.svg?raw';
 
 const raw = {
-  bold, italic, strike, code, heading, checkSquare, paperclip, file,
+  bold, italic, strike, code, heading, checkSquare, paperclip, file, superscript,
   arrowUp, back, books, calendar, caret, chart, check, circle, clock, close, cloud, collapse, cpu,
   download, eye, folder, folderOpen, folderPlus, gear, lock, more, note, pencil, plus, search,
   sidebar, sliders, spark, stop, tasks, trash, tray, undo, upload, write,

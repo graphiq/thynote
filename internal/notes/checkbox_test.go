@@ -25,3 +25,13 @@ func TestSetTaskCheckedTicksOnlyTheMatchingItem(t *testing.T) {
 		t.Fatal("matched nothing but reported found")
 	}
 }
+
+func TestPlainTextKeepsExponents(t *testing.T) {
+	body := `{"type":"doc","content":[{"type":"paragraph","content":[
+		{"type":"text","text":"R"},{"type":"text","marks":[{"type":"superscript"}],"text":"2"},
+		{"type":"text","text":" and H"},{"type":"text","marks":[{"type":"subscript"}],"text":"2"},
+		{"type":"text","text":"O and 2"},{"type":"text","marks":[{"type":"superscript"}],"text":"n+1"}]}]}`
+	if got := PlainText(body); got != "R^2 and H_2O and 2^{n+1}" {
+		t.Fatalf("got %q", got)
+	}
+}
