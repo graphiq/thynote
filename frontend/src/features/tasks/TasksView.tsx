@@ -121,7 +121,19 @@ function TaskRow({ task: t, onToggle, urgent }: { task: tasks.Task; onToggle: (t
       <button class="task-check" role="checkbox" aria-checked={t.done} onClick={() => onToggle(t)}>
         {t.done && <Icon name="check" size={13} />}
       </button>
-      <span class="task-text">{t.text}</span>
+      <span class="task-text">
+        {t.source === 'suggested' && (
+          <span class="task-suggested" title="Suggested by smarter task extraction. Dismiss it if it isn't a task.">
+            <Icon name="spark" size={12} />
+          </span>
+        )}
+        {t.text}
+      </span>
+      {t.source === 'suggested' && !t.done && (
+        <button class="task-dismiss" title="Not a task: dismiss" onClick={() => void dismiss(t)}>
+          <Icon name="close" size={13} />
+        </button>
+      )}
       {t.dueAt != null && (
         <span class="task-due" data-urgent={urgent}>
           {due(t.dueAt, t.hasTime)}
@@ -134,4 +146,12 @@ function TaskRow({ task: t, onToggle, urgent }: { task: tasks.Task; onToggle: (t
       )}
     </li>
   );
+}
+
+async function dismiss(t: tasks.Task) {
+  try {
+    await Tasks.Dismiss(t.id); // the list refreshes on "tasks:changed"
+  } catch (e) {
+    toast(message(e));
+  }
 }

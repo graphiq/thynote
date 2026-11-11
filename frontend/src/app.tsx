@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { bind, onEscape } from './lib/keys';
 import { newNote, openLatest } from './state/notes';
 import { refreshContext } from './state/context';
-import { toggleSidebar } from './state/tree';
+import { reloadTree, toggleSidebar } from './state/tree';
 import { loadSettings } from './state/settings';
 import { agentOpen, finderOpen, go, view } from './state/ui';
 import { AgentPane } from './features/agent/AgentPane';
@@ -23,6 +23,7 @@ export function App() {
     void loadSettings();
     void openLatest();
     void refreshContext();
+    void reloadTree(); // titles for @mentions, even with the tree closed
     const unbind = [
       bind('mod+k', () => (finderOpen.value = !finderOpen.value)),
       bind('mod+n', () => void newNote()),

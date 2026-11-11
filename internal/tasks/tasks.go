@@ -27,6 +27,11 @@ const (
 	SourceExtracted = "extracted"
 	SourceAgent     = "agent"
 	SourceManual    = "manual"
+	// SourceSuggested tasks come from smarter (model-assisted) extraction.
+	// They're marked in the UI and can be dismissed; a dismissed one keeps
+	// its row (as SourceDismissed) so it's never suggested again.
+	SourceSuggested = "suggested"
+	SourceDismissed = "dismissed"
 )
 
 type Service struct {
@@ -118,7 +123,7 @@ func (s *Service) SyncNote(ctx context.Context, noteID, plain string) error {
 func (s *Service) List(ctx context.Context, includeDone bool) ([]Task, error) {
 	q := `SELECT t.id, COALESCE(t.note_id, ''), COALESCE(n.title, ''), t.text, t.due_at, t.has_time, t.done, t.source
 	      FROM tasks t LEFT JOIN notes n ON n.id = t.note_id
-	      WHERE (t.note_id IS NULL OR n.deleted_at IS NULL)`
+	      WHERE (t.note_id IS NULL OR n.deleted_at IS NULL) AND t.source != 'dismissed'`
 	if !includeDone {
 		q += ` AND t.done = 0`
 	}
@@ -162,6 +167,46 @@ func (s *Service) Origin(ctx context.Context, id string) (noteID, fingerprint st
 // MatchesLine reports whether a note line is the one that produced a task.
 func (s *Service) MatchesLine(line, fingerprint string) bool {
 	return s.extractor().FingerprintOf(line, s.now()) == fingerprint
+}
+
+// Explicit reports whether the rule-based extractor already turns this
+// line into a task (checkbox, TODO, "remember to…", due + date).
+func (s *Service) Explicit(line string) bool {
+	return s.extractor().FingerprintOf(line, s.now()) != ""
+}
+
+// AddSuggested stores a task proposed by smarter extraction. due is the
+// date phrase the model quoted ("next friday"), parsed like any other.
+// It never duplicates a task already in that note, and never brings back
+// one the user dismissed. It reports whether a task was added.
+func (s *Service) AddSuggested(ctx context.Context, noteID, text, due string) (bool, error) {
+	text = tidy(text)
+	if text == "" {
+		return false, nil
+	}
+	now := s.now()
+	var dueAt any
+	hasTime := false
+	if w, _, found := s.extractor().Dates.Find(due, now); found && strings.TrimSpace(due) != "" {
+		dueAt, hasTime = w.At.UnixMilli(), w.HasTime
+	}
+	ms := now.UnixMilli()
+	res, err := s.db.ExecContext(ctx,
+		`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?) ON CONFLICT(note_id, fingerprint) DO NOTHING`,
+		uuid.Must(uuid.NewV7()).String(), noteID, fingerprint(text), text, dueAt, hasTime, SourceSuggested, ms, ms)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// Dismiss hides a suggested task for good.
+func (s *Service) Dismiss(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE tasks SET source = ?, updated_at = ? WHERE id = ? AND source = ?`,
+		SourceDismissed, s.now().UnixMilli(), id, SourceSuggested)
+	return err
 }
 
 // Add creates a task directly (manual entry or agent action).

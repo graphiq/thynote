@@ -10,6 +10,10 @@ export function Status() {
   return window['go']['app']['SearchAPI']['Status']();
 }
 
+export function SuggestFolder(arg1) {
+  return window['go']['app']['SearchAPI']['SuggestFolder'](arg1);
+}
+
 export function Warm() {
   return window['go']['app']['SearchAPI']['Warm']();
 }

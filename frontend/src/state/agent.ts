@@ -43,7 +43,8 @@ on<string>('agent:approval-expired', (id) => {
   approvals.value = approvals.peek().filter((a) => a.id !== id);
 });
 
-export async function ask(prompt: string) {
+/** Send a request. mentions are ids of notes @mentioned in it (sent in full). */
+export async function ask(prompt: string, mentions: string[] = []) {
   prompt = prompt.trim();
   if (!prompt || running.peek()) return;
   const history = messages
@@ -55,7 +56,7 @@ export async function ask(prompt: string) {
   messages.value = [...messages.peek(), { id: requestId + ':u', role: 'user', text: prompt }];
   running.value = { requestId, progress: 'Thinking' };
   try {
-    const out = await Agent.Ask(requestId, history, prompt);
+    const out = await Agent.Ask(requestId, history, prompt, mentions);
     if (out.status === 'cancelled') return;
     messages.value = [
       ...messages.peek(),

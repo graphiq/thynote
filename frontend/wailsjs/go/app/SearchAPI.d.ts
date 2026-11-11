@@ -6,4 +6,6 @@ export function Search(arg1:string,arg2:number):Promise<Array<search.Hit>>;
 
 export function Status():Promise<search.IndexStatus>;
 
+export function SuggestFolder(arg1:string):Promise<search.FolderGuess>;
+
 export function Warm():Promise<void>;

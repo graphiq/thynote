@@ -2,7 +2,7 @@
 // module only asks for the body when it's actually time to save, so typing
 // never serialises the document or re-renders anything.
 import { batch, computed, signal } from '@preact/signals';
-import { Notes, message, on, type notes, type schedule } from '../lib/api';
+import { Notes, Search, message, on, type notes, type schedule } from '../lib/api';
 import { pretty } from '../lib/format';
 import { activeContext } from './context';
 import { toast } from './feedback';
@@ -19,17 +19,38 @@ export const filedBy = signal<schedule.Context | null>(null);
 /** Notes the user chose to keep unfiled this session (undo, remove, dismiss). */
 const declined = signal<Set<string>>(new Set());
 
+/** A folder guessed from what the open note is about (local vectors, no tokens). */
+const contentGuess = signal<{ noteId: string; folder: string } | null>(null);
+
+export type Offer = { folder: string; why: 'schedule' | 'content'; context?: string };
+
 /**
- * Offer to file the open note into what's happening now. Live: it appears
- * however the note was made, and as soon as a block starts, unless the
- * user already said no for this note.
+ * Offer to file the open, unfiled note. What you're doing now (schedule)
+ * comes first; otherwise what the note is about. Live: it appears however
+ * the note was made, as soon as a block starts or the note says enough,
+ * unless the user already said no for this note.
  */
-export const suggestion = computed(() => {
+export const suggestion = computed<Offer | null>(() => {
   const n = current.value;
+  if (!n || n.folder || declined.value.has(n.id)) return null;
   const ctx = activeContext.value;
-  if (!n || n.folder || !ctx || declined.value.has(n.id)) return null;
-  return ctx;
+  if (ctx) return { folder: ctx.folder, why: 'schedule', context: ctx.title };
+  const g = contentGuess.value;
+  return g && g.noteId === n.id ? { folder: g.folder, why: 'content' } : null;
 });
+
+async function refreshGuess() {
+  const n = current.peek();
+  if (!n || n.folder) {
+    contentGuess.value = null;
+    return;
+  }
+  const g = await Search.SuggestFolder(n.id).catch(() => null);
+  if (current.peek()?.id === n.id) contentGuess.value = g ? { noteId: n.id, folder: g.folder } : null;
+}
+
+// Re-check once the open note has been re-indexed (its meaning changed).
+on<string>('index:updated', (id) => id === current.peek()?.id && void refreshGuess());
 
 /** Keep this note unfiled; stop offering. */
 export function declineSuggestion(id: string) {
@@ -59,19 +80,23 @@ on<string>('notes:changed', (id) => void followExternal(id));
 async function followExternal(id: string) {
   if (current.peek()?.id !== id) return;
   await chain; // let our own in-flight save land first
-  const mine = current.peek();
-  if (!mine || mine.id !== id || saveState.peek() !== 'saved') return;
+  let fresh: notes.Note;
   try {
-    const fresh = await Notes.Get(id);
-    if (fresh.updatedAt === mine.updatedAt || current.peek()?.id !== id || saveState.peek() !== 'saved') return; // our own save
-    batch(() => {
-      current.value = fresh;
-      title.value = fresh.title;
-    });
-    replaceBody?.(fresh.body);
+    fresh = await Notes.Get(id);
   } catch {
-    /* the note was deleted; deleteCurrent handles that path */
+    return; // the note was deleted; deleteCurrent handles that path
   }
+  const mine = current.peek();
+  if (!mine || mine.id !== id) return;
+  // Moved elsewhere (the assistant, the tree): the folder follows, whatever
+  // you're typing; moving doesn't touch the text.
+  if (fresh.folder !== mine.folder) current.value = { ...mine, folder: fresh.folder } as notes.Note;
+  if (fresh.updatedAt === mine.updatedAt || saveState.peek() !== 'saved') return; // our own save, or unsaved typing wins
+  batch(() => {
+    current.value = fresh;
+    title.value = fresh.title;
+  });
+  replaceBody?.(fresh.body);
 }
 
 export function markDirty() {
@@ -125,6 +150,7 @@ function show(n: notes.Note, filed: schedule.Context | null = null) {
     filedBy.value = filed;
   });
   go('note');
+  void refreshGuess();
 }
 
 export async function openNote(id: string) {

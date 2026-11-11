@@ -121,6 +121,24 @@ export function InsightsView() {
               </dl>
             </section>
 
+            {r.smartTasks.checks > 0 && (
+              <section>
+                <h2>Smarter task extraction</h2>
+                <dl class="facts">
+                  <dt>Checks</dt>
+                  <dd>
+                    {r.smartTasks.checks} ({r.smartTasks.cloud} on cloud models)
+                  </dd>
+                  <dt>Tokens</dt>
+                  <dd>
+                    {r.smartTasks.tokensIn.toLocaleString()} in · {r.smartTasks.tokensOut.toLocaleString()} out
+                  </dd>
+                  <dt>Tasks suggested</dt>
+                  <dd>{r.smartTasks.found}</dd>
+                </dl>
+              </section>
+            )}
+
             <section class="export">
               <h2>Take it with you</h2>
               <div class="export-actions">

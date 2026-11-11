@@ -19,8 +19,9 @@ type Turn struct {
 }
 
 // Ask runs one request. requestID lets the UI cancel it. Progress and
-// approval prompts arrive as "agent:event" events.
-func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string) (agent.Outcome, error) {
+// approval prompts arrive as "agent:event" events. mentions are ids of
+// notes the user @mentioned; their text goes with the prompt.
+func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string, mentions []string) (agent.Outcome, error) {
 	a := g.a
 	cfg, err := a.settings.Load(a.ctx)
 	if err != nil {
@@ -63,6 +64,7 @@ func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string) (agent.O
 
 	out := a.runner.Run(ctx, agent.Request{
 		Provider: provider, Model: cfg.ChatModel, History: msgs, Prompt: prompt, Context: label, Limits: lim,
+		Notes:   a.attachNotes(ctx, mentions),
 		Observe: observe,
 	})
 	return out, nil
@@ -87,4 +89,68 @@ func (g *AgentAPI) Runs(limit int) ([]agent.RunSummary, error) {
 
 func (g *AgentAPI) Trace(runID string) ([]agent.TraceEvent, error) {
 	return g.a.journal.Trace(g.a.ctx, runID)
+}
+
+// maxSelection caps what one "ask about a selection" sends.
+const maxSelection = 8000 // characters
+
+const selectionSystem = `You help with a passage from the user's notes.
+Do exactly what they ask about the passage, using only the passage and general knowledge.
+Be brief: plain sentences or a short list. No preamble, no closing remarks.`
+
+// AskSelection answers one request about selected text: a single model
+// call with no tools, so nothing but the selection and the request is sent,
+// and nothing is changed. It uses the assistant's model or the local one,
+// per Settings. requestID lets the UI cancel it.
+func (g *AgentAPI) AskSelection(requestID, request, selection string) (agent.Outcome, error) {
+	a := g.a
+	cfg := a.config()
+	ctx, cancel := context.WithCancel(a.ctx)
+	a.runs.Store(requestID, cancel)
+	defer func() {
+		a.runs.Delete(requestID)
+		cancel()
+	}()
+
+	provider, model, err := a.modelFor(ctx, cfg, cfg.SelectionModel)
+	if err != nil {
+		return agent.Outcome{}, err
+	}
+	if len([]rune(selection)) > maxSelection {
+		selection = string([]rune(selection)[:maxSelection]) + "…"
+	}
+	lim := agent.DefaultLimits()
+	lim.MaxSteps = 1
+	lim.Timeout = time.Duration(cfg.TimeoutSec) * time.Second
+	return a.runner.Run(ctx, agent.Request{
+		Provider: provider, Model: model, Limits: lim, NoTools: true, System: selectionSystem,
+		Prompt: request + "\n\nPassage:\n\"\"\"\n" + selection + "\n\"\"\"",
+	}), nil
+}
+
+// Limits on what @mentions attach to one message.
+const (
+	maxMentions    = 5
+	maxMentionText = 4000 // characters per note
+)
+
+// attachNotes loads the mentioned notes' text (deleted ones are skipped).
+func (a *App) attachNotes(ctx context.Context, ids []string) []agent.AttachedNote {
+	var out []agent.AttachedNote
+	seen := map[string]bool{}
+	for _, id := range ids {
+		if seen[id] || len(out) == maxMentions {
+			continue
+		}
+		seen[id] = true
+		title, plain, err := a.notes.Plain(ctx, id)
+		if err != nil {
+			continue
+		}
+		if r := []rune(plain); len(r) > maxMentionText {
+			plain = string(r[:maxMentionText]) + "\n[…the rest of this note was left out]"
+		}
+		out = append(out, agent.AttachedNote{ID: id, Title: title, Text: plain})
+	}
+	return out
 }

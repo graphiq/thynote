@@ -10,10 +10,18 @@ export function Delete(arg1) {
   return window['go']['app']['TasksAPI']['Delete'](arg1);
 }
 
+export function Dismiss(arg1) {
+  return window['go']['app']['TasksAPI']['Dismiss'](arg1);
+}
+
 export function List(arg1) {
   return window['go']['app']['TasksAPI']['List'](arg1);
 }
 
 export function SetDone(arg1, arg2) {
   return window['go']['app']['TasksAPI']['SetDone'](arg1, arg2);
+}
+
+export function SmartStatus() {
+  return window['go']['app']['TasksAPI']['SmartStatus']();
 }

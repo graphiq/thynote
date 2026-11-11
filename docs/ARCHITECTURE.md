@@ -77,6 +77,8 @@ Each tool declares an `Effect` and an `Egress` flag:
 | `Write` (always has an undo) | runs, undo shown | runs, undo shown |
 | `Destructive` | **asks first** | **asks first** |
 
+**@mentions are the exception.** Notes the user @mentions in a message are attached in full (`AttachedNote`; at most 5, 4,000 characters each) without a prompt: mentioning a note is the user choosing to send it. The composer shows them as chips, and on a cloud model it says they go to the provider. They're logged verbatim like everything else.
+
 Sending content to a cloud model is the one action nobody can take back, so it's gated. For gated reads, the tool runs locally first, so the preview is exactly what would leave the device. If you decline, the model is told so and continues without it.
 
 ### Limits
@@ -137,6 +139,16 @@ Ollama frees an idle model by itself after its keep-alive (Settings: 1 min, 5 mi
 | thynote crashes | — | The OS closes the job handle, which kills the server too. Nothing is left holding memory. |
 
 Shutdown is capped at 5 seconds, so closing the window never hangs. Downloads in progress are cancelled on exit. The Local models screen polls `/api/ps` every 2 s to show live memory, GPU share, and time until unload.
+
+## Smart features
+
+Each is optional and states its cost and data flow in Settings › Smart features.
+
+| Feature | How it works | Model / tokens | Data |
+|---|---|---|---|
+| Folder suggestions | `search.SuggestFolder`: the note's mean vector against each folder's centroid. It needs a folder with 2+ notes, a score of at least 0.55, a 0.03 lead over the runner-up, and agreement from the single nearest note. Re-checked when the indexer reports the note (`index:updated`). The schedule's suggestion wins when something is on. | none | stays on device |
+| Ask about a selection | `AgentAPI.AskSelection`: one `Runner.Run` with `NoTools` and a dedicated system prompt, so it's logged like any run. | assistant's model or the local one; about selection + 150 tokens per click | only the selection and the request |
+| Smarter task extraction | `smarttasks.Scanner`: 10 s after the last edit, sends only lines it has never read (hashes in `task_scans`) that the rules didn't already catch, capped at 40 lines / 6,000 chars. JSON answer, parsed into `suggested` tasks (dismissible; dismissed ones never return). | off / local / assistant's model; per check usage recorded as `smarttasks.*` metrics and shown on the Usage screen | new lines of edited notes; cloud only if chosen, with a warning |
 
 ## Housekeeping
 

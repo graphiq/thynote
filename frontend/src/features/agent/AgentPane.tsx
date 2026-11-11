@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef } from 'preact/hooks';
 import { useSignalEffect } from '@preact/signals';
-import { approvals, ask, cancel, clear, messages, running } from '../../state/agent';
+import { approvals, ask, clear, messages, running } from '../../state/agent';
 import { chatProfile, config } from '../../state/settings';
 import { agentOpen, go } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
 import { ApprovalCard } from './ApprovalCard';
 import { MessageView } from './MessageView';
+import { Composer } from './Composer';
 import './agent.css';
 
 export function AgentPane() {
@@ -101,55 +102,3 @@ function EmptyState() {
   );
 }
 
-function Composer() {
-  const [text, setText] = useState('');
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const busy = !!running.value;
-  const p = chatProfile.value;
-
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-
-  const send = () => {
-    if (!text.trim() || busy) return;
-    void ask(text);
-    setText('');
-  };
-
-  return (
-    <div class="composer">
-      <div class="composer-box">
-        <textarea
-          ref={ref}
-          rows={1}
-          placeholder="Ask anything"
-          value={text}
-          onInput={(e) => setText(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
-        {busy ? (
-          <button class="send" title="Stop" onClick={cancel}>
-            <Icon name="stop" size={16} />
-          </button>
-        ) : (
-          <button class="send" title="Send" disabled={!text.trim()} onClick={send}>
-            <Icon name="arrowUp" size={16} />
-          </button>
-        )}
-      </div>
-      {p && (
-        <p class="disclosure">
-          {p.locality === 'local'
-            ? 'Everything stays on this device.'
-            : `Your messages go to ${p.name}. Note content is shared only when you approve it.`}
-        </p>
-      )}
-    </div>
-  );
-}

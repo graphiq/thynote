@@ -373,3 +373,210 @@
   font-size: var(--fs-sm);
   color: var(--text-3);
 }
+
+/* Ask about a selection ---------------------------------------------------- */
+.bubble-sep {
+  width: 1px;
+  margin: 5px 3px;
+  background: var(--hairline);
+}
+.bubble-ask {
+  display: inline-flex;
+  gap: 5px;
+  width: auto;
+  padding: 0 10px 0 8px;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--accent);
+}
+
+.ask-card {
+  position: fixed;
+  z-index: 30;
+  width: min(440px, calc(100vw - 32px));
+  padding: var(--s-3);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  font-family: var(--font-ui);
+  animation: pop var(--t-med) var(--ease-out);
+}
+.ask-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+  font-size: var(--fs-sm);
+}
+.ask-head > .icon {
+  color: var(--accent);
+}
+.ask-title {
+  font-weight: 700;
+  color: var(--text);
+}
+.ask-where {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.ask-where[data-local='false'] {
+  color: var(--accent);
+}
+.ask-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+}
+.ask-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.ask-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-bottom: var(--s-2);
+}
+.ask-preset {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-2);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.ask-preset:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.ask-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.ask-input::placeholder {
+  color: var(--text-3);
+}
+.ask-running {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 34px;
+  font-size: var(--fs-sm);
+}
+.ask-thinking {
+  color: var(--text-2);
+  animation: breathe 1.4s var(--ease-out) infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.45;
+  }
+}
+.ask-answer {
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+.ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  margin-top: var(--s-3);
+}
+
+/* @mentions ----------------------------------------------------------------- */
+.note-mention {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter var(--t-fast);
+}
+.note-mention:hover {
+  filter: brightness(1.18);
+}
+.note-mention[data-missing='true'] {
+  background: var(--surface-2);
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.ProseMirror-selectednode.note-mention {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.mention-list {
+  position: fixed;
+  z-index: 40;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+  font-family: var(--font-ui);
+  animation: pop var(--t-fast) var(--ease-out);
+}
+.mention-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+  text-align: left;
+}
+.mention-item[aria-selected='true'] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.mention-item > .icon {
+  flex: none;
+  color: var(--text-3);
+}
+.mention-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.mention-folder {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+.mention-empty {
+  padding: 8px 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}

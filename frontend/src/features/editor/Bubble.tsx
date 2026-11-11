@@ -2,6 +2,7 @@ import type { Signal } from '@preact/signals';
 import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, type IconName } from '../../ui/Icon';
+import { askTarget } from './AskCard';
 
 /** Selection position in viewport coordinates. */
 export type BubbleState = { x: number; top: number; bottom: number };
@@ -51,6 +52,26 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
           <Icon name={m.icon} size={16} />
         </button>
       ))}
+      <span class="bubble-sep" />
+      <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
+        <Icon name="spark" size={16} />
+        Ask
+      </button>
     </div>
   );
+}
+
+/** Open the ask card for the current selection; answers can go just after its block. */
+function openAsk(ed: Editor, pos: BubbleState) {
+  const { from, to, $to } = ed.state.selection;
+  const text = ed.state.doc.textBetween(from, to, '\n').trim();
+  if (!text) return;
+  askTarget.value = {
+    id: Date.now(),
+    text,
+    insertAt: $to.depth >= 1 ? $to.after(1) : to,
+    x: pos.x,
+    top: pos.top,
+    bottom: pos.bottom,
+  };
 }

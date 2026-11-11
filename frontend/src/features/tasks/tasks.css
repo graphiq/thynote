@@ -39,7 +39,7 @@
    right-aligned column, so dates line up whatever the row contains. */
 .task {
   display: grid;
-  grid-template-columns: 17px minmax(0, 1fr) auto 128px;
+  grid-template-columns: 17px minmax(0, 1fr) auto auto 128px;
   align-items: center;
   gap: var(--s-3);
   min-height: 34px;
@@ -91,7 +91,7 @@
 }
 
 .task-due {
-  grid-column: 4;
+  grid-column: 5;
   text-align: right;
   white-space: nowrap;
   font-size: var(--fs-sm);
@@ -123,4 +123,33 @@
 
 .tasks-done-toggle {
   margin: var(--s-6) 0 var(--s-2) calc(-1 * var(--s-3));
+}
+
+/* Suggested by smarter extraction: marked, and dismissible. */
+.task-suggested {
+  display: inline-grid;
+  place-items: center;
+  margin-right: 6px;
+  vertical-align: -1px;
+  color: var(--accent);
+}
+.task-dismiss {
+  grid-column: 4;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity var(--t-fast), background var(--t-fast), color var(--t-fast);
+}
+.task:hover .task-dismiss,
+.task-dismiss:focus-visible {
+  opacity: 1;
+}
+.task-dismiss:hover {
+  background: var(--surface-2);
+  color: var(--text);
 }

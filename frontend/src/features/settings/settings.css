@@ -269,3 +269,17 @@
     margin-bottom: var(--s-2);
   }
 }
+
+/* A quiet line under a setting: where text goes, status, a hint. */
+.note-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: calc(-1 * var(--s-1)) 0 var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.note-line > .icon {
+  flex: none;
+  color: var(--accent);
+}

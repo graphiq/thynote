@@ -31,3 +31,15 @@ func (t *TasksAPI) Add(text string) (tasks.Task, error) {
 }
 
 func (t *TasksAPI) Delete(id string) error { return t.a.tasks.Delete(t.a.ctx, id) }
+
+// Dismiss hides a task suggested by smarter extraction, for good.
+func (t *TasksAPI) Dismiss(id string) error {
+	err := t.a.tasks.Dismiss(t.a.ctx, id)
+	if err == nil {
+		t.a.emit("tasks:changed", id)
+	}
+	return err
+}
+
+// SmartStatus reports what smarter extraction did this session.
+func (t *TasksAPI) SmartStatus() SmartStatus { return t.a.smart.snapshot() }

@@ -156,3 +156,25 @@ func TestDeclinedCallsAddNoRefs(t *testing.T) {
 		t.Fatalf("declined search leaked refs: %+v", out.Refs)
 	}
 }
+
+// Mentioned notes reach the model in full, without an approval prompt even
+// on a cloud model (mentioning is consent), and come back as refs.
+func TestMentionedNotesAreSentAndLinked(t *testing.T) {
+	asked := false
+	approver := ApproverFunc(func(context.Context, ApprovalRequest) (Decision, error) { asked = true; return Deny, nil })
+	p := &scripted{locality: llm.Cloud, replies: []llm.Message{{Role: llm.RoleAssistant, Content: "It measures g."}}}
+	out := NewRunner(nil, nil, approver, nil).Run(context.Background(), Request{
+		Provider: p, Prompt: "summarise it", Limits: limits(),
+		Notes: []AttachedNote{{ID: "n1", Title: "Lab 3", Text: "T squared against L gives g."}},
+	})
+	sent := p.seen[0][len(p.seen[0])-1].Content
+	if !strings.Contains(sent, "### @Lab 3 (id=n1)") || !strings.Contains(sent, "T squared") || !strings.HasSuffix(sent, "summarise it") {
+		t.Fatalf("sent:\n%s", sent)
+	}
+	if asked {
+		t.Fatal("a mentioned note shouldn't need approval")
+	}
+	if len(out.Refs) != 1 || out.Refs[0].NoteID != "n1" {
+		t.Fatalf("refs %+v", out.Refs)
+	}
+}

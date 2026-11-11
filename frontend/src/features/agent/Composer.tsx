@@ -1,0 +1,190 @@
+// The assistant's input. "@" mentions a note: its full text goes with the
+// message (so the assistant needn't search), shown as chips above the box
+// so it's always clear what will be sent.
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { searchNotes, type NoteHit } from '../../lib/noteSearch';
+import { pretty } from '../../lib/format';
+import { ask, cancel, running } from '../../state/agent';
+import { chatProfile } from '../../state/settings';
+import { Icon } from '../../ui/Icon';
+
+const MAX_MENTIONS = 5; // the backend attaches at most this many
+const LIMIT = 6;
+// "@query" right before the caret: at the start or after whitespace.
+const TRIGGER = /(?:^|\s)@([^@\n]{0,40})$/;
+
+export function Composer() {
+  const [text, setText] = useState('');
+  const [mentions, setMentions] = useState<NoteHit[]>([]);
+  const [query, setQuery] = useState<string | null>(null); // null: no list open
+  const [hits, setHits] = useState<NoteHit[]>([]);
+  const [active, setActive] = useState(0);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const busy = !!running.value;
+  const p = chatProfile.value;
+
+  useEffect(() => ref.current?.focus(), []);
+
+  // Search as the query changes (debounced; stale answers dropped).
+  useEffect(() => {
+    if (query === null) return;
+    let live = true;
+    const t = window.setTimeout(async () => {
+      const found = await searchNotes(query, LIMIT).catch(() => []);
+      if (live) {
+        setHits(found.filter((h) => !mentions.some((m) => m.id === h.id)));
+        setActive(0);
+      }
+    }, 90);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [query]);
+
+  const detect = (value: string, caret: number, picked = mentions) => {
+    const m = value.slice(0, caret).match(TRIGGER);
+    // "@Lab 3: pendulum …" right after a pick is a finished mention, not a new search.
+    const finished = m && picked.some((p) => m[1].startsWith(p.title || 'Untitled'));
+    setQuery(m && !finished && picked.length < MAX_MENTIONS ? m[1] : null);
+  };
+
+  const pick = (hit: NoteHit) => {
+    const el = ref.current!;
+    const caret = el.selectionStart;
+    const before = text.slice(0, caret).replace(/@[^@\n]{0,40}$/, `@${hit.title || 'Untitled'} `);
+    const next = before + text.slice(caret);
+    setText(next);
+    setMentions((m) => (m.some((x) => x.id === hit.id) ? m : [...m, hit]));
+    setQuery(null);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(before.length, before.length);
+    });
+  };
+
+  const send = () => {
+    if (!text.trim() || busy) return;
+    // Only notes still mentioned in the text are sent.
+    const ids = mentions.filter((m) => text.includes(`@${m.title || 'Untitled'}`)).map((m) => m.id);
+    void ask(text, ids);
+    setText('');
+    setMentions([]);
+    setQuery(null);
+  };
+
+  const listOpen = query !== null && hits.length > 0;
+  const shown = mentions.filter((m) => text.includes(`@${m.title || 'Untitled'}`));
+
+  return (
+    <div class="composer">
+      {shown.length > 0 && (
+        <div class="composer-mentions" aria-label="Notes sent with this message">
+          {shown.map((m) => (
+            <span key={m.id} class="composer-mention">
+              <Icon name="note" size={13} />
+              <span>{m.title || 'Untitled'}</span>
+              <button
+                title="Don't send this note"
+                onClick={() => {
+                  setMentions((all) => all.filter((x) => x.id !== m.id));
+                  setText((t) => t.replace(`@${m.title || 'Untitled'}`, m.title || 'Untitled'));
+                }}
+              >
+                <Icon name="close" size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div class="composer-box">
+        <textarea
+          ref={ref}
+          rows={1}
+          placeholder="Ask anything · @ to mention a note"
+          value={text}
+          onInput={(e) => {
+            setText(e.currentTarget.value);
+            detect(e.currentTarget.value, e.currentTarget.selectionStart);
+          }}
+          onClick={(e) => detect(e.currentTarget.value, e.currentTarget.selectionStart)}
+          onKeyDown={(e) => {
+            if (listOpen) {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length);
+                return;
+              }
+              if (e.key === 'Enter' || e.key === 'Tab') {
+                e.preventDefault();
+                pick(hits[active]);
+                return;
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                setQuery(null);
+                return;
+              }
+            }
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              send();
+            }
+          }}
+        />
+        {busy ? (
+          <button class="send" title="Stop" onClick={cancel}>
+            <Icon name="stop" size={16} />
+          </button>
+        ) : (
+          <button class="send" title="Send" disabled={!text.trim()} onClick={send}>
+            <Icon name="arrowUp" size={16} />
+          </button>
+        )}
+      </div>
+      {listOpen && <MentionPicker anchor={ref.current!} hits={hits} active={active} onHover={setActive} onPick={pick} />}
+      {p && (
+        <p class="disclosure">
+          {p.locality === 'local'
+            ? 'Everything stays on this device.'
+            : shown.length > 0
+              ? `Your message and the ${shown.length === 1 ? 'note' : `${shown.length} notes`} you mentioned go to ${p.name}.`
+              : `Your messages go to ${p.name}. Note content is shared only when you approve it or @mention it.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The note list, above the input box. */
+function MentionPicker(props: { anchor: HTMLElement; hits: NoteHit[]; active: number; onHover: (i: number) => void; onPick: (h: NoteHit) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const box = props.anchor.getBoundingClientRect();
+    el.style.left = `${Math.max(12, Math.min(box.left, window.innerWidth - el.offsetWidth - 12))}px`;
+    el.style.top = `${box.top - el.offsetHeight - 8}px`;
+  });
+  return (
+    <div class="mention-list" ref={ref} role="listbox">
+      {props.hits.map((h, i) => (
+        <button
+          key={h.id}
+          class="mention-item"
+          role="option"
+          aria-selected={i === props.active}
+          onMouseEnter={() => props.onHover(i)}
+          onMouseDown={(e) => {
+            e.preventDefault(); // keep focus in the textarea
+            props.onPick(h);
+          }}
+        >
+          <Icon name="note" size={14} />
+          <span class="mention-title">{h.title || 'Untitled'}</span>
+          {h.folder && <span class="mention-folder">{pretty(h.folder)}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}

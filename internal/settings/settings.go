@@ -26,6 +26,12 @@ type Settings struct {
 	KeepAlive    string `json:"keepAlive"`    // how long Ollama keeps a model in memory: 1m | 5m | 30m | forever
 	ManageOllama bool   `json:"manageOllama"` // start Ollama when needed, stop it on exit if we started it
 
+	// Smart features. Each states its own trade-off in Settings.
+	SuggestFolders bool   `json:"suggestFolders"` // offer a folder from what a note is about (local vectors, no tokens)
+	SelectionModel string `json:"selectionModel"` // "ask about a selection": assistant | local
+	SmartTasks     string `json:"smartTasks"`     // model-assisted task extraction: off | local | assistant
+	LocalModel     string `json:"localModel"`     // the Ollama model "local" smart features use
+
 	// Typography. Fonts are CSS family names: a preset or any installed font.
 	NoteFont string `json:"noteFont"`
 	UIFont   string `json:"uiFont"`
@@ -35,24 +41,32 @@ type Settings struct {
 // Defaults are private by default: local models, local embeddings.
 func Defaults() Settings {
 	return Settings{
-		ChatProvider:  "ollama",
-		ChatModel:     "llama3.2",
-		EmbedProvider: "ollama",
-		EmbedModel:    "nomic-embed-text",
-		OllamaURL:     "http://localhost:11434",
-		MaxSteps:      8,
-		TimeoutSec:    90,
-		DayFirstDates: true,
-		LocalMetrics:  true,
-		KeepAlive:     "5m",
-		ManageOllama:  true,
-		NoteFont:      "rounded",
-		UIFont:        "rounded",
-		NoteSize:      15,
+		ChatProvider:   "ollama",
+		ChatModel:      "llama3.2",
+		EmbedProvider:  "ollama",
+		EmbedModel:     "nomic-embed-text",
+		OllamaURL:      "http://localhost:11434",
+		MaxSteps:       8,
+		TimeoutSec:     90,
+		DayFirstDates:  true,
+		LocalMetrics:   true,
+		KeepAlive:      "5m",
+		ManageOllama:   true,
+		SuggestFolders: true,
+		SelectionModel: "assistant",
+		SmartTasks:     "off", // it reads notes in the background, so it's opt-in
+		LocalModel:     "llama3.2",
+		NoteFont:       "rounded",
+		UIFont:         "rounded",
+		NoteSize:       15,
 	}
 }
 
-var keepAlives = map[string]bool{"1m": true, "5m": true, "30m": true, "forever": true}
+var (
+	keepAlives      = map[string]bool{"1m": true, "5m": true, "30m": true, "forever": true}
+	selectionModels = map[string]bool{"assistant": true, "local": true}
+	smartTaskModes  = map[string]bool{"off": true, "local": true, "assistant": true}
+)
 
 // normalize clamps values into safe ranges so a bad edit can't disable
 // the agent's limits.
@@ -69,6 +83,15 @@ func (s Settings) normalize() Settings {
 	}
 	if !keepAlives[s.KeepAlive] {
 		s.KeepAlive = d.KeepAlive
+	}
+	if !selectionModels[s.SelectionModel] {
+		s.SelectionModel = d.SelectionModel
+	}
+	if !smartTaskModes[s.SmartTasks] {
+		s.SmartTasks = d.SmartTasks
+	}
+	if s.LocalModel == "" {
+		s.LocalModel = d.LocalModel
 	}
 	if s.NoteFont == "" {
 		s.NoteFont = d.NoteFont

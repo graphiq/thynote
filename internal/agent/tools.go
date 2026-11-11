@@ -27,7 +27,7 @@ type Deps struct {
 // adding one Tool here, with an honest Effect and Egress.
 func Toolset(d Deps) []Tool {
 	return []Tool{
-		searchNotes(d), readNote(d), listTasks(d), getSchedule(d), usageReport(d),
+		searchNotes(d), readNote(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
 		createNote(d), appendToNote(d), moveNote(d), addTask(d), completeTask(d),
 		deleteNote(d),
 	}
@@ -204,7 +204,8 @@ func createNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			n, err := d.Notes.CreateFromText(ctx, a.Title, a.Content, a.Folder)
+			folder, _ := resolveFolder(ctx, d, a.Folder)
+			n, err := d.Notes.CreateFromText(ctx, a.Title, a.Content, folder)
 			if err != nil {
 				return Result{}, err
 			}
@@ -261,11 +262,18 @@ func moveNote(d Deps) Tool {
 	}
 	return Tool{
 		Name: "move_note", Effect: Write,
-		Description: "File a note under a folder (created if needed). Nested folders use slashes, e.g. School/Data Structures. Empty folder unfiles it.",
+		Description: "File a note under a folder. Use list_folders first and pass an existing folder's full path (e.g. School/Data Structures); a bare name that matches one existing folder is resolved to it. A new folder is created only if nothing matches. Empty folder unfiles it.",
 		Params:      `{"type":"object","properties":{"id":{"type":"string"},"folder":{"type":"string"}},"required":["id","folder"]}`,
 		Describe: func(ctx context.Context, raw json.RawMessage) string {
 			a, _ := args[in](raw)
-			return fmt.Sprintf("Move %s to %s", noteLabel(ctx, d, a.ID), a.Folder)
+			path, isNew := resolveFolder(ctx, d, a.Folder)
+			if path == "" {
+				return fmt.Sprintf("Move %s out of its folder", noteLabel(ctx, d, a.ID))
+			}
+			if isNew {
+				return fmt.Sprintf("Move %s to a new folder, %s", noteLabel(ctx, d, a.ID), path)
+			}
+			return fmt.Sprintf("Move %s to %s", noteLabel(ctx, d, a.ID), path)
 		},
 		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
 			a, err := args[in](raw)
@@ -276,15 +284,94 @@ func moveNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			if err := d.Notes.Move(ctx, a.ID, a.Folder); err != nil {
+			path, isNew := resolveFolder(ctx, d, a.Folder)
+			if err := d.Notes.Move(ctx, a.ID, path); err != nil {
 				return Result{}, err
 			}
+			out := "Moved to " + path + "."
+			if isNew {
+				out = "No folder matched, so a new folder was created: " + path + "."
+			}
 			return Result{
-				Output: "Moved.",
+				Output: out,
 				Refs:   []Ref{{NoteID: a.ID, Title: before.Title, Role: "changed"}},
-				Undo:   func(ctx context.Context) error { return d.Notes.Move(ctx, a.ID, before.Folder) },
+				Undo: func(ctx context.Context) error {
+					if err := d.Notes.Move(ctx, a.ID, before.Folder); err != nil {
+						return err
+					}
+					if isNew { // undoing shouldn't leave the folder it made behind
+						removeIfEmpty(ctx, d, path)
+					}
+					return nil
+				},
 			}, nil
 		},
+	}
+}
+
+func listFolders(d Deps) Tool {
+	return Tool{
+		Name: "list_folders", Effect: Read, // folder names only, no note content
+		Description: "List the user's folders (full paths, nested with slashes) and how many notes each holds. Use before filing or creating notes.",
+		Params:      `{"type":"object","properties":{}}`,
+		Describe:    func(context.Context, json.RawMessage) string { return "List folders" },
+		Run: func(ctx context.Context, _ json.RawMessage) (Result, error) {
+			folders, err := d.Notes.Folders(ctx)
+			if err != nil {
+				return Result{}, err
+			}
+			if len(folders) == 0 {
+				return Result{Output: "No folders yet."}, nil
+			}
+			var b strings.Builder
+			for _, f := range folders {
+				fmt.Fprintf(&b, "- %s (%d notes)\n", f.Name, f.Count)
+			}
+			return Result{Output: b.String()}, nil
+		},
+	}
+}
+
+// resolveFolder maps what the model asked for to an existing folder when
+// it clearly means one: same path ignoring case, or a bare name that is the
+// last part of exactly one folder ("Linear Algebra" → "School/Linear Algebra").
+// isNew reports that nothing matched and the path will be created.
+func resolveFolder(ctx context.Context, d Deps, name string) (path string, isNew bool) {
+	name = notes.CleanPath(name)
+	if name == "" {
+		return "", false
+	}
+	folders, err := d.Notes.Folders(ctx)
+	if err != nil {
+		return name, false
+	}
+	var byBase []string
+	for _, f := range folders {
+		if strings.EqualFold(f.Name, name) {
+			return f.Name, false
+		}
+		if base := f.Name[strings.LastIndex(f.Name, "/")+1:]; strings.EqualFold(base, name) {
+			byBase = append(byBase, f.Name)
+		}
+	}
+	if len(byBase) == 1 {
+		return byBase[0], false
+	}
+	return name, true
+}
+
+func removeIfEmpty(ctx context.Context, d Deps, path string) {
+	folders, err := d.Notes.Folders(ctx)
+	if err != nil {
+		return
+	}
+	for _, f := range folders {
+		if f.Name == path && f.Count == 0 {
+			d.Notes.DeleteFolder(ctx, path)
+		}
+		if strings.HasPrefix(f.Name, path+"/") {
+			return // it has subfolders now; leave it
+		}
 	}
 }
 

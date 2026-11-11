@@ -22,6 +22,7 @@ import (
 	"thynote/internal/search"
 	"thynote/internal/secrets"
 	"thynote/internal/settings"
+	"thynote/internal/smarttasks"
 	"thynote/internal/store"
 	"thynote/internal/tasks"
 	"thynote/internal/telemetry"
@@ -45,6 +46,8 @@ type App struct {
 	approver *uiApprover
 	local    *localai.Manager
 	media    *media.Store
+	scanner  *smarttasks.Scanner
+	smart    smartRunner
 
 	embedding atomic.Pointer[search.Embedding]
 	derive    chan string // note ids whose tasks need re-extraction
@@ -67,10 +70,12 @@ func New(dbPath string) (*App, error) {
 	a.reports = telemetry.NewReporter(db)
 	a.notes = notes.NewService(db)
 	a.tasks = tasks.NewService(db, cfg.DayFirstDates)
+	a.scanner = smarttasks.New(db, a.tasks)
 	a.schedule = schedule.NewService(db)
 	a.setEmbedding(cfg)
 	a.search = search.NewService(db, a.rec, func() search.Embedding { return *a.embedding.Load() })
 	a.indexer = search.NewIndexer(a.search, a.notes)
+	a.indexer.OnIndexed = func(id string) { a.emit("index:updated", id) }
 	a.journal = agent.NewJournal(db)
 	a.approver = newUIApprover(a.emit)
 	a.local = localai.New(
@@ -85,6 +90,9 @@ func New(dbPath string) (*App, error) {
 	a.notes.OnChange(func(c notes.Change) {
 		a.emit("notes:changed", c.NoteID) // the file tree follows edits made anywhere, the agent included
 		a.indexer.Enqueue(c.NoteID)
+		if !c.Deleted {
+			a.queueSmartScan(c.NoteID) // waits for a pause; no-op when the feature is off
+		}
 		select {
 		case a.derive <- c.NoteID:
 		default: // queue full: the next save of that note catches up

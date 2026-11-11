@@ -204,6 +204,32 @@ export namespace app {
 	        this.hasKey = source["hasKey"];
 	    }
 	}
+	export class SmartStatus {
+	    mode: string;
+	    model: string;
+	    lastRun: number;
+	    lastError: string;
+	    checks: number;
+	    found: number;
+	    tokensIn: number;
+	    tokensOut: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SmartStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.model = source["model"];
+	        this.lastRun = source["lastRun"];
+	        this.lastError = source["lastError"];
+	        this.checks = source["checks"];
+	        this.found = source["found"];
+	        this.tokensIn = source["tokensIn"];
+	        this.tokensOut = source["tokensOut"];
+	    }
+	}
 	export class Turn {
 	    role: string;
 	    content: string;
@@ -518,6 +544,20 @@ export namespace schedule {
 
 export namespace search {
 	
+	export class FolderGuess {
+	    folder: string;
+	    score: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new FolderGuess(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.folder = source["folder"];
+	        this.score = source["score"];
+	    }
+	}
 	export class Hit {
 	    noteId: string;
 	    title: string;
@@ -579,6 +619,10 @@ export namespace settings {
 	    localMetrics: boolean;
 	    keepAlive: string;
 	    manageOllama: boolean;
+	    suggestFolders: boolean;
+	    selectionModel: string;
+	    smartTasks: string;
+	    localModel: string;
 	    noteFont: string;
 	    uiFont: string;
 	    noteSize: number;
@@ -600,6 +644,10 @@ export namespace settings {
 	        this.localMetrics = source["localMetrics"];
 	        this.keepAlive = source["keepAlive"];
 	        this.manageOllama = source["manageOllama"];
+	        this.suggestFolders = source["suggestFolders"];
+	        this.selectionModel = source["selectionModel"];
+	        this.smartTasks = source["smartTasks"];
+	        this.localModel = source["localModel"];
 	        this.noteFont = source["noteFont"];
 	        this.uiFont = source["uiFont"];
 	        this.noteSize = source["noteSize"];
@@ -773,6 +821,26 @@ export namespace telemetry {
 		    return a;
 		}
 	}
+	export class SmartStats {
+	    checks: number;
+	    cloud: number;
+	    tokensIn: number;
+	    tokensOut: number;
+	    found: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SmartStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.checks = source["checks"];
+	        this.cloud = source["cloud"];
+	        this.tokensIn = source["tokensIn"];
+	        this.tokensOut = source["tokensOut"];
+	        this.found = source["found"];
+	    }
+	}
 	export class SearchStats {
 	    queries: number;
 	    semanticRate: number;
@@ -812,6 +880,7 @@ export namespace telemetry {
 	    performance: PerfStats;
 	    search: SearchStats;
 	    agent: AgentStats;
+	    smartTasks: SmartStats;
 	    contexts: NamedCount[];
 	
 	    static createFrom(source: any = {}) {
@@ -828,6 +897,7 @@ export namespace telemetry {
 	        this.performance = this.convertValues(source["performance"], PerfStats);
 	        this.search = this.convertValues(source["search"], SearchStats);
 	        this.agent = this.convertValues(source["agent"], AgentStats);
+	        this.smartTasks = this.convertValues(source["smartTasks"], SmartStats);
 	        this.contexts = this.convertValues(source["contexts"], NamedCount);
 	    }
 	
@@ -849,6 +919,7 @@ export namespace telemetry {
 		    return a;
 		}
 	}
+	
 	
 
 }

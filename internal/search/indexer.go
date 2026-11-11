@@ -41,6 +41,10 @@ type Indexer struct {
 	timer   *time.Timer
 	lastErr string
 	work    chan struct{}
+
+	// OnIndexed, if set, hears about each note whose vectors were just
+	// updated (the UI re-checks its folder suggestion then).
+	OnIndexed func(noteID string)
 }
 
 func NewIndexer(svc *Service, notes NoteSource) *Indexer {
@@ -221,6 +225,9 @@ func (ix *Indexer) index(ctx context.Context, noteID string) error {
 	ix.svc.vectors.set(noteID, mem)
 	if len(todo) > 0 {
 		ix.svc.rec.Since(telemetry.IndexMs, start, nil)
+	}
+	if ix.OnIndexed != nil {
+		ix.OnIndexed(noteID)
 	}
 	return nil
 }

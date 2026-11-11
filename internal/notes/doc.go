@@ -58,6 +58,11 @@ func writeBlock(b *strings.Builder, n node) {
 	case "hardBreak":
 		b.WriteByte('\n')
 		return
+	case "mention": // a link to another note
+		if label, _ := n.Attrs["label"].(string); label != "" {
+			b.WriteString("@" + label)
+		}
+		return
 	case "taskItem":
 		if checked, _ := n.Attrs["checked"].(bool); checked {
 			b.WriteString("[x] ")

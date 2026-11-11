@@ -6,6 +6,7 @@ import { go } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
 import { Appearance } from './Appearance';
 import { ProviderRow } from './ProviderRow';
+import { SmartFeatures } from './SmartFeatures';
 import './settings.css';
 
 export function SettingsView() {
@@ -76,6 +77,8 @@ export function SettingsView() {
             <Icon name="cloud" size={15} /> The full text of every note is sent to {embedders.find((p) => p.id === c.embedProvider)?.name} to build the index, and every search query too.
           </p>
         )}
+
+        <SmartFeatures />
 
         <h2>Safety limits</h2>
         <div class="setting">

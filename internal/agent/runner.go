@@ -85,6 +85,37 @@ type Request struct {
 	Context  string // what the user is doing right now, from the schedule
 	Limits   Limits
 	Observe  func(Event)
+	Notes    []AttachedNote // notes the user @mentioned: sent in full with the prompt
+	System   string         // replaces the assistant's system prompt (e.g. "ask about a selection")
+	NoTools  bool           // a single answer: no tools offered, so no actions and no egress beyond the prompt
+}
+
+// AttachedNote is a note the user explicitly put in the request (@mention).
+// Mentioning is consent to send it, so it needs no approval; it is logged
+// verbatim like everything else that leaves.
+type AttachedNote struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+// withNotes puts mentioned notes ahead of the user's words.
+func withNotes(prompt string, notes []AttachedNote) string {
+	if len(notes) == 0 {
+		return prompt
+	}
+	var b strings.Builder
+	b.WriteString("Notes I mentioned (full text):\n")
+	for _, n := range notes {
+		title := n.Title
+		if title == "" {
+			title = "Untitled"
+		}
+		fmt.Fprintf(&b, "\n### @%s (id=%s)\n%s\n", title, n.ID, n.Text)
+	}
+	b.WriteString("\n---\n\n")
+	b.WriteString(prompt)
+	return b.String()
 }
 
 type Runner struct {
@@ -123,11 +154,22 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	ctx, cancel := context.WithTimeout(ctx, lim.Timeout)
 	defer cancel()
 
-	msgs := append([]llm.Message{{Role: llm.RoleSystem, Content: systemPrompt(r.now(), req.Context)}}, req.History...)
-	msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: req.Prompt})
+	system := req.System
+	if system == "" {
+		system = systemPrompt(r.now(), req.Context)
+	}
+	specs := r.specs
+	if req.NoTools {
+		specs = nil
+	}
+	msgs := append([]llm.Message{{Role: llm.RoleSystem, Content: system}}, req.History...)
+	msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: withNotes(req.Prompt, req.Notes)})
 	sentUpTo := 0 // messages already logged as sent
 
 	out := Outcome{RunID: log.id}
+	for _, n := range req.Notes { // mentioned notes get cards and links in the reply too
+		out.Refs = mergeRefs(out.Refs, []Ref{{NoteID: n.ID, Title: n.Title, Role: "read"}})
+	}
 	allowed := map[string]bool{} // tools approved for the rest of this run
 
 	finish := func(status Status, reply, hint string) Outcome {
@@ -148,7 +190,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		observe(Event{RunID: log.id, Kind: "thinking", Text: "Thinking"})
 
 		callStart := r.now()
-		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: r.specs, Temperature: 0.2}, lim.CallTimeout)
+		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: specs, Temperature: 0.2}, lim.CallTimeout)
 		log.add(EvModelCall, map[string]any{
 			"step": out.Steps, "sent": msgs[sentUpTo:], "ms": r.now().Sub(callStart).Milliseconds(),
 			"reply": resp.Message.Content, "toolCalls": resp.Message.ToolCalls, "usage": resp.Usage, "error": errText(err),

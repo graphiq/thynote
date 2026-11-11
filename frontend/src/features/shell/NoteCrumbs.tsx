@@ -19,8 +19,12 @@ export function NoteCrumbs() {
       <FolderPicker folder={note.folder} filed={!!filedBy.value} />
       {offer && (
         <span class="crumb-offer">
-          <button class="crumb-offer-main" onClick={() => moveCurrent(offer.folder)}>
-            <Icon name="folder" size={14} />
+          <button
+            class="crumb-offer-main"
+            title={offer.why === 'content' ? 'Based on what this note is about' : `Because you're in ${offer.context} right now`}
+            onClick={() => moveCurrent(offer.folder)}
+          >
+            <Icon name={offer.why === 'content' ? 'spark' : 'folder'} size={14} />
             File in {pretty(offer.folder)}?
           </button>
           <button class="crumb-offer-x" title="Keep it unfiled" aria-label="Keep it unfiled" onClick={() => declineSuggestion(note.id)}>

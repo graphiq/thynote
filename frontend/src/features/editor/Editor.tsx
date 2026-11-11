@@ -6,9 +6,11 @@ import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { attachBody, current, markDirty } from '../../state/notes';
+import { AskCard, askTarget } from './AskCard';
 import { Bubble, type BubbleState } from './Bubble';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
+import { NoteMention } from './mentions';
 import './editor.css';
 
 const bubble = signal<BubbleState | null>(null);
@@ -60,6 +62,7 @@ export function Editor() {
         Media,
         Superscript,
         Subscript,
+        NoteMention,
       ],
       editorProps: { attributes: { class: 'prose', spellcheck: 'true' } },
       onUpdate: () => markDirty(),
@@ -113,11 +116,13 @@ export function Editor() {
     const { doc, plugins } = editor.state;
     editor.view.updateState(EditorState.create({ doc, plugins }));
     bubble.value = null;
+    askTarget.value = null; // a different note: the old selection is gone
   });
 
   return (
     <div class="editor-host" ref={host}>
       <Bubble state={bubble} editor={() => instance} />
+      <AskCard editor={() => instance} />
     </div>
   );
 }

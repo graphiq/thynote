@@ -23,7 +23,17 @@ type Report struct {
 	Performance PerfStats    `json:"performance"`
 	Search      SearchStats  `json:"search"`
 	Agent       AgentStats   `json:"agent"`
+	SmartTasks  SmartStats   `json:"smartTasks"`
 	Contexts    []NamedCount `json:"contexts"` // where notes were written
+}
+
+// SmartStats is what smarter task extraction cost and found.
+type SmartStats struct {
+	Checks    int `json:"checks"` // model requests
+	Cloud     int `json:"cloud"`  // of which went to a cloud model
+	TokensIn  int `json:"tokensIn"`
+	TokensOut int `json:"tokensOut"`
+	Found     int `json:"found"`
 }
 
 type NoteStats struct {
@@ -141,6 +151,12 @@ func (rp *Reporter) Build(ctx context.Context, days int) (Report, error) {
 	}
 	q.scan(`SELECT COALESCE(SUM(value = 1),0), COALESCE(SUM(value = 0),0) FROM metrics WHERE name = ? AND at >= ?`,
 		[]any{AgentApproval, r.From}, &a.Approved, &a.Denied)
+
+	st := &r.SmartTasks
+	q.scan(`SELECT COUNT(*), COALESCE(SUM(value),0), COALESCE(SUM(attrs LIKE '%cloud%'),0) FROM metrics WHERE name = ? AND at >= ?`,
+		[]any{SmartTokensIn, r.From}, &st.Checks, &st.TokensIn, &st.Cloud)
+	q.scan(`SELECT COALESCE(SUM(value),0) FROM metrics WHERE name = ? AND at >= ?`, []any{SmartTokensOut, r.From}, &st.TokensOut)
+	q.scan(`SELECT COALESCE(SUM(value),0) FROM metrics WHERE name = ? AND at >= ?`, []any{SmartFound, r.From}, &st.Found)
 	return r, q.err
 }
 
@@ -254,6 +270,10 @@ func (r Report) Markdown() string {
 		a.Runs, a.CloudRuns, a.AvgSteps, a.TokensIn, a.TokensOut, a.Approved, a.Denied)
 	for _, k := range sortedKeys(a.ByStatus) {
 		fmt.Fprintf(&b, "- %s: %d\n", k, a.ByStatus[k])
+	}
+	if st := r.SmartTasks; st.Checks > 0 {
+		fmt.Fprintf(&b, "\n## Smarter task extraction\n\n- %d checks (%d on cloud models), %d tokens in, %d out\n- %d tasks suggested\n",
+			st.Checks, st.Cloud, st.TokensIn, st.TokensOut, st.Found)
 	}
 	return b.String()
 }

@@ -15,11 +15,16 @@ const list = signal<notes.Summary[]>([]);
 /** The whole tree; root holds top-level folders and unfiled notes. */
 export const tree = computed(() => build(folders.value, list.value));
 
+/** Live note titles by id (null until the first load), e.g. for @mentions. */
+export const titles = computed(() => (loaded.value ? new Map(list.value.map((n) => [n.id, n.title])) : null));
+const loaded = signal(false);
+
 export async function reloadTree() {
   try {
     const [f, l] = await Promise.all([Notes.Folders(), Notes.Recent(5000)]);
     folders.value = f ?? [];
     list.value = l ?? [];
+    loaded.value = true;
   } catch (e) {
     toast(message(e));
   }

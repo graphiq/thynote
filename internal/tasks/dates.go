@@ -24,7 +24,7 @@ var (
 	reNumeric  = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b`)
 	reDayMonth = regexp.MustCompile(`\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\b`)
 	reMonthDay = regexp.MustCompile(`\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b`)
-	reRelative = regexp.MustCompile(`\b(day after tomorrow|tomorrow|tmrw|today|tonight|next week|end of (?:the )?week|end of (?:the )?month)\b`)
+	reRelative = regexp.MustCompile(`\b(day after tomorrow|tomorrow|tmrw|today|tonight|end of next week|end of next month|next week|end of (?:the |this )?week|end of (?:the |this )?month)\b`)
 	reInN      = regexp.MustCompile(`\bin (\d+|a|an|one|two|three|four|five) (day|days|week|weeks)\b`)
 	reWeekday  = regexp.MustCompile(`\b(?:(next|this)\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b`)
 	// Short weekday names collide with words ("sat", "sun", "wed"), so they
@@ -33,7 +33,8 @@ var (
 	reTime12       = regexp.MustCompile(`\b(?:at\s+)?(\d{1,2})(?::([0-5]\d))?\s*(am|pm)\b`)
 	reTime24       = regexp.MustCompile(`\b(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\b`)
 	reNoon         = regexp.MustCompile(`\b(?:at\s+)?(noon|midday)\b`)
-	reConnector    = regexp.MustCompile(`(?i)\s*\b(by|on|due|until|before|at)\s*$`)
+	// Words left dangling once the date is cut out: "essay is due ⟨date⟩" → "essay".
+	reConnector = regexp.MustCompile(`(?i)\s*\b(?:(?:is|are|was|were)\s+)?(?:by|on|due|until|before|at)\s*$`)
 )
 
 var months = map[string]time.Month{
@@ -96,6 +97,10 @@ func (p DateParser) findDay(s string, now time.Time, spans *[][2]int) (time.Time
 			return today.AddDate(0, 0, 1), true
 		case word == "day after tomorrow":
 			return today.AddDate(0, 0, 2), true
+		case word == "end of next week": // that week's Friday
+			return nextWeekday(today, time.Monday, false).AddDate(0, 0, 4), true
+		case word == "end of next month":
+			return time.Date(today.Year(), today.Month()+2, 0, 0, 0, 0, 0, loc), true
 		case word == "next week":
 			return nextWeekday(today, time.Monday, false), true
 		case strings.HasSuffix(word, "week"):

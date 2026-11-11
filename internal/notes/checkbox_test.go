@@ -35,3 +35,11 @@ func TestPlainTextKeepsExponents(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestPlainTextShowsMentions(t *testing.T) {
+	body := `{"type":"doc","content":[{"type":"paragraph","content":[
+		{"type":"text","text":"See "},{"type":"mention","attrs":{"id":"n1","label":"Lab 3: pendulum"}},{"type":"text","text":" for data."}]}]}`
+	if got := PlainText(body); got != "See @Lab 3: pendulum for data." {
+		t.Fatalf("got %q", got)
+	}
+}

@@ -25,6 +25,11 @@ const (
 	AgentApproval  = "agent.approval" // 1 granted, 0 denied
 	AgentError     = "agent.error"
 	ContextFiled   = "context.filed" // a note was auto-filed from the schedule
+
+	// Smarter task extraction: one point per model request.
+	SmartTokensIn  = "smarttasks.tokens_in" // attrs: locality
+	SmartTokensOut = "smarttasks.tokens_out"
+	SmartFound     = "smarttasks.found"
 )
 
 type point struct {

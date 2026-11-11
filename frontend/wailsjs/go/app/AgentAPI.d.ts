@@ -3,7 +3,9 @@
 import {app} from '../models';
 import {agent} from '../models';
 
-export function Ask(arg1:string,arg2:Array<app.Turn>,arg3:string):Promise<agent.Outcome>;
+export function Ask(arg1:string,arg2:Array<app.Turn>,arg3:string,arg4:Array<string>):Promise<agent.Outcome>;
+
+export function AskSelection(arg1:string,arg2:string,arg3:string):Promise<agent.Outcome>;
 
 export function Cancel(arg1:string):Promise<void>;
 

@@ -3,25 +3,45 @@
     "name": "checkbox with relative day and time",
     "now": "2026-11-11T10:00:00",
     "text": "[ ] email professor about the project tomorrow at 3pm",
-    "expect": [{ "text": "Email professor about the project", "due": "2026-11-12T15:00" }]
+    "expect": [
+      {
+        "text": "Email professor about the project",
+        "due": "2026-11-12T15:00"
+      }
+    ]
   },
   {
     "name": "checked checkbox is done",
     "now": "2026-11-11T10:00:00",
     "text": "[x] buy notebook",
-    "expect": [{ "text": "Buy notebook", "done": true }]
+    "expect": [
+      {
+        "text": "Buy notebook",
+        "done": true
+      }
+    ]
   },
   {
     "name": "intent phrase with weekday",
     "now": "2026-11-11T10:00:00",
     "text": "Lecture went fine.\nRemember to review chapter 4 by friday",
-    "expect": [{ "text": "Review chapter 4", "due": "2026-11-13" }]
+    "expect": [
+      {
+        "text": "Review chapter 4",
+        "due": "2026-11-13"
+      }
+    ]
   },
   {
     "name": "deadline line with day-first numeric date",
     "now": "2026-11-11T10:00:00",
     "text": "Lab report due 03/12",
-    "expect": [{ "text": "Lab report", "due": "2026-12-03" }]
+    "expect": [
+      {
+        "text": "Lab report",
+        "due": "2026-12-03"
+      }
+    ]
   },
   {
     "name": "deadline without a date is not a task",
@@ -39,30 +59,76 @@
     "name": "todo marker with month name",
     "now": "2026-11-11T10:00:00",
     "text": "TODO: register for the exam on Dec 2",
-    "expect": [{ "text": "Register for the exam", "due": "2026-12-02" }]
+    "expect": [
+      {
+        "text": "Register for the exam",
+        "due": "2026-12-02"
+      }
+    ]
   },
   {
     "name": "time only, already passed today, means tomorrow",
     "now": "2026-11-11T18:00:00",
     "text": "[ ] call mom at 9am",
-    "expect": [{ "text": "Call mom", "due": "2026-11-12T09:00" }]
+    "expect": [
+      {
+        "text": "Call mom",
+        "due": "2026-11-12T09:00"
+      }
+    ]
   },
   {
     "name": "in N days",
     "now": "2026-11-11T10:00:00",
     "text": "need to return library books in 3 days",
-    "expect": [{ "text": "Return library books", "due": "2026-11-14" }]
+    "expect": [
+      {
+        "text": "Return library books",
+        "due": "2026-11-14"
+      }
+    ]
   },
   {
     "name": "duplicate lines collapse",
     "now": "2026-11-11T10:00:00",
     "text": "[ ] water plants\n[ ] water plants",
-    "expect": [{ "text": "Water plants" }]
+    "expect": [
+      {
+        "text": "Water plants"
+      }
+    ]
   },
   {
     "name": "intent mid-line after another sentence",
     "now": "2026-11-11T10:00:00",
     "text": "Dijkstra needs non-negative weights. Remember to review chapter 4 by friday.",
-    "expect": [{ "text": "Review chapter 4", "due": "2026-11-13" }]
+    "expect": [
+      {
+        "text": "Review chapter 4",
+        "due": "2026-11-13"
+      }
+    ]
+  },
+  {
+    "name": "deadline with end of next week",
+    "now": "2026-11-11T10:00:00",
+    "text": "Also the essay on memory is due end of next week.",
+    "expect": [
+      {
+        "text": "Also the essay on memory",
+        "due": "2026-11-20"
+      }
+    ]
+  },
+  {
+    "name": "end of next month",
+    "now": "2026-11-11T10:00:00",
+    "text": "TODO renew passport by end of next month",
+    "expect": [
+      {
+        "text": "Renew passport",
+        "due": "2026-12-31"
+      }
+    ]
   }
 ]
