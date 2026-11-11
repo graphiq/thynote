@@ -1,0 +1,175 @@
+// Package app wires the services together and exposes them to the UI.
+// The bound API types are deliberately thin: validation and logic live in
+// the domain packages, so the CLI and evals use exactly the same code.
+package app
+
+import (
+	"context"
+	"database/sql"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"thynote/internal/agent"
+	"thynote/internal/localai"
+	"thynote/internal/media"
+	"thynote/internal/notes"
+	"thynote/internal/providers"
+	"thynote/internal/schedule"
+	"thynote/internal/search"
+	"thynote/internal/secrets"
+	"thynote/internal/settings"
+	"thynote/internal/store"
+	"thynote/internal/tasks"
+	"thynote/internal/telemetry"
+)
+
+type App struct {
+	ctx context.Context
+	db  *sql.DB
+
+	notes    *notes.Service
+	tasks    *tasks.Service
+	schedule *schedule.Service
+	search   *search.Service
+	indexer  *search.Indexer
+	settings *settings.Store
+	secrets  secrets.Store
+	rec      *telemetry.Recorder
+	reports  *telemetry.Reporter
+	journal  *agent.Journal
+	runner   *agent.Runner
+	approver *uiApprover
+	local    *localai.Manager
+	media    *media.Store
+
+	embedding atomic.Pointer[search.Embedding]
+	derive    chan string // note ids whose tasks need re-extraction
+	runs      sync.Map    // agent request id → context.CancelFunc
+}
+
+func New(dbPath string) (*App, error) {
+	db, err := store.Open(dbPath)
+	if err != nil {
+		return nil, err
+	}
+	a := &App{db: db, secrets: secrets.Keyring{}, derive: make(chan string, 256)}
+	if a.media, err = media.New(filepath.Join(filepath.Dir(dbPath), "media")); err != nil {
+		return nil, err
+	}
+	a.settings = settings.NewStore(db)
+	cfg, _ := a.settings.Load(context.Background())
+
+	a.rec = telemetry.NewRecorder(db, cfg.LocalMetrics)
+	a.reports = telemetry.NewReporter(db)
+	a.notes = notes.NewService(db)
+	a.tasks = tasks.NewService(db, cfg.DayFirstDates)
+	a.schedule = schedule.NewService(db)
+	a.setEmbedding(cfg)
+	a.search = search.NewService(db, a.rec, func() search.Embedding { return *a.embedding.Load() })
+	a.indexer = search.NewIndexer(a.search, a.notes)
+	a.journal = agent.NewJournal(db)
+	a.approver = newUIApprover(a.emit)
+	a.local = localai.New(
+		func() string { return a.config().OllamaURL },
+		func(p localai.Progress) { a.emit("localai:pull", p) },
+	)
+	a.runner = agent.NewRunner(agent.Toolset(agent.Deps{
+		Notes: a.notes, Search: a.search, Tasks: a.tasks, Schedule: a.schedule, Reports: a.reports,
+	}), a.journal, a.approver, a.rec)
+
+	// Derived data follows note changes without the notes package knowing.
+	a.notes.OnChange(func(c notes.Change) {
+		a.emit("notes:changed", c.NoteID) // the file tree follows edits made anywhere, the agent included
+		a.indexer.Enqueue(c.NoteID)
+		select {
+		case a.derive <- c.NoteID:
+		default: // queue full: the next save of that note catches up
+		}
+	})
+	return a, nil
+}
+
+// Startup is called by Wails once the window exists.
+func (a *App) Startup(ctx context.Context) {
+	a.ctx = ctx
+	a.indexer.Start(ctx)
+	go a.deriveLoop(ctx)
+	go a.cleanup(ctx)
+	go func() {
+		if a.ensureOllama(ctx) {
+			a.indexer.Reload(ctx) // vectors couldn't be built while it was down
+		}
+	}()
+}
+
+// Shutdown frees local model memory and stops anything thynote started,
+// within a bounded time so closing the window never hangs.
+func (a *App) Shutdown(context.Context) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	cfg := a.config()
+	var ours []string
+	if cfg.ChatProvider == "ollama" {
+		ours = append(ours, cfg.ChatModel)
+	}
+	if cfg.EmbedProvider == "ollama" {
+		ours = append(ours, cfg.EmbedModel)
+	}
+	a.local.Shutdown(ctx, ours)
+	a.rec.Close()
+	a.db.Close()
+}
+
+// ensureOllama starts Ollama when settings use it and auto-manage is on.
+// It reports whether Ollama is now available.
+func (a *App) ensureOllama(ctx context.Context) bool {
+	cfg := a.config()
+	usesOllama := cfg.ChatProvider == "ollama" || cfg.EmbedProvider == "ollama"
+	if !usesOllama || !cfg.ManageOllama {
+		return false
+	}
+	return a.local.Ensure(ctx) == nil
+}
+
+func (a *App) config() settings.Settings {
+	cfg, _ := a.settings.Load(context.Background())
+	return cfg
+}
+
+// Bindings lists the API objects exposed to the frontend.
+func (a *App) Bindings() []any {
+	return []any{
+		&NotesAPI{a}, &SearchAPI{a}, &TasksAPI{a}, &ScheduleAPI{a},
+		&AgentAPI{a}, &SettingsAPI{a}, &InsightsAPI{a}, &LocalAPI{a}, &MediaAPI{a},
+	}
+}
+
+func (a *App) deriveLoop(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case id := <-a.derive:
+			if _, plain, err := a.notes.Plain(ctx, id); err == nil {
+				if a.tasks.SyncNote(ctx, id, plain) == nil {
+					a.emit("tasks:changed", id)
+				}
+			}
+		}
+	}
+}
+
+func (a *App) setEmbedding(cfg settings.Settings) {
+	emb := providers.Embedding(cfg, a.secrets)
+	a.embedding.Store(&emb)
+}
+
+func (a *App) emit(name string, data any) {
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, name, data)
+	}
+}

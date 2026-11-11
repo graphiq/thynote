@@ -1,0 +1,63 @@
+/*
+ * Noir rose. Tonal surfaces do the layering, not borders or shadows.
+ * The accent is reserved for meaningful state: auto-filed context,
+ * pending approval, focus, unsaved work. Never decoration.
+ */
+:root {
+  --bg: #0b090a;
+  --surface-1: #110e0f;
+  --surface-2: #171314;
+  --surface-3: #1f1a1c;
+  --surface-hover: #272123;
+
+  --text: #ece1e4;
+  --text-2: #ad9aa1;
+  --text-3: #75636a;
+  --text-4: #4b3e43;
+
+  --accent: #d79aaa;
+  --accent-soft: rgb(215 154 170 / 0.12);
+  --accent-ink: #1a1013;
+
+  --hairline: rgb(238 214 222 / 0.05);
+  --selection: rgb(215 154 170 / 0.22);
+
+  /* Set at runtime from Settings › Appearance. */
+  --font-ui: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --font-note: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+  --note-size: 15px;
+  --font: var(--font-ui);
+  --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace;
+
+  --fs-xs: 11px;
+  --fs-sm: 12.5px;
+  --fs-md: 14px;
+  --fs-lg: 15.5px;
+  --fs-xl: 19px;
+  --fs-title: 26px;
+
+  --r-sm: 6px;
+  --r-md: 9px;
+  --r-lg: 13px;
+  --r-pill: 999px;
+
+  --s-1: 3px;
+  --s-2: 6px;
+  --s-3: 9px;
+  --s-4: 12px;
+  --s-5: 18px;
+  --s-6: 24px;
+  --s-7: 34px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --t-fast: 120ms;
+  --t-med: 200ms;
+  --t-slow: 320ms;
+
+  --column: 820px; /* settings-style views; notes use the full width */
+  --pane: 340px;
+  --sidebar: 248px;
+  --bar: 42px;
+  --control: 28px;
+}

@@ -1,0 +1,107 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"strconv"
+	"strings"
+
+	"thynote/internal/llm"
+)
+
+// Effect classifies what a tool does to the user's data.
+type Effect string
+
+const (
+	// Read tools never change anything.
+	Read Effect = "read"
+	// Write tools change data but always return an undo.
+	Write Effect = "write"
+	// Destructive tools always pass a human first, even if technically
+	// recoverable: the user may not notice in time to undo.
+	Destructive Effect = "destructive"
+)
+
+type Tool struct {
+	Name        string
+	Description string
+	Params      string // JSON Schema for the arguments
+	Effect      Effect
+	// Egress marks tools whose output contains the user's content. When the
+	// model is in the cloud, that output leaving the device is the one
+	// action nobody can undo, so it needs approval.
+	Egress bool
+	// Describe renders the call for humans: "Read note “Graphs”".
+	Describe func(ctx context.Context, args json.RawMessage) string
+	Run      func(ctx context.Context, args json.RawMessage) (Result, error)
+}
+
+type Result struct {
+	Output string                      // what the model sees
+	Undo   func(context.Context) error // required for Write tools
+}
+
+func (t Tool) spec() llm.ToolSpec {
+	return llm.ToolSpec{Name: t.Name, Description: t.Description, Parameters: json.RawMessage(t.Params)}
+}
+
+// args decodes tool arguments, producing an error the model can act on.
+func args[T any](raw json.RawMessage) (T, error) {
+	var v T
+	if len(raw) == 0 {
+		raw = []byte(`{}`)
+	}
+	err := json.Unmarshal(raw, &v)
+	if err != nil {
+		// Small local models often quote numbers and booleans ("limit":"8").
+		// Coerce those fields by the tool's own types and try once more.
+		if fixed, ok := coerce[T](raw); ok && json.Unmarshal(fixed, &v) == nil {
+			return v, nil
+		}
+		return v, fmt.Errorf("invalid arguments: %v", err)
+	}
+	return v, nil
+}
+
+// coerce rewrites quoted values for fields that are numbers or booleans in
+// T. String fields are left alone, so a search for "2026" stays text.
+func coerce[T any](raw json.RawMessage) ([]byte, bool) {
+	var m map[string]any
+	if json.Unmarshal(raw, &m) != nil {
+		return nil, false
+	}
+	t := reflect.TypeOf((*T)(nil)).Elem()
+	if t.Kind() != reflect.Struct {
+		return nil, false
+	}
+	changed := false
+	for i := range t.NumField() {
+		f := t.Field(i)
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		s, quoted := m[name].(string)
+		if name == "" || !quoted {
+			continue
+		}
+		s = strings.TrimSpace(s)
+		switch f.Type.Kind() {
+		case reflect.Int, reflect.Int64, reflect.Float64:
+			if n, err := strconv.ParseFloat(s, 64); err == nil {
+				m[name], changed = n, true
+			} else if s == "" {
+				delete(m, name)
+				changed = true
+			}
+		case reflect.Bool:
+			if b, err := strconv.ParseBool(s); err == nil {
+				m[name], changed = b, true
+			}
+		}
+	}
+	if !changed {
+		return nil, false
+	}
+	out, err := json.Marshal(m)
+	return out, err == nil
+}

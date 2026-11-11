@@ -1,0 +1,213 @@
+/* The file tree: a quiet tonal panel, no border. */
+.sidebar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar);
+  height: 100%;
+  background: var(--surface-1);
+  animation: slide-in var(--t-med) var(--ease-out);
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: var(--bar);
+  padding: 0 var(--s-2) 0 var(--s-3);
+  --control: 28px;
+}
+.sidebar-head .icon-btn {
+  color: var(--text-3);
+}
+.sidebar-head .icon-btn:hover {
+  color: var(--text);
+}
+.tree-filter {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 28px;
+  margin-right: var(--s-1);
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+  color: var(--text-4);
+  transition: background var(--t-fast);
+}
+.tree-filter:focus-within {
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.tree-filter input {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.tree-filter input::placeholder {
+  color: var(--text-3);
+}
+
+.tree {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s-1) var(--s-2) var(--s-5);
+  border-radius: var(--r-md);
+  transition: background var(--t-fast);
+}
+.tree[data-over='true'] {
+  background: var(--accent-soft);
+}
+.tree-empty {
+  padding: var(--s-3) var(--s-3);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+/* Rows -------------------------------------------------------------------- */
+.tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--s-1) 0 calc(4px + var(--depth, 0) * 14px);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  cursor: default;
+  user-select: none;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.tree-row:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.tree-row:focus-visible {
+  outline: none;
+  background: var(--surface-2);
+}
+.tree-row > .icon {
+  color: var(--text-3);
+}
+.tree-note[data-current='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.tree-note[data-current='true'] > .icon {
+  color: var(--text-2);
+}
+.tree-note[data-untitled='true'] .tree-label {
+  color: var(--text-3);
+}
+
+.tree-caret {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  color: var(--text-4);
+  transition: transform var(--t-med) var(--ease-out);
+}
+.tree-caret[data-open='true'] {
+  transform: rotate(90deg);
+}
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-count {
+  flex: none;
+  padding-right: 6px;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-4);
+}
+
+/* Secondary actions appear only on hover. */
+.tree-actions {
+  display: none;
+  flex: none;
+  gap: 1px;
+}
+.tree-row:hover .tree-actions {
+  display: flex;
+}
+.tree-row:hover .tree-count {
+  display: none;
+}
+.tree-act {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.tree-act:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* A note or folder is being dragged over this folder. */
+.tree-group[data-over='true'] > .tree-row {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tree-group[data-over='true'] > .tree-row > .icon {
+  color: var(--accent);
+}
+
+.tree-children {
+  animation: fade var(--t-med) var(--ease-out);
+}
+
+.tree-input {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.sidebar-foot {
+  padding: var(--s-2);
+}
+.sidebar-foot .quiet-btn {
+  width: 100%;
+  justify-content: flex-start;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+}
+.sidebar-foot .quiet-btn:hover,
+.sidebar-foot .quiet-btn[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+@media (max-width: 700px) {
+  .sidebar {
+    position: absolute;
+    z-index: 15;
+    left: 0;
+    top: 0;
+  }
+}

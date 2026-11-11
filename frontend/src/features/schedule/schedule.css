@@ -1,0 +1,85 @@
+.now {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+}
+.now[data-active='true'] {
+  background: var(--accent-soft);
+}
+.now strong {
+  font-weight: 750;
+}
+
+.help {
+  font-size: var(--fs-sm);
+  max-width: 56ch;
+  margin: 0 0 var(--s-4);
+}
+
+.day {
+  margin-bottom: var(--s-4);
+}
+.day .label {
+  margin-bottom: var(--s-1);
+}
+
+.block-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-1);
+  animation: pop var(--t-med) var(--ease-spring);
+}
+.block-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: var(--s-3);
+}
+.block-form-row label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.block-form input[type='time']::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.weeks {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.weeks .field {
+  width: 64px;
+}
+.block-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+
+.day-pills {
+  display: flex;
+  gap: var(--s-1);
+}
+.day-pill {
+  flex: 1;
+  height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--text-3);
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-spring);
+}
+.day-pill:active {
+  transform: scale(0.94);
+}
+.day-pill[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

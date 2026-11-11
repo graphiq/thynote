@@ -1,0 +1,165 @@
+# Architecture
+
+thynote is a Wails desktop app: a Go backend that owns all data and intelligence, and a Preact frontend that renders it. Everything lives in one local SQLite file (`%AppData%\thynote\thynote.db` on Windows). API keys live in the OS credential store.
+
+```
+ ┌──────────────────────────── frontend (Preact + signals) ────────────────────────────┐
+ │  Sidebar(tree) NotePage(TipTap) Finder(⌘K) AgentPane(⌘J) Tasks Schedule Settings │
+ │        └──────────── state/* (signals) ──── lib/api.ts (only door to Go) ───────────┘
+ └──────────────────────────────────────────┬───────────────────────────────────────────┘
+                                            │ Wails bindings + events
+ ┌──────────────────────────────── internal/app (thin APIs) ────────────────────────────┐
+ │ NotesAPI  SearchAPI  TasksAPI  ScheduleAPI  AgentAPI  SettingsAPI  InsightsAPI       │
+ └──┬──────────┬───────────┬──────────┬────────────┬─────────────────────┬──────────────┘
+    │          │           │          │            │                     │
+  notes ──▶ search      tasks     schedule       agent ───────────▶  telemetry
+  (FTS5)   (FTS+vectors) (extract) (blocks+ICS)  │  ▲                (metrics, report)
+    │ OnChange ─▶ indexer, task sync             │  │ Journal (decision log) ──▶ [EVALS]
+    │                                            ▼  │
+    │                                 llm.Provider interface
+    │                              ┌────────┬───────────┬──────────┐
+    │                           ollama   gemini      groq     (+ any OpenAI-compatible)
+    │                           local    cloud       cloud
+    └──────────────────── store (SQLite, migrations) ────────────────────────────────┘
+```
+
+Dependencies point one way: `app` → domain packages → `store`/`llm`. Domain packages never import `app`, and only `providers` knows which concrete providers exist.
+
+## Packages
+
+| Package | Responsibility |
+|---|---|
+| `store` | Open SQLite (WAL, pure Go), run embedded migrations. |
+| `notes` | Notes and nested folders (a folder's identity is its path, `School/Data Structures`, so schedule filing and agent tools need nothing special). Soft delete. Broadcasts `Change` so derived data can follow. TipTap JSON ↔ plain text. |
+| `search` | Hybrid search: FTS5 BM25 for words plus cosine similarity over local embeddings for meaning, merged with reciprocal rank fusion. Background indexer with debounce, content hashing (only changed chunks are re-embedded) and retry. |
+| `tasks` | Deterministic extraction (checkboxes, TODO, "remember to…", due/deadline + a date) with a natural-language date parser. Reconciles per note and keeps done-state. |
+| `schedule` | Weekly blocks plus imported `.ics` calendars (RRULE, EXDATE, overrides, TZID). Resolves "what is the user doing now", which decides where new notes are filed. |
+| `llm` | Provider-neutral types, error kinds with user-facing hints, and the `Profile` that spells out each provider's privacy tradeoffs. |
+| `agent` | The bounded tool loop: tools, approval gate, limits, undo, decision log. |
+| `media` | Files in notes. Stored content-addressed (sha256) in `media/` next to the database and served at `/media/<hash>.<ext>` by asset-server middleware, so uploads stream over HTTP instead of the JSON bridge, and video can seek. Names are validated, so a URL can't reach outside that folder. |
+| `localai` | Manages the local Ollama runtime: start on demand, download with progress, show what's loaded in memory, unload, delete, and shut down cleanly. |
+| `telemetry` | Local-only metrics recorder (async, batched) and the usage/performance `Report`. |
+| `evals` | Deterministic and agent evals (see below). |
+| `providers` | Builds providers and embedders from settings and keys. |
+| `app` | Wiring and the Wails-bound APIs. Thin on purpose. |
+
+## The agent
+
+```
+prompt ─▶ model ─▶ tool calls? ──no──▶ reply
+            ▲          │yes
+            │          ▼
+            │     needs approval? ──yes──▶ human (Approver) ──deny──┐
+            │          │no / allowed                                │
+            │          ▼                                            │
+            └──── run tool (undo kept) ◀────────────────────────────┘
+   every arrow ─▶ Journal (agent_runs, agent_events)
+```
+
+### Approval gate: who approves, and when
+
+The user approves, through an inline card in the assistant pane (`ApprovalCard`), which goes to `AgentAPI.Resolve`. The options are **Don't allow**, **Allow once**, or **Allow for this request**. An unanswered prompt counts as declined after 2 minutes.
+
+Each tool declares an `Effect` and an `Egress` flag:
+
+| | Local model | Cloud model |
+|---|---|---|
+| `Read`, no egress | runs | runs |
+| `Read`, egress (returns note content) | runs | **asks first**, and shows the exact text that would be sent |
+| `Write` (always has an undo) | runs, undo shown | runs, undo shown |
+| `Destructive` | **asks first** | **asks first** |
+
+Sending content to a cloud model is the one action nobody can take back, so it's gated. For gated reads, the tool runs locally first, so the preview is exactly what would leave the device. If you decline, the model is told so and continues without it.
+
+### Limits
+
+| Limit | Default | When reached |
+|---|---|---|
+| Steps per request | 8 (1–20 in Settings) | Status `step_limit`. The UI shows the last reply, the actions done, and "Ask again to continue, or raise the limit". |
+| Wall clock per request | 90 s (10–600) | Status `timeout`, with a hint to narrow the question. |
+| Per model call | 45 s | Counts toward the overall timeout. |
+| Approval wait | 2 min | Treated as declined. |
+| Tool output fed to the model | 6,000 chars | Truncated with a marker. |
+
+Settings are clamped server-side, so a bad value can never disable a limit.
+
+### Decision log
+
+`agent_runs` holds one row per request: provider, model, locality, prompt, status, step count and token counts.
+
+`agent_events` records every step, in order:
+
+- `request`: prompt, provider, model, schedule context, and the limits in force.
+- `model_call`: the exact messages sent this step (the outbound payload), latency, reply text, requested tool calls, usage, error.
+- `approval_requested` and `approval_resolved`: what was asked, what you decided.
+- `tool_result`: tool, effect, arguments, human description, output given back to the model, error, and the action id for undo.
+- `limit`, `error`, `final`.
+
+In the UI, "Why? What was sent?" under each reply renders this log. The same events are the input to the evals.
+
+### Evals: where they plug in
+
+1. **Deterministic** (`go test ./...`): task extraction cases (`evals/testdata/tasks.json`) and calendar context resolution, using a sample ICS with recurrence, EXDATE, an override and an all-day event. These run on every change and need no model.
+2. **Agent** (`thynote eval --provider ollama [--model x]`): runs the real `agent.Runner` against a real provider on a throwaway database seeded per case, with a scripted approver. Each run is scored from its decision-log trace: expected and forbidden tools, whether the gate fired, reply content, and resulting state. Cases live in `evals/testdata/agent.json`.
+3. **Runner unit tests** (`agent/runner_test.go`): use a scripted fake model to prove the invariants: step limit, denied cloud egress never reaching the model, local reads not prompting, destructive actions only running after approval, and undo working.
+
+## Failure handling
+
+| Failure | Behaviour |
+|---|---|
+| Save fails | Edits stay in memory. Retries with exponential backoff (up to 30 s). The meta line shows "Not saved yet. Retrying". Saves are serialised; no work is dropped. |
+| Embedder down (Ollama off, no key) | Search falls back to word matching silently. The indexer keeps the queue and retries every 30 s. Settings shows "Paused: reason". |
+| Model rate-limited or 5xx | Up to 2 retries with backoff (respects `Retry-After` ≤ 10 s). Local "unavailable" isn't retried, since a stopped server won't start by itself. |
+| Model auth, bad request, context too long | Run ends `failed`, with a plain hint ("API key missing… update it in Settings"). |
+| Tool error or unknown tool | Returned to the model as text so it can recover. The run continues. |
+| Corrupt settings | Defaults load and the app keeps working. |
+| Malformed ICS events | Skipped individually. The import reports counts. |
+| Metrics buffer full | Points are dropped, never blocking the caller. |
+| Journal write fails | Swallowed. Logging must never break a request. |
+
+## Local model lifecycle
+
+Ollama frees an idle model by itself after its keep-alive (Settings: 1 min, 5 min, 30 min, or until thynote quits). What it doesn't handle is a server that thynote started, so `localai` owns that:
+
+| Situation | On startup / first use | On exit |
+|---|---|---|
+| Ollama already running (tray app, or the user started it) | Use it as is. | Unload only thynote's chat and embedding models. Leave the server running. |
+| Not running, "Run Ollama for me" on | Start `ollama serve` with no window, inside a Windows job object (a process group elsewhere). | Unload every model so runners exit cleanly, then close the job, which ends the server and any leftover runner. |
+| thynote crashes | — | The OS closes the job handle, which kills the server too. Nothing is left holding memory. |
+
+Shutdown is capped at 5 seconds, so closing the window never hangs. Downloads in progress are cancelled on exit. The Local models screen polls `/api/ps` every 2 s to show live memory, GPU share, and time until unload.
+
+## Housekeeping
+
+Once per launch, `app/cleanup.go` tidies up in the background. It never delays startup: the only work done right away is two quick queries, and the rest waits 15 s so the indexer and Ollama start first. It's capped at 2 minutes.
+
+| What | Rule |
+|---|---|
+| Deleted notes | Restorable for 30 days, then removed for good, with their tasks and search chunks. |
+| Media files | Removed when no note references them, deleted notes included. |
+| Unfinished uploads | Leftovers from a crash mid-upload are removed. |
+| Decision log, metrics | Kept for 180 days. |
+
+Media safety:
+- **What counts as "in use" is decided at startup**, before you can edit anything. A file you remove during a session stays until the next launch, so undo always works.
+- **Files modified in the last hour are never swept**, which protects anything you just dropped in.
+- **Re-adding the same file refreshes its time.**
+- **If the reference scan fails, nothing is swept.**
+
+## Privacy model
+
+- **Private by default:** Ollama for chat and embeddings. Nothing leaves the machine.
+- **Cloud is opt-in per provider**, with a written profile covering where text goes, retention, pros and cons, and a policy link.
+- **Cloud egress of note content is gated per call** and previewed verbatim.
+- **Cloud embeddings are flagged:** every note and query would be sent.
+- **Media never leaves the device.** The assistant and search see only a file's name, never its contents.
+- **Metrics are local only**, can be switched off, and the report is computed on-device.
+
+## Performance notes
+
+- **Editor:** TipTap is mounted once and never re-rendered by Preact. The document is serialised only when a save actually runs (debounced 600 ms), not per keystroke.
+- **State:** signals give fine-grained updates. Typing re-renders nothing but the title field.
+- **Saves:** unchanged saves are no-ops in SQL (no index churn).
+- **Background work:** indexing and task extraction run off the save path. Metrics are written in batches every 2 s.
+- **Vectors:** kept in memory, normalised, scanned brute force. That's a few ms for tens of thousands of chunks, and simpler than an approximate nearest-neighbour index.
+- **Finder:** debounced at 90 ms, and out-of-order responses are dropped.

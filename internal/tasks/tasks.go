@@ -1,0 +1,180 @@
+// Package tasks stores tasks and keeps extracted ones in sync with notes.
+package tasks
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Task struct {
+	ID        string `json:"id"`
+	NoteID    string `json:"noteId"`
+	NoteTitle string `json:"noteTitle"`
+	Text      string `json:"text"`
+	DueAt     *int64 `json:"dueAt"`
+	HasTime   bool   `json:"hasTime"`
+	Done      bool   `json:"done"`
+	Source    string `json:"source"`
+}
+
+const (
+	SourceExtracted = "extracted"
+	SourceAgent     = "agent"
+	SourceManual    = "manual"
+)
+
+type Service struct {
+	db       *sql.DB
+	dayFirst atomic.Bool
+	now      func() time.Time
+}
+
+func NewService(db *sql.DB, dayFirst bool) *Service {
+	s := &Service{db: db, now: time.Now}
+	s.dayFirst.Store(dayFirst)
+	return s
+}
+
+// SetDayFirst changes how numeric dates like 03/04 are read.
+func (s *Service) SetDayFirst(on bool) { s.dayFirst.Store(on) }
+
+func (s *Service) extractor() Extractor {
+	return Extractor{Dates: DateParser{DayFirst: s.dayFirst.Load()}}
+}
+
+// SyncNote reconciles a note's extracted tasks with its current text.
+// Tasks the user completed stay completed; tasks whose line vanished go.
+func (s *Service) SyncNote(ctx context.Context, noteID, plain string) error {
+	now := s.now()
+	found := s.extractor().Extract(plain, now)
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	existing := map[string]bool{} // fingerprint → done
+	rows, err := tx.QueryContext(ctx, `SELECT fingerprint, done FROM tasks WHERE note_id = ? AND source = ?`, noteID, SourceExtracted)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var fp string
+		var done bool
+		if err := rows.Scan(&fp, &done); err != nil {
+			rows.Close()
+			return err
+		}
+		existing[fp] = done
+	}
+	rows.Close()
+
+	ms := now.UnixMilli()
+	keep := make([]any, 0, len(found)+2)
+	keep = append(keep, noteID, SourceExtracted)
+	for _, c := range found {
+		var due any
+		hasTime := false
+		if c.Due != nil {
+			due, hasTime = c.Due.At.UnixMilli(), c.Due.HasTime
+		}
+		done := c.Done || existing[c.Fingerprint]
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			 ON CONFLICT(note_id, fingerprint) DO UPDATE SET
+			   text = excluded.text, due_at = excluded.due_at, has_time = excluded.has_time,
+			   done = excluded.done, updated_at = excluded.updated_at`,
+			uuid.Must(uuid.NewV7()).String(), noteID, c.Fingerprint, c.Text, due, hasTime, done, SourceExtracted, ms, ms)
+		if err != nil {
+			return err
+		}
+		keep = append(keep, c.Fingerprint)
+	}
+
+	q := `DELETE FROM tasks WHERE note_id = ? AND source = ?`
+	if len(found) > 0 {
+		q += ` AND fingerprint NOT IN (?` + strings.Repeat(",?", len(found)-1) + `)`
+	}
+	if _, err := tx.ExecContext(ctx, q, keep...); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// List returns tasks; open tasks first, soonest due first.
+func (s *Service) List(ctx context.Context, includeDone bool) ([]Task, error) {
+	q := `SELECT t.id, COALESCE(t.note_id, ''), COALESCE(n.title, ''), t.text, t.due_at, t.has_time, t.done, t.source
+	      FROM tasks t LEFT JOIN notes n ON n.id = t.note_id
+	      WHERE (t.note_id IS NULL OR n.deleted_at IS NULL)`
+	if !includeDone {
+		q += ` AND t.done = 0`
+	}
+	q += ` ORDER BY t.done, t.due_at IS NULL, t.due_at, t.created_at DESC LIMIT 500`
+	rows, err := s.db.QueryContext(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Task
+	for rows.Next() {
+		var t Task
+		if err := rows.Scan(&t.ID, &t.NoteID, &t.NoteTitle, &t.Text, &t.DueAt, &t.HasTime, &t.Done, &t.Source); err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (s *Service) SetDone(ctx context.Context, id string, done bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE tasks SET done = ?, updated_at = ? WHERE id = ?`, done, s.now().UnixMilli(), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("task not found")
+	}
+	return nil
+}
+
+// Add creates a task directly (manual entry or agent action).
+func (s *Service) Add(ctx context.Context, text string, due *When, noteID, source string) (Task, error) {
+	text = tidy(text)
+	if text == "" {
+		return Task{}, errors.New("task text is empty")
+	}
+	if due == nil {
+		if w, rest, ok := s.extractor().Dates.Find(text, s.now()); ok {
+			due, text = &w, tidy(rest)
+		}
+	}
+	t := Task{ID: uuid.Must(uuid.NewV7()).String(), NoteID: noteID, Text: text, Source: source}
+	var dueAt any
+	if due != nil {
+		ms := due.At.UnixMilli()
+		t.DueAt, t.HasTime, dueAt = &ms, due.HasTime, ms
+	}
+	var note any
+	if noteID != "" {
+		note = noteID
+	}
+	now := s.now().UnixMilli()
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+		t.ID, note, t.ID, t.Text, dueAt, t.HasTime, source, now, now)
+	return t, err
+}
+
+func (s *Service) Delete(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM tasks WHERE id = ?`, id)
+	return err
+}

@@ -1,0 +1,106 @@
+import { useEffect, useRef } from 'preact/hooks';
+import { signal, useSignalEffect } from '@preact/signals';
+import { Editor as TipTap, type JSONContent } from '@tiptap/core';
+import { EditorState } from '@tiptap/pm/state';
+import StarterKit from '@tiptap/starter-kit';
+import { Placeholder } from '@tiptap/extensions';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { attachBody, current, markDirty } from '../../state/notes';
+import { Bubble, type BubbleState } from './Bubble';
+import { Media, pickMedia } from './media';
+import './editor.css';
+
+const bubble = signal<BubbleState | null>(null);
+let instance: TipTap | null = null;
+
+/** Lets the title field hand focus to the body. */
+export function focusBody(atStart = true) {
+  if (!instance) return;
+  // Focus now: TipTap's focus command waits a frame, and keys typed in that
+  // frame would still land in the title.
+  instance.view.focus();
+  instance.commands.focus(atStart ? 'start' : 'end');
+}
+
+/** Add images, video, audio or files from the system picker at the cursor. */
+export function insertMedia() {
+  if (instance) void pickMedia(instance);
+}
+
+function parse(body: string): JSONContent | string {
+  if (!body) return '';
+  try {
+    return JSON.parse(body) as JSONContent;
+  } catch {
+    return body;
+  }
+}
+
+/**
+ * The editor is mounted once and never re-rendered by Preact. Switching
+ * notes swaps the document and resets history, so undo can't leak across
+ * notes.
+ */
+export function Editor() {
+  const host = useRef<HTMLDivElement>(null);
+  const loadedId = useRef<string | null>(null);
+
+  useEffect(() => {
+    const editor = new TipTap({
+      element: host.current!,
+      extensions: [
+        StarterKit.configure({
+          heading: { levels: [1, 2, 3] },
+          link: { openOnClick: false, autolink: true },
+        }),
+        TaskList,
+        TaskItem.configure({ nested: true }),
+        Placeholder.configure({ placeholder: 'Start writing…' }),
+        Media,
+      ],
+      editorProps: { attributes: { class: 'prose', spellcheck: 'true' } },
+      onUpdate: () => markDirty(),
+      // Transactions (not just selection changes) so toggled marks show at once.
+      onTransaction: ({ editor }) => {
+        const sel = editor.state.selection;
+        const { from, to, empty } = sel;
+        // No text formatting for an empty selection or a selected block like an image.
+        if (empty || !editor.isFocused || 'node' in sel) {
+          if (bubble.peek()) bubble.value = null;
+          return;
+        }
+        // Viewport coordinates; the bubble clamps itself to the writing area.
+        const a = editor.view.coordsAtPos(from);
+        const b = editor.view.coordsAtPos(to);
+        bubble.value = { x: (a.left + b.right) / 2, top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+      },
+      onBlur: () => {
+        bubble.value = null;
+      },
+    });
+    instance = editor;
+    attachBody(() => JSON.stringify(editor.getJSON()));
+    return () => {
+      attachBody(null);
+      instance = null;
+      editor.destroy();
+    };
+  }, []);
+
+  useSignalEffect(() => {
+    const note = current.value;
+    const editor = instance;
+    if (!editor || !note || loadedId.current === note.id) return;
+    loadedId.current = note.id;
+    editor.commands.setContent(parse(note.body), { emitUpdate: false });
+    const { doc, plugins } = editor.state;
+    editor.view.updateState(EditorState.create({ doc, plugins }));
+    bubble.value = null;
+  });
+
+  return (
+    <div class="editor-host" ref={host}>
+      <Bubble state={bubble} editor={() => instance} />
+    </div>
+  );
+}

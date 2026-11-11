@@ -1,0 +1,80 @@
+.toggle {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex: none;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  transition: background var(--t-med);
+}
+.toggle[aria-checked='true'] {
+  background: var(--accent);
+}
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform var(--t-med) var(--ease-spring), background var(--t-med);
+}
+.toggle[aria-checked='true'] .toggle-knob {
+  transform: translateX(14px);
+  background: var(--accent-ink);
+}
+
+.stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.stepper button {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-weight: 700;
+  color: var(--text-2);
+  transition: background var(--t-fast);
+}
+.stepper button:hover {
+  background: var(--surface-3);
+}
+.stepper button:disabled {
+  opacity: 0.3;
+}
+.stepper-value {
+  min-width: 64px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.choice {
+  display: inline-flex;
+  flex: none;
+  max-width: 100%;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.choice button {
+  height: 25px;
+  white-space: nowrap;
+  padding: 0 12px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-3);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.choice button[aria-checked='true'] {
+  background: var(--surface-hover);
+  color: var(--text);
+}

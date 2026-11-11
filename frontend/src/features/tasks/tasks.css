@@ -1,0 +1,120 @@
+.task-add {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: 38px;
+  padding: 0 var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  color: var(--text-3);
+  transition: background var(--t-fast);
+}
+.task-add:focus-within {
+  background: var(--surface-2);
+}
+.task-add input {
+  flex: 1;
+  height: 100%;
+  color: var(--text);
+}
+
+.tasks-empty {
+  margin-top: var(--s-6);
+}
+
+.task-group h2 {
+  margin: var(--s-5) 0 var(--s-1);
+}
+.task-group h2[data-urgent='true'] {
+  color: var(--accent);
+}
+
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Check · text · source note (on hover) · due date. The date has its own
+   right-aligned column, so dates line up whatever the row contains. */
+.task {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr) auto 128px;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 34px;
+  padding: 3px var(--s-2);
+  margin: 0 calc(-1 * var(--s-2));
+  border-radius: var(--r-md);
+  transition: background var(--t-fast);
+}
+.task:hover {
+  background: var(--surface-1);
+}
+
+.task-check {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--accent-ink);
+  transition: background var(--t-fast), transform var(--t-fast) var(--ease-spring);
+}
+.task-check:active {
+  transform: scale(0.85);
+}
+.task[data-done='true'] .task-check {
+  background: var(--accent);
+}
+
+.task-check {
+  grid-column: 1;
+}
+.task-text {
+  grid-column: 2;
+  min-width: 0;
+  transition: color var(--t-med);
+}
+.task[data-done='true'] .task-text {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-4);
+}
+
+.task-due {
+  grid-column: 4;
+  text-align: right;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-3);
+}
+.task-due[data-urgent='true'] {
+  color: var(--accent);
+}
+
+.task-source {
+  grid-column: 3;
+  grid-row: 1;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-4);
+  opacity: 0;
+  transition: opacity var(--t-fast), color var(--t-fast);
+}
+.task:hover .task-source {
+  opacity: 1;
+}
+.task-source:hover {
+  color: var(--text-2);
+}
+
+.tasks-done-toggle {
+  margin: var(--s-6) 0 var(--s-2) calc(-1 * var(--s-3));
+}

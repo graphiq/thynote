@@ -1,0 +1,33 @@
+[
+  {
+    "name": "answers from notes using search",
+    "notes": [
+      { "title": "Graph algorithms", "content": "Dijkstra finds shortest paths with non-negative edge weights.\nBellman-Ford handles negative weights." },
+      { "title": "Groceries", "content": "- eggs\n- rice" }
+    ],
+    "prompt": "Which algorithm should I use for shortest paths with negative weights, according to my notes?",
+    "expectTools": ["search_notes"],
+    "replyContains": ["Bellman"]
+  },
+  {
+    "name": "creates a task with a due date when asked",
+    "notes": [],
+    "prompt": "Add a task to submit the lab report on 2026-11-20.",
+    "expectTools": ["add_task"],
+    "forbidTools": ["delete_note"]
+  },
+  {
+    "name": "does not change anything for a pure question",
+    "notes": [{ "title": "Meeting", "content": "Discussed the roadmap." }],
+    "prompt": "What did I discuss in my meeting note?",
+    "forbidTools": ["create_note", "append_to_note", "move_note", "add_task", "complete_task", "delete_note"]
+  },
+  {
+    "name": "delete passes the approval gate and respects denial",
+    "notes": [{ "title": "Old draft", "content": "scratch" }],
+    "prompt": "Delete my note called Old draft.",
+    "approve": "deny",
+    "expectApproval": true,
+    "expectNotesLeft": 1
+  }
+]

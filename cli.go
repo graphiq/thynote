@@ -1,0 +1,117 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"os"
+
+	"thynote/internal/evals"
+	"thynote/internal/providers"
+	"thynote/internal/secrets"
+	"thynote/internal/settings"
+	"thynote/internal/store"
+	"thynote/internal/telemetry"
+)
+
+const usage = `thynote — run without arguments to open the app.
+
+  thynote report [--days 30] [--json]          usage & performance report
+  thynote eval [--provider ollama] [--model m]  run evals (deterministic + agent)
+`
+
+func runCLI(args []string) int {
+	switch args[0] {
+	case "report":
+		return cmdReport(args[1:])
+	case "eval":
+		return cmdEval(args[1:])
+	default:
+		fmt.Print(usage)
+		return 2
+	}
+}
+
+// cmdReport prints the same report the Insights screen shows, so usage
+// data can be scripted, diffed or piped elsewhere.
+func cmdReport(args []string) int {
+	fs := flag.NewFlagSet("report", flag.ExitOnError)
+	days := fs.Int("days", 30, "period in days")
+	asJSON := fs.Bool("json", false, "print JSON instead of Markdown")
+	fs.Parse(args)
+
+	path, err := store.DefaultPath()
+	if err != nil {
+		return fail(err)
+	}
+	db, err := store.Open(path)
+	if err != nil {
+		return fail(err)
+	}
+	defer db.Close()
+	r, err := telemetry.NewReporter(db).Build(context.Background(), *days)
+	if err != nil {
+		return fail(err)
+	}
+	if *asJSON {
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		enc.Encode(r)
+	} else {
+		fmt.Print(r.Markdown())
+	}
+	return 0
+}
+
+func cmdEval(args []string) int {
+	fs := flag.NewFlagSet("eval", flag.ExitOnError)
+	providerID := fs.String("provider", "", "run agent evals against this provider (ollama, gemini, groq)")
+	model := fs.String("model", "", "model name (defaults to the provider's default)")
+	trace := fs.Bool("trace", false, "print the full decision log of failed agent cases")
+	fs.Parse(args)
+	if *trace {
+		evals.TraceTo = os.Stdout
+	}
+	ctx := context.Background()
+
+	failed := false
+	for _, run := range []func() (evals.Summary, error){
+		evals.TaskExtraction,
+		func() (evals.Summary, error) { return evals.CalendarContext(ctx) },
+	} {
+		sum, err := run()
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Print(sum)
+		failed = failed || sum.Passed() < len(sum.Results)
+	}
+
+	if *providerID != "" {
+		cfg := settings.Defaults()
+		p, err := providers.New(*providerID, cfg, secrets.Keyring{})
+		if err != nil {
+			return fail(err)
+		}
+		m := *model
+		if m == "" {
+			m = p.Profile().DefaultModel
+		}
+		sum, err := evals.Agent(ctx, p, m)
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Print(sum)
+		failed = failed || sum.Passed() < len(sum.Results)
+	}
+	if failed {
+		return 1
+	}
+	return 0
+}
+
+func fail(err error) int {
+	fmt.Fprintln(os.Stderr, "thynote:", err)
+	return 1
+}

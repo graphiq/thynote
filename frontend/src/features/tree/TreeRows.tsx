@@ -1,0 +1,150 @@
+import { useRef, useState } from 'preact/hooks';
+import type { notes } from '../../lib/api';
+import { focusOnMount } from '../../lib/focus';
+import { current, newNote, openNote, title } from '../../state/notes';
+import {
+  createFolder, deleteFolder, deleteNote, expanded, moveFolder, moveNote, parentOf, setExpanded, type FolderNode,
+} from '../../state/tree';
+import { view } from '../../state/ui';
+import { Icon } from '../../ui/Icon';
+import { openMenu, type MenuItem } from '../../ui/Menu';
+import { dragFolder, dragNote, drop, editing } from './dnd';
+
+type Props = { node: FolderNode; depth: number; filtering: boolean };
+
+/** A folder's contents: subfolders first, then notes, like a file explorer. */
+export function Children({ node, depth, filtering }: Props) {
+  const e = editing.value;
+  return (
+    <>
+      {e?.kind === 'new' && e.parent === node.path && (
+        <NameInput depth={depth} initial="" onDone={(name) => name && void createFolder(join(node.path, name))} />
+      )}
+      {node.folders.map((f) => (
+        <FolderRow key={f.path} node={f} depth={depth} filtering={filtering} />
+      ))}
+      {node.notes.map((n) => (
+        <NoteRow key={n.id} note={n} depth={depth} />
+      ))}
+    </>
+  );
+}
+
+function FolderRow({ node, depth, filtering }: Props) {
+  const [over, setOver] = useState(false);
+  const open = filtering || expanded.value.has(node.path);
+  const e = editing.value;
+  const total = count(node);
+
+  const items: MenuItem[] = [
+    { label: 'New note', icon: 'write', run: () => void newNote(node.path) },
+    { label: 'New folder inside', icon: 'folderPlus', run: () => (setExpanded(node.path, true), (editing.value = { kind: 'new', parent: node.path })) },
+    null,
+    { label: 'Rename', icon: 'pencil', run: () => (editing.value = { kind: 'rename', path: node.path }) },
+    ...(parentOf(node.path) ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveFolder(node.path, node.name) }] : []),
+    { label: 'Delete folder', icon: 'trash', danger: true, run: () => void deleteFolder(node.path, total) },
+  ];
+
+  return (
+    <div role="treeitem" aria-expanded={open} class="tree-group" data-over={over} {...drop(node.path, setOver)}>
+      {e?.kind === 'rename' && e.path === node.path ? (
+        <NameInput depth={depth} initial={node.name} onDone={(name) => name && void moveFolder(node.path, join(parentOf(node.path), name))} />
+      ) : (
+        <div
+          class="tree-row"
+          style={{ '--depth': depth }}
+          tabIndex={0}
+          {...dragFolder(node.path)}
+          onClick={() => setExpanded(node.path, !open)}
+          onKeyDown={(ev) => ev.key === 'Enter' && setExpanded(node.path, !open)}
+          onContextMenu={(ev) => openMenu(ev, items)}
+        >
+          <span class="tree-caret" data-open={open}>
+            <Icon name="caret" size={11} />
+          </span>
+          <Icon name={open ? 'folderOpen' : 'folder'} size={16} />
+          <span class="tree-label">{node.name}</span>
+          {total > 0 && <span class="tree-count">{total}</span>}
+          <span class="tree-actions">
+            <button class="tree-act" title="New note here" onClick={(ev) => (ev.stopPropagation(), void newNote(node.path))}>
+              <Icon name="plus" size={14} />
+            </button>
+            <button class="tree-act" title="More" onClick={(ev) => openMenu(ev, items)}>
+              <Icon name="more" size={14} />
+            </button>
+          </span>
+        </div>
+      )}
+      {open && (
+        <div role="group" class="tree-children">
+          <Children node={node} depth={depth + 1} filtering={filtering} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
+  const isCurrent = current.value?.id === n.id;
+  const label = (isCurrent ? title.value : n.title) || 'Untitled'; // live while typing the title
+  const items: MenuItem[] = [
+    { label: 'Open', icon: 'note', run: () => void openNote(n.id) },
+    ...(n.folder ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveNote(n.id, '') }] : []),
+    null,
+    { label: 'Delete note', icon: 'trash', danger: true, run: () => void deleteNote(n) },
+  ];
+  return (
+    <div
+      role="treeitem"
+      class="tree-row tree-note"
+      style={{ '--depth': depth }}
+      tabIndex={0}
+      data-current={isCurrent && view.value === 'note'}
+      data-untitled={label === 'Untitled'}
+      title={n.snippet || undefined}
+      {...dragNote(n.id)}
+      onClick={() => void openNote(n.id)}
+      onKeyDown={(ev) => ev.key === 'Enter' && void openNote(n.id)}
+      onContextMenu={(ev) => openMenu(ev, items)}
+    >
+      <span class="tree-caret" />
+      <Icon name="note" size={15} />
+      <span class="tree-label">{label}</span>
+    </div>
+  );
+}
+
+function NameInput({ depth, initial, onDone }: { depth: number; initial: string; onDone: (name: string) => void }) {
+  const [v, setV] = useState(initial);
+  const finished = useRef(false);
+  const finish = (name: string) => {
+    if (finished.current) return;
+    finished.current = true;
+    editing.value = null;
+    onDone(name);
+  };
+  return (
+    <div class="tree-row tree-editing" style={{ '--depth': depth }}>
+      <span class="tree-caret" />
+      <Icon name="folder" size={16} />
+      <input
+        class="tree-input"
+        ref={focusOnMount}
+        value={v}
+        placeholder="Folder name"
+        onInput={(e) => setV(e.currentTarget.value)}
+        onBlur={() => finish(v.trim())}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') finish(v.trim());
+          if (e.key === 'Escape') {
+            e.stopPropagation(); // cancel the edit, not the screen
+            finish('');
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+const join = (parent: string, name: string) => (parent ? `${parent}/${name}` : name);
+const count = (n: FolderNode): number => n.notes.length + n.folders.reduce((s, f) => s + count(f), 0);

@@ -1,0 +1,141 @@
+.insights-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--s-5);
+}
+.figure {
+  display: flex;
+  flex-direction: column;
+}
+.figure-value {
+  font-size: 30px;
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.figure-label {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.figure-note {
+  font-size: var(--fs-sm);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.activity {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 56px;
+}
+.activity-bar {
+  flex: 1;
+  min-height: 3px;
+  height: calc(var(--h) * 100%);
+  border-radius: 3px;
+  background: var(--surface-3);
+  transform-origin: bottom;
+  animation: grow var(--t-slow) var(--ease-out) backwards;
+  transition: background var(--t-fast);
+}
+.activity-bar:hover {
+  background: var(--text-3);
+}
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.bars {
+  list-style: none;
+  margin: 0 0 var(--s-2);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.bars li {
+  display: grid;
+  grid-template-columns: 160px 1fr 32px;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-sm);
+}
+.bars li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar {
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  width: calc(var(--w) * 100%);
+  transform-origin: left;
+  animation: grow-x var(--t-slow) var(--ease-out) backwards;
+}
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.perf {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.perf th {
+  text-align: right;
+  font-weight: 650;
+  color: var(--text-3);
+  padding: 0 0 var(--s-2);
+}
+.perf td {
+  text-align: right;
+  padding: var(--s-2) 0;
+}
+.perf td:first-child {
+  text-align: left;
+  color: var(--text-2);
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: var(--s-2) var(--s-4);
+  font-size: var(--fs-sm);
+}
+.facts dt {
+  color: var(--text-3);
+}
+.facts dd {
+  margin: 0;
+}
+
+.export-actions {
+  display: flex;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+.export code {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  user-select: text;
+}

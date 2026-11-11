@@ -1,0 +1,105 @@
+package app
+
+import (
+	"time"
+
+	"thynote/internal/notes"
+	"thynote/internal/schedule"
+	"thynote/internal/telemetry"
+)
+
+type NotesAPI struct{ a *App }
+
+// Created tells the UI where a new note landed and why.
+type Created struct {
+	Note    notes.Note        `json:"note"`
+	FiledBy *schedule.Context `json:"filedBy"` // nil when not auto-filed
+}
+
+// Create makes a note and files it under whatever the user is doing now.
+func (n *NotesAPI) Create() (Created, error) {
+	a := n.a
+	active, _ := a.schedule.Active(a.ctx) // context is a nicety; never block creation on it
+	folder, label := "", ""
+	if active != nil {
+		folder, label = active.Folder, active.Title
+	}
+	note, err := a.notes.Create(a.ctx, folder, label)
+	if err != nil {
+		return Created{}, err
+	}
+	a.rec.Record(telemetry.NoteCreated, 1, nil)
+	if active != nil {
+		a.rec.Record(telemetry.ContextFiled, 1, map[string]string{"source": active.Source})
+	}
+	return Created{Note: note, FiledBy: active}, nil
+}
+
+// CreateIn makes a note directly in a folder, e.g. from the library.
+func (n *NotesAPI) CreateIn(folder string) (notes.Note, error) {
+	note, err := n.a.notes.Create(n.a.ctx, folder, "")
+	if err == nil {
+		n.a.rec.Record(telemetry.NoteCreated, 1, nil)
+	}
+	return note, err
+}
+
+func (n *NotesAPI) Get(id string) (notes.Note, error) {
+	return n.a.notes.Get(n.a.ctx, id)
+}
+
+// Save returns the note's updated timestamp.
+func (n *NotesAPI) Save(id, title, body string) (int64, error) {
+	start := time.Now()
+	at, err := n.a.notes.Save(n.a.ctx, id, title, body)
+	if err == nil {
+		n.a.rec.Since(telemetry.NoteSaveMs, start, nil)
+	}
+	return at, err
+}
+
+func (n *NotesAPI) Recent(limit int) ([]notes.Summary, error) {
+	return n.a.notes.Recent(n.a.ctx, limit)
+}
+
+func (n *NotesAPI) Delete(id string) error  { return n.a.notes.Delete(n.a.ctx, id) }
+func (n *NotesAPI) Restore(id string) error { return n.a.notes.Restore(n.a.ctx, id) }
+
+func (n *NotesAPI) Move(id, folder string) error {
+	return n.a.notes.Move(n.a.ctx, id, folder)
+}
+
+// InFolder lists a folder's notes; "" lists unfiled ones.
+func (n *NotesAPI) InFolder(folder string) ([]notes.Summary, error) {
+	return n.a.notes.InFolder(n.a.ctx, folder)
+}
+
+// CreateFolder makes an empty folder (a no-op if it already exists).
+func (n *NotesAPI) CreateFolder(name string) error {
+	return n.a.notes.CreateFolder(n.a.ctx, name)
+}
+
+func (n *NotesAPI) RenameFolder(from, to string) error {
+	if err := n.a.notes.RenameFolder(n.a.ctx, from, to); err != nil {
+		return err
+	}
+	return n.a.schedule.RenameFolder(n.a.ctx, from, to)
+}
+
+func (n *NotesAPI) DeleteFolder(name string) error {
+	return n.a.notes.DeleteFolder(n.a.ctx, name)
+}
+
+func (n *NotesAPI) Folders() ([]notes.Folder, error) {
+	return n.a.notes.Folders(n.a.ctx)
+}
+
+// Suggestion offers to file an unfiled note into the current context,
+// e.g. reopening a stray note during "Data Structures".
+func (n *NotesAPI) Suggestion(id string) (*schedule.Context, error) {
+	note, err := n.a.notes.Get(n.a.ctx, id)
+	if err != nil || note.Folder != "" {
+		return nil, err
+	}
+	return n.a.schedule.Active(n.a.ctx)
+}

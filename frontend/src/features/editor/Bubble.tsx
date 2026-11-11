@@ -1,0 +1,55 @@
+import type { Signal } from '@preact/signals';
+import type { Editor } from '@tiptap/core';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { Icon, type IconName } from '../../ui/Icon';
+
+/** Selection position in viewport coordinates. */
+export type BubbleState = { x: number; top: number; bottom: number };
+
+type Mark = { icon: IconName; title: string; active: string; run: (e: Editor) => void };
+
+const marks: Mark[] = [
+  { icon: 'bold', title: 'Bold (Ctrl B)', active: 'bold', run: (e) => e.chain().focus().toggleBold().run() },
+  { icon: 'italic', title: 'Italic (Ctrl I)', active: 'italic', run: (e) => e.chain().focus().toggleItalic().run() },
+  { icon: 'strike', title: 'Strikethrough', active: 'strike', run: (e) => e.chain().focus().toggleStrike().run() },
+  { icon: 'code', title: 'Code', active: 'code', run: (e) => e.chain().focus().toggleCode().run() },
+  { icon: 'heading', title: 'Heading', active: 'heading', run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run() },
+  { icon: 'checkSquare', title: 'Checklist', active: 'taskItem', run: (e) => e.chain().focus().toggleTaskList().run() },
+];
+
+const GAP = 8;
+const EDGE = 12;
+
+/**
+ * Formatting appears only when text is selected. It's centred over the
+ * selection but always kept inside the writing area (never under the file
+ * tree or off the window), and flips below the text when there's no room above.
+ */
+export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; editor: () => Editor | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pos = state.value;
+  const ed = editor();
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !pos) return;
+    const area = (el.closest('.stage') ?? document.body).getBoundingClientRect();
+    const { width, height } = el.getBoundingClientRect();
+    const left = Math.max(area.left + EDGE, Math.min(pos.x - width / 2, area.right - width - EDGE));
+    const above = pos.top - height - GAP;
+    el.style.left = `${left}px`;
+    el.style.top = `${above >= area.top + EDGE ? above : pos.bottom + GAP}px`;
+    el.style.visibility = 'visible';
+  });
+
+  if (!pos || !ed) return null;
+  return (
+    <div class="bubble" ref={ref} onMouseDown={(e) => e.preventDefault() /* keep the selection */}>
+      {marks.map((m) => (
+        <button key={m.title} title={m.title} class="bubble-btn" aria-pressed={ed.isActive(m.active)} onClick={() => m.run(ed)}>
+          <Icon name={m.icon} size={16} />
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,69 @@
+// Package providers builds concrete llm providers from settings and keys.
+// It is the only place that knows every provider exists.
+package providers
+
+import (
+	"fmt"
+	"strings"
+
+	"thynote/internal/llm"
+	"thynote/internal/llm/gemini"
+	"thynote/internal/llm/ollama"
+	"thynote/internal/llm/openaicompat"
+	"thynote/internal/search"
+	"thynote/internal/secrets"
+	"thynote/internal/settings"
+)
+
+// IDs lists providers in the order the UI shows them: local first.
+var IDs = []string{"ollama", "gemini", "groq"}
+
+// New constructs one provider by id.
+func New(id string, s settings.Settings, keys secrets.Store) (llm.Provider, error) {
+	switch id {
+	case "ollama":
+		return ollama.New(s.OllamaURL, s.KeepAlive), nil
+	case "gemini":
+		key, err := keys.Get("gemini")
+		return gemini.New(key), err
+	case "groq":
+		key, err := keys.Get("groq")
+		return openaicompat.NewGroq(key), err
+	}
+	return nil, fmt.Errorf("unknown provider %q", id)
+}
+
+// Embedding returns the configured embedder, or a zero value when
+// semantic search is off or the provider can't embed.
+func Embedding(s settings.Settings, keys secrets.Store) search.Embedding {
+	if s.EmbedProvider == "off" {
+		return search.Embedding{}
+	}
+	p, err := New(s.EmbedProvider, s, keys)
+	if err != nil {
+		return search.Embedding{}
+	}
+	e, ok := p.(llm.Embedder)
+	if !ok {
+		return search.Embedding{}
+	}
+	model := s.EmbedModel
+	if model == "" {
+		model = p.Profile().EmbedModel
+	}
+	emb := search.Embedding{Embedder: e, Model: model, ID: s.EmbedProvider + "/" + model}
+	if strings.HasPrefix(model, "nomic-embed") {
+		emb.QueryPrefix, emb.DocPrefix = "search_query: ", "search_document: "
+	}
+	return emb
+}
+
+// Profiles describes every provider, for the settings screen.
+func Profiles(s settings.Settings) []llm.Profile {
+	out := make([]llm.Profile, 0, len(IDs))
+	for _, id := range IDs {
+		p, _ := New(id, s, secrets.Memory{})
+		out = append(out, p.Profile())
+	}
+	return out
+}

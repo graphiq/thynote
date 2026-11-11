@@ -1,0 +1,74 @@
+import { useEffect, useMemo, useState } from 'preact/hooks';
+import { newNote } from '../../state/notes';
+import { collapseAll, reloadTree, sidebarOpen, tree, type FolderNode } from '../../state/tree';
+import { go, view } from '../../state/ui';
+import { Icon } from '../../ui/Icon';
+import { drop, editing } from './dnd';
+import { Children } from './TreeRows';
+import './tree.css';
+
+export function Sidebar() {
+  return sidebarOpen.value ? <Panel /> : null;
+}
+
+function Panel() {
+  const [query, setQuery] = useState('');
+  const [over, setOver] = useState(false);
+  useEffect(() => void reloadTree(), []);
+
+  const q = query.trim().toLowerCase();
+  const root = useMemo(() => (q ? prune(tree.value, q) : tree.value), [tree.value, q]);
+  const empty = !root || (root.folders.length === 0 && root.notes.length === 0);
+
+  return (
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <label class="tree-filter">
+          <Icon name="search" size={14} />
+          <input
+            placeholder="Filter"
+            value={query}
+            onInput={(e) => setQuery(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query) {
+                e.stopPropagation();
+                setQuery('');
+              }
+            }}
+          />
+        </label>
+        <button class="icon-btn" title="New note" onClick={() => void newNote('')}>
+          <Icon name="write" size={16} />
+        </button>
+        <button class="icon-btn" title="New folder" onClick={() => (editing.value = { kind: 'new', parent: '' })}>
+          <Icon name="folderPlus" size={16} />
+        </button>
+        <button class="icon-btn" title="Collapse all" onClick={collapseAll}>
+          <Icon name="collapse" size={15} />
+        </button>
+      </div>
+
+      {/* Dropping on empty space moves things to the top level. */}
+      <div class="tree" role="tree" data-over={over} {...drop('', setOver)}>
+        {root && <Children node={root} depth={0} filtering={!!q} />}
+        {empty && <p class="tree-empty">{q ? 'Nothing matches.' : 'No notes yet.'}</p>}
+      </div>
+
+      <div class="sidebar-foot">
+        <button class="quiet-btn" aria-pressed={view.value === 'settings'} onClick={() => go(view.value === 'settings' ? 'note' : 'settings')}>
+          <Icon name="gear" size={16} />
+          Settings
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+/** Keep notes that match, folders that match (with everything inside), and the folders leading to them. */
+function prune(node: FolderNode, q: string): FolderNode | null {
+  if (node.path && node.name.toLowerCase().includes(q)) return node;
+  const folders = node.folders.map((f) => prune(f, q)).filter((f): f is FolderNode => !!f);
+  const notes = node.notes.filter((n) => n.title.toLowerCase().includes(q) || n.snippet.toLowerCase().includes(q));
+  if (node.path && !folders.length && !notes.length) return null;
+  return { ...node, folders, notes };
+}

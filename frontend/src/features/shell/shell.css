@@ -1,0 +1,262 @@
+.shell {
+  display: flex;
+  height: 100%;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  height: var(--bar);
+  padding: 0 var(--s-3);
+  --control: 32px;
+}
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.topbar-left {
+  flex: 1;
+}
+.topbar-right {
+  flex: none;
+}
+.topbar-gap {
+  width: var(--s-2);
+}
+
+/* Where you are ---------------------------------------------------------- */
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: var(--s-1);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-3);
+  animation: fade var(--t-med) var(--ease-out);
+}
+.crumb-sep {
+  color: var(--text-4);
+  font-weight: 500;
+}
+.crumb {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: 200px;
+  padding: 4px 8px;
+  border-radius: var(--r-pill);
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.crumb:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.crumb-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 360px;
+  padding-left: 7px;
+}
+.crumb-folder > .icon {
+  color: var(--text-3);
+}
+/* Filed automatically from the schedule: meaningful, so the accent. */
+.crumb-folder[data-filed='true'],
+.crumb-folder[data-filed='true'] > .icon {
+  color: var(--accent);
+}
+.folder-picker {
+  position: relative;
+  min-width: 0;
+}
+.folder-picker .popover {
+  width: 280px;
+}
+.popover-item[data-current='true'] {
+  color: var(--text);
+}
+.popover-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumb-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 24px;
+  margin-left: var(--s-2);
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+.crumb-save {
+  flex: none;
+  margin-left: var(--s-2);
+  font-weight: 600;
+  color: var(--text-3);
+  animation: fade var(--t-med) var(--ease-out);
+}
+.crumb-save[data-state='error'] {
+  color: var(--accent);
+}
+.crumb-here {
+  padding: 4px 8px;
+  min-width: 0;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What's happening -------------------------------------------------------- */
+.context-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 260px;
+  height: 26px;
+  margin-right: var(--s-2);
+  padding: 0 11px 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  white-space: nowrap;
+  animation: fade var(--t-med) var(--ease-out);
+  transition: filter var(--t-fast);
+}
+.context-chip:hover {
+  filter: brightness(1.15);
+}
+.context-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.context-until {
+  flex: none;
+  opacity: 0.7;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The assistant is the one tool that opens a pane; its pressed state uses the accent. */
+.icon-btn[data-assistant][aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.more {
+  position: relative;
+}
+.popover-right {
+  left: auto;
+  right: 0;
+  width: 220px;
+}
+.popover-right .popover-item {
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--s-3);
+}
+.popover-right .popover-item > .icon {
+  color: var(--text-3);
+}
+.popover-hint {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--text-4);
+}
+
+@media (max-width: 640px) {
+  .context-chip .context-until,
+  .crumb-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 360px;
+  padding-left: 7px;
+}
+.crumb-folder > .icon {
+  color: var(--text-3);
+}
+/* Filed automatically from the schedule: meaningful, so the accent. */
+.crumb-folder[data-filed='true'],
+.crumb-folder[data-filed='true'] > .icon {
+  color: var(--accent);
+}
+.folder-picker {
+  position: relative;
+  min-width: 0;
+}
+.folder-picker .popover {
+  width: 280px;
+}
+.popover-item[data-current='true'] {
+  color: var(--text);
+}
+.popover-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.crumb-offer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 24px;
+  margin-left: var(--s-2);
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+.crumb-save {
+  flex: none;
+  margin-left: var(--s-2);
+  font-weight: 600;
+  color: var(--text-3);
+  animation: fade var(--t-med) var(--ease-out);
+}
+.crumb-save[data-state='error'] {
+  color: var(--accent);
+}
+.crumb-here {
+    display: none;
+  }
+}
