@@ -2,8 +2,18 @@ import { useEffect, useState } from 'preact/hooks';
 import { Local, message, type localai } from '../../lib/api';
 import { bytes, until } from '../../lib/format';
 import { toast } from '../../state/feedback';
+import { Icon } from '../../ui/Icon';
 
 const POLL_MS = 2000;
+// Ollama marks "keep loaded" with an expiry centuries away; treat anything
+// over a year as "until thynote closes" (it unloads them on exit).
+const FOREVER_MS = 365 * 24 * 3600 * 1000;
+
+function unloadLabel(expiresAt: number): string {
+  if (expiresAt - Date.now() > FOREVER_MS) return 'stays loaded until thynote closes';
+  const left = until(expiresAt);
+  return left ? `unloads in ${left}` : 'unloading';
+}
 
 /** Live view of what Ollama holds in memory right now. */
 export function InMemory() {
@@ -35,14 +45,13 @@ export function InMemory() {
       <ul class="rows">
         {loaded.map((m) => {
           const gpu = m.size ? Math.round((m.sizeVram / m.size) * 100) : 0;
-          const left = until(m.expiresAt);
           return (
-            <li key={m.name} class="row">
-              <span class="live-dot" />
+            <li key={m.name} class="row" data-live>
+              <Icon name="cpu" size={15} />
               <span class="row-main">{m.name}</span>
               <span class="muted">{bytes(m.size)}</span>
               <span class="muted">{gpu > 0 ? `${gpu}% GPU` : 'CPU'}</span>
-              <span class="muted">{left ? `unloads in ${left}` : 'kept loaded'}</span>
+              <span class="muted">{unloadLabel(m.expiresAt)}</span>
               <button class="quiet-btn" onClick={() => void unload(m.name)}>
                 Unload
               </button>

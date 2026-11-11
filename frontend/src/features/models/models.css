@@ -21,19 +21,9 @@
   margin-top: var(--s-5);
 }
 
-/* A slow pulse: this model is live in memory. */
-.live-dot {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--accent);
-  animation: pulse 1.8s var(--ease-out) infinite alternate;
-}
-@keyframes pulse {
-  from {
-    opacity: 0.35;
-  }
+/* A model live in memory: the accent marks state, not decoration. */
+.row[data-live] > .icon {
+  color: var(--accent);
 }
 
 .in-use {
