@@ -6,6 +6,7 @@ import { searchNotes, type NoteHit } from '../../lib/noteSearch';
 import { pretty } from '../../lib/format';
 import { ask, cancel, running } from '../../state/agent';
 import { chatProfile } from '../../state/settings';
+import { titles } from '../../state/tree';
 import { Icon } from '../../ui/Icon';
 
 const MAX_MENTIONS = 5; // the backend attaches at most this many
@@ -44,9 +45,10 @@ export function Composer() {
 
   const detect = (value: string, caret: number, picked = mentions) => {
     const m = value.slice(0, caret).match(TRIGGER);
-    // "@Lab 3: pendulum …" right after a pick is a finished mention, not a new search.
-    const finished = m && picked.some((p) => m[1].startsWith(p.title || 'Untitled'));
-    setQuery(m && !finished && picked.length < MAX_MENTIONS ? m[1] : null);
+    // "@Lab 3: pendulum …" (picked, typed or pasted) is a finished mention, not a new search.
+    const done = mentionedIn(value, picked);
+    const finished = m && done.some((p) => m[1].toLowerCase().startsWith((p.title || 'Untitled').toLowerCase()));
+    setQuery(m && !finished && done.length < MAX_MENTIONS ? m[1] : null);
   };
 
   const pick = (hit: NoteHit) => {
@@ -65,16 +67,14 @@ export function Composer() {
 
   const send = () => {
     if (!text.trim() || busy) return;
-    // Only notes still mentioned in the text are sent.
-    const ids = mentions.filter((m) => text.includes(`@${m.title || 'Untitled'}`)).map((m) => m.id);
-    void ask(text, ids);
+    void ask(text, mentionedIn(text, mentions)); // only notes still mentioned are sent
     setText('');
     setMentions([]);
     setQuery(null);
   };
 
   const listOpen = query !== null && hits.length > 0;
-  const shown = mentions.filter((m) => text.includes(`@${m.title || 'Untitled'}`));
+  const shown = mentionedIn(text, mentions);
 
   return (
     <div class="composer">
@@ -187,4 +187,35 @@ function MentionPicker(props: { anchor: HTMLElement; hits: NoteHit[]; active: nu
       ))}
     </div>
   );
+}
+
+/**
+ * The notes a message mentions: ones picked from the @ list, plus any
+ * "@Exact title" typed or pasted. Longest titles match first ("@Lab 3:
+ * pendulum" over "@Lab"); a title shared by two notes isn't guessed.
+ */
+function mentionedIn(text: string, picked: NoteHit[]): NoteHit[] {
+  const out = picked.filter((m) => text.includes(`@${m.title || 'Untitled'}`));
+  const map = titles.value;
+  if (!map) return out.slice(0, MAX_MENTIONS);
+  const byTitle = new Map<string, string[]>();
+  for (const [id, t] of map) {
+    if (t.trim().length < 2) continue;
+    const k = t.trim().toLowerCase();
+    byTitle.set(k, [...(byTitle.get(k) ?? []), id]);
+  }
+  let rest = text.toLowerCase();
+  for (const k of [...byTitle.keys()].sort((a, b) => b.length - a.length)) {
+    const tag = `@${k}`;
+    const i = rest.indexOf(tag);
+    if (i < 0) continue;
+    const next = rest[i + tag.length];
+    if (next && /[\p{L}\p{N}]/u.test(next)) continue; // "@Lab" inside "@Labs"
+    rest = rest.slice(0, i) + ' '.repeat(tag.length) + rest.slice(i + tag.length); // consumed
+    const ids = byTitle.get(k)!;
+    if (ids.length === 1 && !out.some((o) => o.id === ids[0])) out.push({ id: ids[0], title: map.get(ids[0])!, folder: '' });
+  }
+  // In the order they appear in the message.
+  const at = (n: NoteHit) => text.toLowerCase().indexOf(`@${(n.title || 'Untitled').toLowerCase()}`);
+  return out.sort((a, b) => at(a) - at(b)).slice(0, MAX_MENTIONS);
 }

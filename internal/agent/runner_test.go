@@ -178,3 +178,21 @@ func TestMentionedNotesAreSentAndLinked(t *testing.T) {
 		t.Fatalf("refs %+v", out.Refs)
 	}
 }
+
+// A tool call written as text is run as a real call; prose with JSON that
+// isn't a known tool call is left alone.
+func TestToolCallWrittenAsTextIsRun(t *testing.T) {
+	tools := map[string]Tool{"search_notes": {Name: "search_notes"}}
+	text, call, ok := textToolCall("I couldn't find them. Let me try again.\n\n{\"name\": \"search_notes\", \"parameters\": {\"q\": \"1st note\"}}", tools, 2)
+	if !ok || call.Name != "search_notes" || string(call.Args) != `{"q": "1st note"}` || text != "I couldn't find them. Let me try again." {
+		t.Fatalf("got %q %+v %v", text, call, ok)
+	}
+	if _, _, ok := textToolCall("```json\n{\"name\": \"search_notes\", \"parameters\": {}}\n```", tools, 1); !ok {
+		t.Fatal("fenced call not recognised")
+	}
+	for _, s := range []string{`Here is the data: {"name": "Alice", "age": 3}`, `{"name": "delete_everything", "parameters": {}}`, "Just an answer."} {
+		if _, _, ok := textToolCall(s, tools, 1); ok {
+			t.Fatalf("treated as a call: %s", s)
+		}
+	}
+}

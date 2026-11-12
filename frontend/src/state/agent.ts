@@ -14,7 +14,20 @@ export type ChatMessage = {
   actions?: agent.Action[];
   /** Notes the assistant found, read, changed or created: linked from the reply. */
   refs?: agent.Ref[];
+  /** Notes @mentioned in a user message (their text went with it). */
+  mentions?: { id: string; title: string }[];
 };
+
+/**
+ * How an earlier user turn is replayed to the model: the words, plus a
+ * short tag naming the notes it mentioned. A few tokens, not the full text
+ * again, so follow-ups ("move them") can still act on those notes by id.
+ */
+function replay(m: ChatMessage): string {
+  if (!m.mentions?.length) return m.text;
+  const tags = m.mentions.map((n) => `"${n.title || 'Untitled'}" (id=${n.id})`).join(', ');
+  return `${m.text}\n[Mentioned notes: ${tags}]`;
+}
 
 export type Approval = {
   id: string;
@@ -43,20 +56,25 @@ on<string>('agent:approval-expired', (id) => {
   approvals.value = approvals.peek().filter((a) => a.id !== id);
 });
 
-/** Send a request. mentions are ids of notes @mentioned in it (sent in full). */
-export async function ask(prompt: string, mentions: string[] = []) {
+/** Send a request. mentions are notes @mentioned in it (sent in full). */
+export async function ask(prompt: string, mentions: { id: string; title: string }[] = []) {
   prompt = prompt.trim();
   if (!prompt || running.peek()) return;
   const history = messages
     .peek()
     .filter((m) => m.text)
     .slice(-HISTORY_TURNS)
-    .map((m) => ({ role: m.role, content: m.text }));
+    .map((m) => ({ role: m.role, content: m.role === 'user' ? replay(m) : m.text }));
   const requestId = crypto.randomUUID();
-  messages.value = [...messages.peek(), { id: requestId + ':u', role: 'user', text: prompt }];
+  messages.value = [...messages.peek(), { id: requestId + ':u', role: 'user', text: prompt, mentions }];
   running.value = { requestId, progress: 'Thinking' };
   try {
-    const out = await Agent.Ask(requestId, history, prompt, mentions);
+    const out = await Agent.Ask(
+      requestId,
+      history,
+      prompt,
+      mentions.map((m) => m.id),
+    );
     if (out.status === 'cancelled') return;
     messages.value = [
       ...messages.peek(),

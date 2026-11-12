@@ -34,9 +34,9 @@ func main() {
 	bg := &options.RGBA{R: 11, G: 9, B: 10, A: 255} // matches --bg, no white flash
 	err = wails.Run(&options.App{
 		Title:            "thynote",
-		Width:            960,
+		Width:            1160,
 		Height:           640,
-		MinWidth:         680,
+		MinWidth:         560,
 		MinHeight:        360,
 		AssetServer:      &assetserver.Options{Assets: assets, Middleware: a.MediaMiddleware},
 		BackgroundColour: bg,

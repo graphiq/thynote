@@ -191,6 +191,12 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 
 		callStart := r.now()
 		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: specs, Temperature: 0.2}, lim.CallTimeout)
+		if err == nil && len(resp.Message.ToolCalls) == 0 && specs != nil {
+			// Small local models sometimes write the call as text instead of making it.
+			if text, call, ok := textToolCall(resp.Message.Content, r.tools, out.Steps); ok {
+				resp.Message.Content, resp.Message.ToolCalls = text, []llm.ToolCall{call}
+			}
+		}
 		log.add(EvModelCall, map[string]any{
 			"step": out.Steps, "sent": msgs[sentUpTo:], "ms": r.now().Sub(callStart).Milliseconds(),
 			"reply": resp.Message.Content, "toolCalls": resp.Message.ToolCalls, "usage": resp.Usage, "error": errText(err),
