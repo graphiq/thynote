@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { fontPresets, fontStack, isPreset } from '../../lib/fonts';
 import { config, previewSettings, saveSettings } from '../../state/settings';
-import { Stepper } from '../../ui/Controls';
+import { Stepper, Toggle } from '../../ui/Controls';
 
 export function Appearance() {
   const c = config.value!;
@@ -14,6 +14,13 @@ export function Appearance() {
           <span>Note text size</span>
         </div>
         <Stepper value={c.noteSize} min={12} max={24} unit="px" onChange={(v) => void saveSettings({ noteSize: v })} />
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <span>Spellcheck</span>
+          <span class="muted">Underline misspelled words while you write. Code is never checked.</span>
+        </div>
+        <Toggle label="Spellcheck" on={c.spellcheck} onChange={(v) => void saveSettings({ spellcheck: v })} />
       </div>
     </>
   );

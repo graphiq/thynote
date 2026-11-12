@@ -115,6 +115,20 @@
   font-size: var(--fs-sm);
   line-height: 1.6;
 }
+
+/* Syntax colours (codeblock.ts): the folder tints, so code matches the app. */
+.prose pre code { color: var(--text-2); tab-size: 4; }
+.prose .hljs-keyword, .prose .hljs-selector-tag, .prose .hljs-built_in, .prose .hljs-meta .hljs-keyword { color: var(--folder-lilac); }
+.prose .hljs-string, .prose .hljs-regexp, .prose .hljs-attr .hljs-string, .prose .hljs-template-tag { color: var(--folder-sage); }
+.prose .hljs-number, .prose .hljs-literal, .prose .hljs-symbol, .prose .hljs-bullet { color: var(--folder-clay); }
+.prose .hljs-title, .prose .hljs-title.function_, .prose .hljs-section { color: var(--folder-slate); }
+.prose .hljs-type, .prose .hljs-title.class_, .prose .hljs-attr, .prose .hljs-attribute, .prose .hljs-selector-class { color: var(--folder-sand); }
+.prose .hljs-variable, .prose .hljs-params, .prose .hljs-property, .prose .hljs-name, .prose .hljs-tag { color: var(--folder-teal); }
+.prose .hljs-comment, .prose .hljs-quote, .prose .hljs-meta { color: var(--text-4); font-style: italic; }
+.prose .hljs-deletion { color: var(--folder-clay); }
+.prose .hljs-addition { color: var(--folder-sage); }
+.prose .hljs-emphasis { font-style: italic; }
+.prose .hljs-strong { font-weight: 700; }
 .prose blockquote {
   margin-left: 0;
   padding-left: var(--s-4);

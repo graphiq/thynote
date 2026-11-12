@@ -6,8 +6,10 @@ import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { attachBody, current, markDirty } from '../../state/notes';
+import { config } from '../../state/settings';
 import { AskCard, askTarget } from './AskCard';
 import { Bubble, type BubbleState } from './Bubble';
+import { CodeBlock } from './codeblock';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
 import { NoteMention } from './mentions';
@@ -68,7 +70,10 @@ export function Editor() {
         StarterKit.configure({
           heading: { levels: [1, 2, 3] },
           link: { openOnClick: false, autolink: true },
+          codeBlock: false, // replaced by the highlighted one
+          code: { HTMLAttributes: { spellcheck: 'false' } }, // inline `code`
         }),
+        CodeBlock,
         TaskList,
         TaskItem.configure({ nested: true }),
         Placeholder.configure({ placeholder: 'Start writing…' }),
@@ -78,7 +83,16 @@ export function Editor() {
         NoteMention,
         Find,
       ],
-      editorProps: { attributes: { class: 'prose', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note' } },
+      editorProps: {
+        // A function, so the spellcheck setting applies live (re-read on each update).
+        attributes: () => ({
+          class: 'prose',
+          spellcheck: String(config.peek()?.spellcheck ?? true),
+          role: 'textbox',
+          'aria-multiline': 'true',
+          'aria-label': 'Note',
+        }),
+      },
       onUpdate: () => markDirty(),
       // Transactions (not just selection changes) so toggled marks show at once.
       onTransaction: ({ editor }) => {
@@ -120,6 +134,12 @@ export function Editor() {
       editor.destroy();
     };
   }, []);
+
+  // Spellcheck setting, applied live.
+  useSignalEffect(() => {
+    const on = config.value?.spellcheck ?? true;
+    instance?.view.dom.setAttribute('spellcheck', String(on));
+  });
 
   useSignalEffect(() => {
     const note = current.value;

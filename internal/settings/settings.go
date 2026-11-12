@@ -36,6 +36,8 @@ type Settings struct {
 	NoteFont string `json:"noteFont"`
 	UIFont   string `json:"uiFont"`
 	NoteSize int    `json:"noteSize"` // px
+
+	Spellcheck bool `json:"spellcheck"` // underline misspelled words in notes (never in code)
 }
 
 // Defaults are private by default: local models, local embeddings.
@@ -59,6 +61,7 @@ func Defaults() Settings {
 		NoteFont:       "rounded",
 		UIFont:         "rounded",
 		NoteSize:       15,
+		Spellcheck:     true,
 	}
 }
 

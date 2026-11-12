@@ -632,6 +632,7 @@ export namespace settings {
 	    noteFont: string;
 	    uiFont: string;
 	    noteSize: number;
+	    spellcheck: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -657,6 +658,7 @@ export namespace settings {
 	        this.noteFont = source["noteFont"];
 	        this.uiFont = source["uiFont"];
 	        this.noteSize = source["noteSize"];
+	        this.spellcheck = source["spellcheck"];
 	    }
 	}
 

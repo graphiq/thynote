@@ -13,6 +13,7 @@
     "@phosphor-icons/core": "^2.1.1",
     "@preact/signals": "^2.11.4",
     "@tiptap/core": "^3.33.1",
+    "@tiptap/extension-code-block-lowlight": "^3.33.1",
     "@tiptap/extension-list": "^3.33.1",
     "@tiptap/extension-mention": "^3.33.1",
     "@tiptap/extension-subscript": "^3.33.1",
@@ -21,6 +22,7 @@
     "@tiptap/pm": "^3.33.1",
     "@tiptap/starter-kit": "^3.33.1",
     "@tiptap/suggestion": "^3.33.1",
+    "lowlight": "^3.3.0",
     "preact": "^10.24.0"
   },
   "devDependencies": {
