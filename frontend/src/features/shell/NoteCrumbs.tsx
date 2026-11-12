@@ -87,6 +87,7 @@ function FolderPicker({ folder, filed }: { folder: string; filed: boolean }) {
             class="field"
             ref={focusOnMount}
             placeholder="Move to… (use / for subfolders)"
+            aria-label="Move to folder"
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={(e) => {

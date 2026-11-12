@@ -12,7 +12,7 @@ import './agent.css';
 export function AgentPane() {
   const open = agentOpen.value;
   return (
-    <aside class="agent-pane" data-open={open} aria-hidden={!open}>
+    <aside class="agent-pane" data-open={open} aria-label="Assistant" inert={!open}>
       {open && <PaneBody />}
     </aside>
   );
@@ -46,7 +46,7 @@ function PaneBody() {
         </div>
       </header>
 
-      <div class="pane-scroll" ref={scroller}>
+      <div class="pane-scroll" ref={scroller} role="log" aria-label="Conversation">
         {empty && <EmptyState />}
         {messages.value.map((m) => (
           <MessageView key={m.id} message={m} />
@@ -55,7 +55,7 @@ function PaneBody() {
           <ApprovalCard key={a.id} approval={a} />
         ))}
         {running.value && approvals.value.length === 0 && (
-          <div class="progress">
+          <div class="progress" aria-live="polite">
             <span class="progress-text">{running.value.progress}</span>
           </div>
         )}

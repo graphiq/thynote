@@ -15,6 +15,7 @@ import { NoteIcon } from '../../ui/NoteIcon';
 import { openColorPicker, openIconPicker } from '../../ui/Pickers';
 import { colorVar, folderColor } from '../../lib/folderColors';
 import { dragFolder, dragNote, drop, editing } from './dnd';
+import { rowFocus } from './keys';
 
 type Props = { node: FolderNode; depth: number; filtering: boolean };
 
@@ -53,32 +54,37 @@ function FolderRow({ node, depth, filtering }: Props) {
   ];
 
   return (
-    <div role="treeitem" aria-expanded={open} class="tree-group" data-over={over} {...drop(node.path, setOver)}>
+    <div role="none" class="tree-group" data-over={over} {...drop(node.path, setOver)}>
       {e?.kind === 'rename' && e.path === node.path ? (
         <NameInput depth={depth} initial={node.name} onDone={(name) => name && void moveFolder(node.path, join(parentOf(node.path), name))} />
       ) : (
         <div
           class="tree-row"
+          role="treeitem"
+          aria-expanded={open}
+          aria-level={depth + 1}
+          aria-label={`${node.name}, folder, ${total} ${total === 1 ? 'note' : 'notes'}`}
+          data-path={node.path}
           style={{ '--depth': depth }}
-          tabIndex={0}
+          {...rowFocus(`f:${node.path}`)}
           {...dragFolder(node.path)}
           onClick={() => setExpanded(node.path, !open)}
-          onKeyDown={(ev) => ev.key === 'Enter' && setExpanded(node.path, !open)}
+          onKeyDown={(ev) => ev.target === ev.currentTarget && ev.key === 'Enter' && setExpanded(node.path, !open)}
           onContextMenu={(ev) => openMenu(ev, items)}
         >
-          <span class="tree-caret" data-open={open}>
+          <span class="tree-caret" data-open={open} aria-hidden="true">
             <Icon name="caret" size={11} />
           </span>
-          <span class="tree-folder-icon" style={{ color: colorVar(folderColor(node.path, folderOverrides.value.get(node.path))) }}>
+          <span class="tree-folder-icon" aria-hidden="true" style={{ color: colorVar(folderColor(node.path, folderOverrides.value.get(node.path))) }}>
             <Icon name={open ? 'folderOpen' : 'folder'} size={16} />
           </span>
           <span class="tree-label">{node.name}</span>
           {total > 0 && <span class="tree-count">{total}</span>}
           <span class="tree-actions">
-            <button class="tree-act" title="New note here" onClick={(ev) => (ev.stopPropagation(), void newNote(node.path))}>
+            <button class="tree-act" tabIndex={-1} title="New note here" aria-label={`New note in ${node.name}`} onClick={(ev) => (ev.stopPropagation(), void newNote(node.path))}>
               <Icon name="plus" size={14} />
             </button>
-            <button class="tree-act" title="More" onClick={(ev) => openMenu(ev, items)}>
+            <button class="tree-act" tabIndex={-1} title="More" aria-label={`More for ${node.name}`} onClick={(ev) => openMenu(ev, items)}>
               <Icon name="more" size={14} />
             </button>
           </span>
@@ -120,8 +126,10 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
     <div
       role="treeitem"
       class="tree-row tree-note"
+      aria-level={depth + 1}
+      aria-current={isCurrent && view.value === 'note' ? 'page' : undefined}
       style={{ '--depth': depth }}
-      tabIndex={0}
+      {...rowFocus(`n:${n.id}`)}
       data-id={n.id}
       aria-selected={isSelected}
       data-current={isCurrent && view.value === 'note'}
@@ -131,13 +139,20 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
       onClick={(ev) => {
         if (!clickNote(ev, n.id)) void openNote(n.id);
       }}
-      onKeyDown={(ev) => ev.key === 'Enter' && void openNote(n.id)}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter') void openNote(n.id);
+        else if (ev.key === ' ') {
+          // Space selects (with Ctrl/Shift, adds or extends), like a click.
+          ev.preventDefault();
+          clickNote({ ctrlKey: true, metaKey: ev.metaKey, shiftKey: ev.shiftKey } as MouseEvent, n.id);
+        }
+      }}
       onContextMenu={(ev) => {
         if (!isSelected) clearSelection(); // right-clicking elsewhere starts fresh
         openMenu(ev, items);
       }}
     >
-      <span class="tree-caret" />
+      <span class="tree-caret" aria-hidden="true" />
       <NoteIcon name={n.icon} size={15} />
       <span class="tree-label">{label}</span>
     </div>
@@ -159,6 +174,7 @@ function NameInput({ depth, initial, onDone }: { depth: number; initial: string;
       <Icon name="folder" size={16} />
       <input
         class="tree-input"
+        aria-label="Folder name"
         ref={focusOnMount}
         value={v}
         placeholder="Folder name"

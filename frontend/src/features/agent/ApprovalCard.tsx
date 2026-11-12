@@ -10,8 +10,8 @@ export function ApprovalCard({ approval }: { approval: Approval }) {
   const hasPreview = approval.preview && approval.preview !== approval.action;
 
   return (
-    <div class="approval" role="group" aria-label="Approval needed">
-      <div class="approval-head">
+    <div class="approval" role="group" aria-label="Approval needed" aria-describedby={`appr-${approval.id}`}>
+      <div class="approval-head" id={`appr-${approval.id}`}>
         <Icon name="lock" size={15} />
         <span>{approval.action}</span>
       </div>

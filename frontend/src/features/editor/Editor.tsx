@@ -78,7 +78,7 @@ export function Editor() {
         NoteMention,
         Find,
       ],
-      editorProps: { attributes: { class: 'prose', spellcheck: 'true' } },
+      editorProps: { attributes: { class: 'prose', spellcheck: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Note' } },
       onUpdate: () => markDirty(),
       // Transactions (not just selection changes) so toggled marks show at once.
       onTransaction: ({ editor }) => {

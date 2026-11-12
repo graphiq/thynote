@@ -30,14 +30,12 @@ export function Downloads({ installed }: { installed: localai.Model[] }) {
         {catalog
           .filter((s) => !have.has(s.name) && !active[s.name])
           .map((s) => (
-            <li key={s.name} class="row catalog-row">
+            <li key={s.name} class="row catalog-row" title={modelInfo(s.name)?.detail}>
               <span class="row-main">
                 {s.name}
-                <span class="catalog-note">
-                  {s.note}
-                  {modelInfo(s.name) && s.use !== 'embed' ? ` · ${modelInfo(s.name)!.languages}` : ''}
-                </span>
+                <span class="catalog-note">{s.note}</span>
               </span>
+              {modelInfo(s.name)?.multilingual && s.use !== 'embed' && <span class="tag">multilingual</span>}
               <span class="tag">{s.use === 'embed' ? 'search' : s.tools ? 'assistant' : 'chat only'}</span>
               <span class="muted">{s.size}</span>
               <button class="icon-btn" title={`Download ${s.name}`} onClick={() => pull(s.name)}>

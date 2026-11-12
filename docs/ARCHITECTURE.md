@@ -176,6 +176,25 @@ Media safety:
 - **Media never leaves the device.** The assistant and search see only a file's name, never its contents.
 - **Metrics are local only**, can be switched off, and the report is computed on-device.
 
+## Keyboard and screen readers
+
+Helpers live in `frontend/src/lib/a11y.ts`:
+
+- `announce()`: a polite live region. It reads the assistant's replies, approval requests and failures without moving focus. Toasts announce themselves.
+- `useFocusTrap()`: keeps Tab inside dialogs and popovers (finder, confirm, menu, pickers), and returns focus to whatever opened them.
+- `arrowNav()`: arrow, Home and End movement through menus, the icon grid, swatches and the formatting toolbar.
+
+The note tree follows the standard tree pattern (`features/tree/keys.ts`):
+
+- The tree is a single Tab stop.
+- Up and Down move between rows. Right opens a folder or steps into it; Left closes it or steps out to the parent.
+- Enter opens a note. Space selects it (Shift+Space extends the selection).
+- Shift+F10 opens the row's menu.
+
+Row action buttons are left out of the Tab order because the menu covers them.
+
+Voice input is left to the OS: Win+H dictation works in every text field.
+
 ## Performance notes
 
 - **Editor:** TipTap is mounted once and never re-rendered by Preact. The document is serialised only when a save actually runs (debounced 600 ms), not per keystroke.

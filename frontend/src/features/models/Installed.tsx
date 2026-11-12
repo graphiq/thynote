@@ -3,6 +3,7 @@ import { bytes } from '../../lib/format';
 import { confirm, toast } from '../../state/feedback';
 import { installedVersion } from '../../state/localai';
 import { config, saveSettings } from '../../state/settings';
+import { modelInfo, modelTags } from '../../lib/modelInfo';
 import { Icon } from '../../ui/Icon';
 
 const isEmbedder = (m: localai.Model) => /embed|bert/i.test(m.name + m.family);
@@ -32,8 +33,13 @@ export function Installed({ models }: { models: localai.Model[] }) {
           const embed = isEmbedder(m);
           const inUse = m.name === chatModel || m.name === embedModel;
           return (
-            <li key={m.name} class="row">
+            <li key={m.name} class="row" title={modelInfo(m.name)?.detail}>
               <span class="row-main">{m.name}</span>
+              {modelTags(m.name).map((t) => (
+                <span key={t} class="tag">
+                  {t}
+                </span>
+              ))}
               <span class="muted">{[m.parameters, m.quantization].filter(Boolean).join(' · ')}</span>
               <span class="muted">{bytes(m.size)}</span>
               {inUse ? (

@@ -1,6 +1,7 @@
 // Conversation with the assistant. The backend is stateless between
 // requests; the conversation lives here and is sent along with each ask.
 import { signal } from '@preact/signals';
+import { announce } from '../lib/a11y';
 import { Agent, message, on, type agent } from '../lib/api';
 import { toast } from './feedback';
 
@@ -50,7 +51,10 @@ const HISTORY_TURNS = 12;
 on<{ kind: string; text: string; approval?: Approval }>('agent:event', (e) => {
   const r = running.peek();
   if (!r) return;
-  if (e.kind === 'approval' && e.approval) approvals.value = [...approvals.peek(), e.approval];
+  if (e.kind === 'approval' && e.approval) {
+    approvals.value = [...approvals.peek(), e.approval];
+    announce(`Approval needed: ${e.approval.action}`);
+  }
   else running.value = { ...r, progress: e.text };
 });
 
@@ -78,6 +82,7 @@ export async function ask(prompt: string, mentions: { id: string; title: string 
       mentions.map((m) => m.id),
     );
     if (out.status === 'cancelled') return;
+    announce(out.reply ? `Assistant: ${clip(out.reply)}` : out.hint ? `Assistant: ${out.hint}` : 'Assistant finished');
     messages.value = [
       ...messages.peek(),
       {
@@ -93,6 +98,7 @@ export async function ask(prompt: string, mentions: { id: string; title: string 
     ];
   } catch (e) {
     messages.value = [...messages.peek(), { id: requestId, role: 'assistant', text: '', status: 'failed', hint: message(e) }];
+    announce(`The assistant failed: ${message(e)}`);
   } finally {
     running.value = null;
     approvals.value = [];
@@ -121,3 +127,9 @@ export async function undo(actionId: string) {
 export function clear() {
   if (!running.peek()) messages.value = [];
 }
+
+/** Long replies are read up to a point; the rest is in the pane. */
+const clip = (text: string) => {
+  const plain = text.replace(/[*_`#>]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+  return plain.length > 600 ? plain.slice(0, 600) + '… (more in the assistant pane)' : plain;
+};

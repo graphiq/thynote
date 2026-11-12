@@ -2,12 +2,14 @@
 import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Notes, message } from '../lib/api';
+import { arrowNav, useFocusTrap } from '../lib/a11y';
 import { focusOnMount } from '../lib/focus';
 import { FOLDER_COLORS, colorVar, folderColor } from '../lib/folderColors';
 import { onEscape } from '../lib/keys';
 import { toast } from '../state/feedback';
 import { reloadTree } from '../state/tree';
 import { Icon } from './Icon';
+import { menuOpener } from './Menu';
 import { NOTE_ICONS, NoteIcon } from './NoteIcon';
 
 type Picker =
@@ -24,6 +26,7 @@ export const openColorPicker = (path: string, current: string, x: number, y: num
 export function PickerLayer() {
   const p = picker.value;
   const ref = useRef<HTMLDivElement>(null);
+  useFocusTrap(ref, !!p, () => menuOpener);
   useEffect(() => {
     if (!p) return;
     const close = (e: Event) => !ref.current?.contains(e.target as Node) && (picker.value = null);
@@ -43,7 +46,7 @@ export function PickerLayer() {
   });
   if (!p) return null;
   return (
-    <div class="picker" ref={ref} role="dialog">
+    <div class="picker" ref={ref} role="dialog" aria-label={p.kind === 'icon' ? 'Choose an icon' : 'Folder colour'}>
       {p.kind === 'icon' ? <IconGrid p={p} /> : <Swatches p={p} />}
     </div>
   );
@@ -65,19 +68,41 @@ function IconGrid({ p }: { p: Extract<Picker, { kind: 'icon' }> }) {
   return (
     <>
       <div class="picker-head">
-        <input class="picker-search" ref={focusOnMount} placeholder="Search icons" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+        <input
+          class="picker-search"
+          ref={focusOnMount}
+          placeholder="Search icons"
+          aria-label="Search icons"
+          value={q}
+          onInput={(e) => setQ(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              (e.currentTarget.closest('.picker')?.querySelector('.icon-cell') as HTMLElement | null)?.focus();
+            }
+          }}
+        />
         {p.current && (
           <button class="quiet-btn" onClick={() => void act(() => Notes.SetIcon(p.noteId, ''))}>
             Remove
           </button>
         )}
       </div>
-      <div class="icon-grid">
+      <div
+        class="icon-grid"
+        role="group"
+        aria-label="Icons"
+        onKeyDown={(e) => {
+          const cols = getComputedStyle(e.currentTarget).gridTemplateColumns.split(' ').length;
+          arrowNav(e, e.currentTarget, '.icon-cell', 'grid', cols);
+        }}
+      >
         {shown.map((name) => (
           <button
             key={name}
             class="icon-cell"
             title={name.replace(/-/g, ' ')}
+            aria-label={name.replace(/-/g, ' ')}
             aria-pressed={name === p.current}
             onClick={() => void act(() => Notes.SetIcon(p.noteId, name))}
           >
@@ -93,16 +118,16 @@ function IconGrid({ p }: { p: Extract<Picker, { kind: 'icon' }> }) {
 function Swatches({ p }: { p: Extract<Picker, { kind: 'color' }> }) {
   const auto = folderColor(p.path); // what "Automatic" means for this folder
   return (
-    <div class="swatches">
+    <div class="swatches" onKeyDown={(e) => arrowNav(e, e.currentTarget, '.swatch-row')}>
       <button class="swatch-row" aria-pressed={!p.current} onClick={() => void act(() => Notes.SetFolderColor(p.path, ''))}>
-        <span class="swatch" style={{ background: colorVar(auto) }} />
+        <span class="swatch" aria-hidden="true" style={{ background: colorVar(auto) }} />
         Automatic
         <span class="muted">by depth</span>
         {!p.current && <Icon name="check" size={14} />}
       </button>
       {FOLDER_COLORS.map((c) => (
         <button key={c.key} class="swatch-row" aria-pressed={p.current === c.key} onClick={() => void act(() => Notes.SetFolderColor(p.path, c.key))}>
-          <span class="swatch" style={{ background: colorVar(c.key) }} />
+          <span class="swatch" aria-hidden="true" style={{ background: colorVar(c.key) }} />
           {c.label}
           {p.current === c.key && <Icon name="check" size={14} />}
         </button>

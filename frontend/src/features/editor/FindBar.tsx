@@ -30,6 +30,7 @@ export function FindBar({ editor }: { editor: () => Editor | null }) {
           ref={input}
           class="find-input"
           placeholder="Find in note"
+          aria-label="Find in note"
           value={ui.query}
           onInput={(e) => ed && setFind(ed, e.currentTarget.value)}
           onKeyDown={(e) => {
@@ -39,7 +40,7 @@ export function FindBar({ editor }: { editor: () => Editor | null }) {
             }
           }}
         />
-        <span class="find-count" data-none={!!ui.query && ui.count === 0}>
+        <span class="find-count" aria-live="polite" data-none={!!ui.query && ui.count === 0}>
           {ui.query ? (ui.count ? `${ui.index + 1} of ${ui.count}` : 'No matches') : ''}
         </span>
         <button class="find-btn" title="Previous (Shift+Enter)" disabled={!ui.count} onClick={() => ed && stepFind(ed, -1)}>

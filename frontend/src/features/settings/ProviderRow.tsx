@@ -132,7 +132,7 @@ function ModelPicker({ provider: p }: { provider: app.ProviderInfo }) {
               key={m}
               class="model-chip"
               aria-pressed={m === current}
-              title={modelInfo(m)?.languages}
+              title={modelInfo(m)?.detail}
               onClick={() => void saveSettings({ chatModel: m })}
             >
               {m}
@@ -147,8 +147,7 @@ function ModelPicker({ provider: p }: { provider: app.ProviderInfo }) {
       )}
       {current && modelInfo(current) && (
         <p class="note-line model-about">
-          <strong>{current}</strong>: {modelInfo(current)!.languages}
-          {modelInfo(current)!.tools === false ? ' · can chat, but can’t use tools (searching or changing notes)' : modelInfo(current)!.tools ? ' · uses tools' : ''}
+          <strong>{current}</strong>: {modelInfo(current)!.detail}
         </p>
       )}
     </div>

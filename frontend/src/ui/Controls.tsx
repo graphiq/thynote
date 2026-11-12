@@ -3,7 +3,7 @@ import './controls.css';
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button class="toggle" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}>
-      <span class="toggle-knob" />
+      <span class="toggle-knob" aria-hidden="true" />
     </button>
   );
 }
@@ -50,9 +50,28 @@ export function Choice<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <span class="choice" role="radiogroup">
+    <span
+      class="choice"
+      role="radiogroup"
+      onKeyDown={(e) => {
+        // Arrows move the choice, like native radio buttons.
+        const i = options.findIndex((o) => o.value === value);
+        const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const next = (i + d + options.length) % options.length;
+        onChange(options[next].value);
+        (e.currentTarget.children[next] as HTMLElement | undefined)?.focus();
+      }}
+    >
       {options.map((o) => (
-        <button key={o.value} role="radio" aria-checked={o.value === value} onClick={() => onChange(o.value)}>
+        <button
+          key={o.value}
+          role="radio"
+          aria-checked={o.value === value}
+          tabIndex={o.value === value ? 0 : -1}
+          onClick={() => onChange(o.value)}
+        >
           {o.label}
         </button>
       ))}

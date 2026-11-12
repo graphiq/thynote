@@ -107,6 +107,7 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
             class="ask-input"
             ref={focusOnMount}
             placeholder="Or ask anything about it…"
+            aria-label="Ask about the selection"
             value={question}
             onInput={(e) => setQuestion(e.currentTarget.value)}
             onKeyDown={(e) => e.key === 'Enter' && question.trim() && void run(question.trim())}

@@ -119,6 +119,7 @@ export function Composer() {
           ref={ref}
           rows={1}
           placeholder="Ask anything · @ to mention a note"
+          aria-label="Ask the assistant"
           value={text}
           onInput={(e) => {
             setText(e.currentTarget.value);

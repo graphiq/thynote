@@ -94,7 +94,8 @@
   color: var(--text);
 }
 .tree-row:focus-visible {
-  outline: none;
+  outline: 1px solid var(--accent-soft);
+  outline-offset: -1px;
   background: var(--surface-2);
 }
 .tree-row > .icon {

@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'preact/hooks';
-import { newNote } from '../../state/notes';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { current, newNote } from '../../state/notes';
 import { collapseAll, reloadTree, sidebarOpen, tree, type FolderNode } from '../../state/tree';
 import { askAbout, clearSelection, selected } from '../../state/selection';
 import { go, view } from '../../state/ui';
 import { onEscape } from '../../lib/keys';
 import { Icon } from '../../ui/Icon';
 import { drop, editing } from './dnd';
+import { keepRover, onTreeKey } from './keys';
 import { Children } from './TreeRows';
 import './tree.css';
 
@@ -23,14 +24,18 @@ function Panel() {
   const q = query.trim().toLowerCase();
   const root = useMemo(() => (q ? prune(tree.value, q) : tree.value), [tree.value, q]);
   const empty = !root || (root.folders.length === 0 && root.notes.length === 0);
+  const treeRef = useRef<HTMLDivElement>(null);
+  // After any change, some visible row must be the tree's Tab stop.
+  useEffect(() => keepRover(treeRef.current, current.value ? `n:${current.value.id}` : ''));
 
   return (
-    <aside class="sidebar">
+    <aside class="sidebar" aria-label="Notes and folders">
       <div class="sidebar-head">
         <label class="tree-filter">
           <Icon name="search" size={14} />
           <input
             placeholder="Filter"
+            aria-label="Filter notes and folders"
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={(e) => {
@@ -55,8 +60,11 @@ function Panel() {
       {/* Dropping on empty space moves things to the top level. */}
       <div
         class="tree"
+        ref={treeRef}
         role="tree"
+        aria-label="Notes"
         aria-multiselectable="true"
+        onKeyDown={(e) => onTreeKey(e, e.currentTarget)}
         data-over={over}
         {...drop('', setOver)}
         onClick={(e) => e.target === e.currentTarget && clearSelection()}
@@ -66,7 +74,7 @@ function Panel() {
       </div>
 
       {count > 0 && (
-        <div class="selection-bar">
+        <div class="selection-bar" role="status">
           <span>
             {count} {count === 1 ? 'note' : 'notes'} selected
           </span>

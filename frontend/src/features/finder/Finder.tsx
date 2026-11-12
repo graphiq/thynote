@@ -1,3 +1,4 @@
+import { useFocusTrap } from '../../lib/a11y';
 import { focusOnMount } from '../../lib/focus';
 import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -58,6 +59,8 @@ export function Finder() {
   const seq = useRef(0);
   const enterQueued = useRef(false);
   const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, true);
 
   const close = () => (finderOpen.value = false);
   useEffect(() => onEscape(close), []);
@@ -141,24 +144,38 @@ export function Finder() {
 
   return (
     <div class="finder-scrim" onMouseDown={close}>
-      <div class="finder" role="dialog" aria-label="Find" onMouseDown={(e) => e.stopPropagation()}>
+      <div class="finder" ref={box} role="dialog" aria-modal="true" aria-label="Find" onMouseDown={(e) => e.stopPropagation()}>
         <div class="finder-input">
           <Icon name="search" />
           <input
             ref={focusOnMount}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="finder-list"
+            aria-autocomplete="list"
+            aria-activedescendant={items[active] ? `finder-opt-${active}` : undefined}
+            aria-label="Search notes, or type a command"
             placeholder="Search notes, or type a command"
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={onKey}
           />
         </div>
-        <div class="finder-list" ref={list}>
-          {hits.length > 0 && <div class="finder-section label">{query.trim() ? 'Notes' : 'Recent'}</div>}
-          {query.trim() && hits.length === 0 && <div class="finder-empty">Nothing matches “{query.trim()}”.</div>}
+        <div class="finder-list" ref={list} id="finder-list" role="listbox" aria-label="Results">
+          {hits.length > 0 && <div class="finder-section label" role="presentation">{query.trim() ? 'Notes' : 'Recent'}</div>}
+          {query.trim() && hits.length === 0 && <div class="finder-empty" role="status">Nothing matches “{query.trim()}”.</div>}
           {items.map((item, i) => (
             <Fragment key={item.kind + item.id}>
-              {i === firstCommand && <div class="finder-section label">Go to</div>}
+              {i === firstCommand && (
+                <div class="finder-section label" role="presentation">
+                  Go to
+                </div>
+              )}
               <button
+                id={`finder-opt-${i}`}
+                role="option"
+                aria-selected={i === active}
+                tabIndex={-1}
                 class="finder-item"
                 data-active={i === active}
                 onMouseMove={() => i !== active && setActive(i)}
@@ -177,7 +194,7 @@ export function Finder() {
 function NoteRow({ hit }: { hit: search.Hit }) {
   return (
     <>
-      <span class="finder-icon">
+      <span class="finder-icon" aria-hidden="true">
         <Icon name="note" />
       </span>
       <span class="finder-main">
@@ -203,7 +220,7 @@ function NoteRow({ hit }: { hit: search.Hit }) {
 function CommandRow({ item }: { item: Extract<Item, { kind: 'command' }> }) {
   return (
     <>
-      <span class="finder-icon">
+      <span class="finder-icon" aria-hidden="true">
         <Icon name={item.icon} />
       </span>
       <span class="finder-main">

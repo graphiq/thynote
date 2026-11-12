@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { confirmation, dismiss, toasts } from '../state/feedback';
+import { useFocusTrap } from '../lib/a11y';
 import { onEscape } from '../lib/keys';
 import { Icon } from './Icon';
 import './feedback.css';
@@ -32,6 +33,8 @@ export function Toasts() {
 export function ConfirmDialog() {
   const req = confirmation.value;
   const okRef = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useFocusTrap(box, !!req);
   useEffect(() => {
     if (!req) return;
     okRef.current?.focus();
@@ -40,9 +43,16 @@ export function ConfirmDialog() {
   if (!req) return null;
   return (
     <div class="scrim" onClick={() => req.resolve(false)}>
-      <div class="dialog" role="alertdialog" aria-labelledby="dlg-title" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={box}
+        class="dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="dlg-title"
+        aria-describedby={req.body ? 'dlg-body' : undefined}
+        onClick={(e) => e.stopPropagation()}>
         <h3 id="dlg-title">{req.title}</h3>
-        {req.body && <p>{req.body}</p>}
+        {req.body && <p id="dlg-body">{req.body}</p>}
         <div class="dialog-actions">
           <button class="quiet-btn" onClick={() => req.resolve(false)}>
             Cancel

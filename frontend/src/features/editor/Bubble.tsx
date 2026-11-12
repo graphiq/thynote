@@ -1,3 +1,4 @@
+import { arrowNav } from '../../lib/a11y';
 import type { Signal } from '@preact/signals';
 import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -46,13 +47,13 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
 
   if (!pos || !ed) return null;
   return (
-    <div class="bubble" ref={ref} onMouseDown={(e) => e.preventDefault() /* keep the selection */}>
+    <div class="bubble" ref={ref} role="toolbar" aria-label="Formatting" onKeyDown={(e) => arrowNav(e, e.currentTarget, '.bubble-btn', 'horizontal')} onMouseDown={(e) => e.preventDefault() /* keep the selection */}>
       {marks.map((m) => (
         <button key={m.title} title={m.title} class="bubble-btn" aria-pressed={ed.isActive(m.active)} onClick={() => m.run(ed)}>
           <Icon name={m.icon} size={16} />
         </button>
       ))}
-      <span class="bubble-sep" />
+      <span class="bubble-sep" role="separator" />
       <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
         <Icon name="spark" size={16} />
         Ask
