@@ -636,3 +636,65 @@
   background: var(--surface-2);
   color: var(--text);
 }
+
+/* Find in note --------------------------------------------------------------- */
+.find-match {
+  border-radius: 3px;
+  background: rgb(215 154 170 / 0.22);
+}
+.find-current {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* Docked to the top of the scrolling page without pushing the note down. */
+.find-dock {
+  position: sticky;
+  top: 4px;
+  z-index: 6;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+}
+.find-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+  color: var(--text-3);
+  font-family: var(--font-ui);
+  animation: pop var(--t-fast) var(--ease-out);
+}
+.find-input {
+  width: 190px;
+  height: 100%;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.find-count {
+  min-width: 64px;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--text-3);
+}
+.find-count[data-none='true'] {
+  color: var(--accent);
+}
+.find-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+}
+.find-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.find-btn:disabled {
+  opacity: 0.35;
+}

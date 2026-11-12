@@ -3,6 +3,7 @@ import { Local, type localai } from '../../lib/api';
 import { bytes } from '../../lib/format';
 import { downloads, startDownload, type Progress } from '../../state/localai';
 import { Icon } from '../../ui/Icon';
+import { modelInfo } from '../../lib/modelInfo';
 
 export function Downloads({ installed }: { installed: localai.Model[] }) {
   const [catalog, setCatalog] = useState<localai.Suggestion[]>([]);
@@ -32,7 +33,10 @@ export function Downloads({ installed }: { installed: localai.Model[] }) {
             <li key={s.name} class="row catalog-row">
               <span class="row-main">
                 {s.name}
-                <span class="catalog-note">{s.note}</span>
+                <span class="catalog-note">
+                  {s.note}
+                  {modelInfo(s.name) && s.use !== 'embed' ? ` · ${modelInfo(s.name)!.languages}` : ''}
+                </span>
               </span>
               <span class="tag">{s.use === 'embed' ? 'search' : s.tools ? 'assistant' : 'chat only'}</span>
               <span class="muted">{s.size}</span>

@@ -7,6 +7,7 @@ import { loadSettings } from './state/settings';
 import { agentOpen, finderOpen, go, view } from './state/ui';
 import { AgentPane } from './features/agent/AgentPane';
 import { NotePage } from './features/editor/NotePage';
+import { openFind } from './features/editor/Editor';
 import { Finder } from './features/finder/Finder';
 import { InsightsView } from './features/insights/InsightsView';
 import { ModelsView } from './features/models/ModelsView';
@@ -29,6 +30,7 @@ export function App() {
       bind('mod+k', () => (finderOpen.value = !finderOpen.value)),
       bind('mod+n', () => void newNote()),
       bind('mod+\\', toggleSidebar),
+      bind('mod+f', () => view.peek() === 'note' && openFind()),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+,', () => go('settings')),
       bind('mod+shift+t', () => go('tasks')),

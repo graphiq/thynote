@@ -7,8 +7,9 @@ import { cleanSnippet, pretty } from '../../lib/format';
 import { ago } from '../../lib/time';
 import { ask } from '../../state/agent';
 import { toggleSidebar } from '../../state/tree';
-import { insertMedia } from '../editor/Editor';
-import { newNote, openNote } from '../../state/notes';
+import { editorInstance, insertMedia } from '../editor/Editor';
+import { pendingFind, revealQuery } from '../editor/find';
+import { current, newNote, openNote } from '../../state/notes';
 import { agentOpen, finderOpen, go } from '../../state/ui';
 import { Highlight } from '../../ui/Highlight';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -107,7 +108,18 @@ export function Finder() {
   const choose = (item: Item | undefined) => {
     if (!item) return;
     close();
-    if (item.kind === 'note') void openNote(item.id);
+    if (item.kind === 'note') {
+      // A word match opens at the match; a meaning-only match just opens the note.
+      const q = item.hit.byWords ? results.q : '';
+      const ed = editorInstance();
+      if (q && current.peek()?.id === item.id && ed) {
+        go('note'); // already open: no reload will pick up a pending search
+        requestAnimationFrame(() => revealQuery(ed, q));
+      } else {
+        if (q) pendingFind.value = q;
+        void openNote(item.id);
+      }
+    }
     else item.run();
   };
 

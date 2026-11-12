@@ -11,6 +11,7 @@ import { Bubble, type BubbleState } from './Bubble';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
 import { NoteMention } from './mentions';
+import { Find, closeFind, findUI, pendingFind, revealQuery, setFind } from './find';
 import './editor.css';
 
 const bubble = signal<BubbleState | null>(null);
@@ -23,6 +24,18 @@ export function focusBody(atStart = true) {
   // frame would still land in the title.
   instance.view.focus();
   instance.commands.focus(atStart ? 'start' : 'end');
+}
+
+/** The live editor (for the find bar, which lives outside it). */
+export const editorInstance = () => instance;
+
+/** Ctrl+F: open the find bar, starting from the selected text if any. */
+export function openFind() {
+  if (!instance) return;
+  const { from, to, empty } = instance.state.selection;
+  const picked = empty ? '' : instance.state.doc.textBetween(from, to, ' ').trim().slice(0, 100);
+  findUI.value = { ...findUI.peek(), open: true };
+  setFind(instance, picked || findUI.peek().query);
 }
 
 /** Add images, video, audio or files from the system picker at the cursor. */
@@ -63,6 +76,7 @@ export function Editor() {
         Superscript,
         Subscript,
         NoteMention,
+        Find,
       ],
       editorProps: { attributes: { class: 'prose', spellcheck: 'true' } },
       onUpdate: () => markDirty(),
@@ -117,6 +131,11 @@ export function Editor() {
     editor.view.updateState(EditorState.create({ doc, plugins }));
     bubble.value = null;
     askTarget.value = null; // a different note: the old selection is gone
+    // Opened from Ctrl+K on a word match: show where it matched.
+    const q = pendingFind.peek();
+    pendingFind.value = null;
+    if (q) requestAnimationFrame(() => revealQuery(editor, q));
+    else if (findUI.peek().open) closeFind(editor, false);
   });
 
   return (

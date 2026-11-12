@@ -5,6 +5,7 @@ import { toast } from '../../state/feedback';
 import { config, refreshProviders, saveSettings } from '../../state/settings';
 import { go } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
+import { modelInfo, modelTags } from '../../lib/modelInfo';
 
 /** One provider: what it is, where data goes, and (when chosen) its key and model. */
 export function ProviderRow({ provider: p, selected }: { provider: app.ProviderInfo; selected: boolean }) {
@@ -127,11 +128,28 @@ function ModelPicker({ provider: p }: { provider: app.ProviderInfo }) {
       {models && models.length > 0 && (
         <div class="model-chips">
           {models.slice(0, 24).map((m) => (
-            <button key={m} class="model-chip" aria-pressed={m === current} onClick={() => void saveSettings({ chatModel: m })}>
+            <button
+              key={m}
+              class="model-chip"
+              aria-pressed={m === current}
+              title={modelInfo(m)?.languages}
+              onClick={() => void saveSettings({ chatModel: m })}
+            >
               {m}
+              {modelTags(m).map((t) => (
+                <span key={t} class="model-tag" data-warn={t === 'no tools'}>
+                  {t}
+                </span>
+              ))}
             </button>
           ))}
         </div>
+      )}
+      {current && modelInfo(current) && (
+        <p class="note-line model-about">
+          <strong>{current}</strong>: {modelInfo(current)!.languages}
+          {modelInfo(current)!.tools === false ? ' · can chat, but can’t use tools (searching or changing notes)' : modelInfo(current)!.tools ? ' · uses tools' : ''}
+        </p>
       )}
     </div>
   );

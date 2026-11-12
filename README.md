@@ -10,7 +10,8 @@ A note-taking app that happens to be intelligent: fast, private by default, and 
 - **Link notes with @:** type @ and a few letters to pick a note (or create one). The chip opens the note, follows renames, and shows struck through if the note is deleted.
 - **Media:** drop or paste images, video, audio or any file into a note (or Ctrl K › Add image, video or file). Drag an image or video's right edge to resize. Other files show as a card that opens in their usual app. Files are stored locally next to the database.
 - **Context-aware filing.** Add weekly blocks or import `.ics` calendars (Google, Outlook, Apple). A note started during "Data Structures" is filed there, with an undo.
-- **Hybrid search** (⌘/Ctrl K): exact words via SQLite FTS5, plus meaning via local embeddings.
+- **Hybrid search** (⌘/Ctrl K): exact words via SQLite FTS5, plus meaning via local embeddings. A word match opens the note at the match; a meaning match just opens it.
+- **Find in note** (⌘/Ctrl F): highlights every match, Enter / Shift+Enter to step through.
 - **Automatic tasks** (ticking one in Tasks ticks its checkbox in the note, and the other way round) from checkboxes, "TODO", "remember to…", and due dates written in plain language ("friday 5pm", "03/12", "in 3 days").
 - **Assistant pane** (⌘/Ctrl J): local (Ollama) or free cloud (Gemini, Groq) models, with an approval gate, limits, undo, and a readable decision log.
 - **Local models screen:** download models with progress, see what's in memory live, unload or delete them. thynote starts Ollama when needed and stops it on exit if it started it.
@@ -54,6 +55,7 @@ thynote eval [--provider ollama] [--model m] [--trace]  # deterministic evals, +
 | | |
 |---|---|
 | Ctrl K | Find notes, run commands, ask the assistant |
+| Ctrl F | Find in the open note |
 | Ctrl \ | Show or hide the file tree |
 | Ctrl N | New note (filed by current context) |
 | Ctrl J | Assistant |

@@ -3,11 +3,13 @@ import { current, setTitle, title } from '../../state/notes';
 import { Icon } from '../../ui/Icon';
 import { NoteIcon } from '../../ui/NoteIcon';
 import { openIconPicker } from '../../ui/Pickers';
-import { Editor, focusBody } from './Editor';
+import { Editor, editorInstance, focusBody } from './Editor';
+import { FindBar } from './FindBar';
 
 export function NotePage() {
   return (
     <div class="note-page">
+      <FindBar editor={editorInstance} />
       <article class="note-column">
         <NoteHead />
         <Editor />

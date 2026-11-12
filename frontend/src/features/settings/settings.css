@@ -283,3 +283,25 @@
   flex: none;
   color: var(--accent);
 }
+
+/* What a model is good at (lib/modelInfo.ts). */
+.model-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: var(--surface-hover);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  color: var(--text-3);
+}
+.model-tag[data-warn='true'] {
+  color: var(--accent);
+}
+.model-about {
+  display: block;
+  margin-top: var(--s-2);
+}
+.model-about strong {
+  color: var(--text-2);
+  font-weight: 650;
+}
