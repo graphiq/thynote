@@ -90,7 +90,9 @@ async function followExternal(id: string) {
   if (!mine || mine.id !== id) return;
   // Moved elsewhere (the assistant, the tree): the folder follows, whatever
   // you're typing; moving doesn't touch the text.
-  if (fresh.folder !== mine.folder) current.value = { ...mine, folder: fresh.folder } as notes.Note;
+  if (fresh.folder !== mine.folder || fresh.icon !== mine.icon) {
+    current.value = { ...mine, folder: fresh.folder, icon: fresh.icon } as notes.Note;
+  }
   if (fresh.updatedAt === mine.updatedAt || saveState.peek() !== 'saved') return; // our own save, or unsaved typing wins
   batch(() => {
     current.value = fresh;

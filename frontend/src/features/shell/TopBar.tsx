@@ -76,7 +76,7 @@ function ContextChip() {
   if (!ctx) return null;
   const left = until(ctx.endsAt);
   return (
-    <button class="context-chip" title={`New notes are filed in ${ctx.folder}`} onClick={() => go('schedule')}>
+    <button class="context-chip" title={`${ctx.title}${left ? ` · ${left} left` : ''} · new notes go to ${ctx.folder}`} onClick={() => go('schedule')}>
       <Ring start={ctx.startsAt} end={ctx.endsAt} />
       <span class="context-title">{ctx.title}</span>
       {left && <span class="context-until">{left} left</span>}

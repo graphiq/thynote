@@ -4,6 +4,8 @@ import { focusOnMount } from '../../lib/focus';
 import { pretty } from '../../lib/format';
 import { current, declineSuggestion, filedBy, moveCurrent, saveState, suggestion } from '../../state/notes';
 import { Icon } from '../../ui/Icon';
+import { colorVar, folderColor } from '../../lib/folderColors';
+import { folderOverrides } from '../../state/tree';
 
 /**
  * The open note's place and state, in the top bar so the page holds only
@@ -74,8 +76,10 @@ function FolderPicker({ folder, filed }: { folder: string; filed: boolean }) {
   return (
     <div class="folder-picker">
       <button class="crumb crumb-folder" data-filed={filed} title="Move to another folder" onClick={() => setOpen(!open)}>
-        <Icon name="folder" size={15} />
-        {folder ? pretty(folder) : 'Unfiled'}
+        <span class="crumb-folder-icon" style={folder ? { color: colorVar(folderColor(folder, folderOverrides.value.get(folder))) } : undefined}>
+          <Icon name="folder" size={15} />
+        </span>
+        <span class="crumb-text">{folder ? pretty(folder) : 'Unfiled'}</span>
       </button>
       {open && (
         <div class="popover">

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -19,6 +20,8 @@ const (
 	ErrBadRequest   ErrorKind = "bad_request"   // our fault or unsupported model
 	ErrContextLimit ErrorKind = "context_limit" // input too large for the model
 	ErrTimeout      ErrorKind = "timeout"
+	ErrNoTools      ErrorKind = "no_tools" // the model can't call tools, which the assistant needs
+	ErrNoModel      ErrorKind = "no_model" // the model doesn't exist (renamed or retired)
 )
 
 type Error struct {
@@ -53,6 +56,10 @@ func (e *Error) Hint() string {
 		return "That was too much text for this model. Try a narrower question."
 	case ErrTimeout:
 		return "The model took too long to answer."
+	case ErrNoTools:
+		return "This model can't use tools, which the assistant needs. Pick another model in Settings."
+	case ErrNoModel:
+		return "This model isn't available any more. Pick another one in Settings."
 	default:
 		return "The model rejected the request."
 	}
@@ -85,6 +92,10 @@ func HTTPError(provider string, resp *http.Response, body []byte) *Error {
 		e.Kind = ErrContextLimit
 	case resp.StatusCode >= 500:
 		e.Kind = ErrUnavailable
+	case resp.StatusCode == 404 || strings.Contains(string(body), "model_not_found") || strings.Contains(string(body), "does not exist"):
+		e.Kind = ErrNoModel
+	case strings.Contains(strings.ToLower(string(body)), "tool") && strings.Contains(strings.ToLower(string(body)), "not supported"):
+		e.Kind = ErrNoTools
 	default:
 		e.Kind = ErrBadRequest
 	}

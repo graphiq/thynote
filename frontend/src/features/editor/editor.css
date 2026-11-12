@@ -26,7 +26,7 @@
   color: var(--text-4);
 }
 .note-title {
-  margin-bottom: 0.7em;
+  margin-bottom: 0;
 }
 
 /* Editor ---------------------------------------------------------------- */
@@ -579,4 +579,60 @@
   padding: 8px 10px;
   font-size: var(--fs-sm);
   color: var(--text-3);
+}
+
+/* Note icon + title ---------------------------------------------------------- */
+.note-head {
+  position: relative;
+  margin-bottom: 0.7em;
+}
+/* Same font size as the title, so em units line the icon up with its text. */
+.note-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.32em;
+  font-family: var(--font-note);
+  font-size: calc(var(--note-size) * 1.75);
+}
+.note-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 1.2em; /* the title's line height: centred on its first line */
+  width: 1.1em;
+  border-radius: var(--r-sm);
+  color: var(--text);
+  transition: background var(--t-fast);
+}
+.note-icon:hover {
+  background: var(--surface-2);
+}
+.note-icon .icon {
+  --icon-tone: 0.3;
+}
+.note-title-row .note-title {
+  flex: 1;
+  min-width: 0;
+}
+/* No icon yet: a quiet button in the left margin, centred on the title line. */
+.note-add-icon {
+  position: absolute;
+  top: calc(var(--note-size) * 1.75 * 0.6 - 13px);
+  left: -32px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity var(--t-fast), background var(--t-fast);
+}
+.note-head:hover .note-add-icon,
+.note-add-icon:focus-visible {
+  opacity: 1;
+}
+.note-add-icon:hover {
+  background: var(--surface-2);
+  color: var(--text);
 }

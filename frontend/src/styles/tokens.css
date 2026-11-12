@@ -19,6 +19,14 @@
   --accent-soft: rgb(215 154 170 / 0.12);
   --accent-ink: #1a1013;
 
+  /* Folder tints: muted, below the accent in weight (lib/folderColors.ts). */
+  --folder-slate: #8ea8dc;
+  --folder-sage: #8fc29d;
+  --folder-sand: #d6b07a;
+  --folder-lilac: #b49ee3;
+  --folder-teal: #7fc3ba;
+  --folder-clay: #da977f;
+
   --hairline: rgb(238 214 222 / 0.05);
   --selection: rgb(215 154 170 / 0.22);
 

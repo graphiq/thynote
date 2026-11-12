@@ -27,6 +27,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s-2);
   height: var(--bar);
   padding: 0 var(--s-2) 0 var(--s-3);
   margin-top: 4px;
@@ -36,6 +37,7 @@
   --wails-draggable: no-drag;
 }
 .pane-head-actions {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -44,6 +46,9 @@
 .model-badge {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
   gap: 7px;
   height: 26px;
   padding: 0 10px 0 8px;
@@ -55,11 +60,18 @@
 .model-badge:hover {
   background: var(--surface-2);
 }
+.model-badge > .icon {
+  flex: none;
+}
 .model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 700;
   color: var(--text);
 }
 .model-where {
+  flex: none;
   color: var(--text-3);
 }
 

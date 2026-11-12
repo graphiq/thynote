@@ -31,6 +31,8 @@ import clock from '@phosphor-icons/core/duotone/clock-duotone.svg?raw';
 import cloud from '@phosphor-icons/core/duotone/cloud-duotone.svg?raw';
 import cpu from '@phosphor-icons/core/duotone/cpu-duotone.svg?raw';
 import file from '@phosphor-icons/core/duotone/file-duotone.svg?raw';
+import smiley from '@phosphor-icons/core/duotone/smiley-duotone.svg?raw';
+import palette from '@phosphor-icons/core/duotone/palette-duotone.svg?raw';
 import eye from '@phosphor-icons/core/duotone/eye-duotone.svg?raw';
 import folder from '@phosphor-icons/core/duotone/folder-simple-duotone.svg?raw';
 import folderOpen from '@phosphor-icons/core/duotone/folder-open-duotone.svg?raw';
@@ -49,7 +51,7 @@ import tray from '@phosphor-icons/core/duotone/tray-duotone.svg?raw';
 import write from '@phosphor-icons/core/duotone/note-pencil-duotone.svg?raw';
 
 const raw = {
-  bold, italic, strike, code, heading, checkSquare, paperclip, file, superscript,
+  bold, italic, strike, code, heading, checkSquare, paperclip, file, superscript, smiley, palette,
   arrowUp, back, books, calendar, caret, chart, check, circle, clock, close, cloud, collapse, cpu,
   download, eye, folder, folderOpen, folderPlus, gear, lock, more, note, pencil, plus, search,
   sidebar, sliders, spark, stop, tasks, trash, tray, undo, upload, write,

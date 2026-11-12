@@ -28,3 +28,7 @@ export function RenameFolder(arg1:string,arg2:string):Promise<void>;
 export function Restore(arg1:string):Promise<void>;
 
 export function Save(arg1:string,arg2:string,arg3:string):Promise<number>;
+
+export function SetFolderColor(arg1:string,arg2:string):Promise<void>;
+
+export function SetIcon(arg1:string,arg2:string):Promise<void>;

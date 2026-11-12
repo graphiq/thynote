@@ -244,3 +244,94 @@
 .selection-bar .quiet-btn > .icon {
   color: var(--accent);
 }
+
+/* Folder tint (by depth, or the folder's chosen colour). */
+.tree-folder-icon {
+  display: inline-grid;
+  flex: none;
+}
+
+/* Pickers: note icon grid, folder colour swatches. */
+.picker {
+  position: fixed;
+  z-index: 45;
+  padding: var(--s-2);
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+  font-family: var(--font-ui);
+  animation: pop var(--t-fast) var(--ease-out);
+}
+.picker-head {
+  display: flex;
+  gap: var(--s-1);
+  margin-bottom: var(--s-2);
+}
+.picker-search {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+  background: var(--surface-1);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 32px);
+  gap: 2px;
+  max-height: 232px;
+  overflow-y: auto;
+}
+.icon-cell {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.icon-cell:hover,
+.icon-cell[aria-pressed='true'] {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.picker-empty {
+  grid-column: 1 / -1;
+  padding: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.swatches {
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+}
+.swatch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 30px;
+  padding: 0 var(--s-2);
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.swatch-row:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.swatch-row > .icon {
+  margin-left: auto;
+  color: var(--text);
+}
+.swatch-row > .muted {
+  font-size: var(--fs-xs);
+}
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  flex: none;
+}

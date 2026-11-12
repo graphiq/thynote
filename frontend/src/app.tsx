@@ -17,6 +17,7 @@ import { TopBar } from './features/shell/TopBar';
 import { Sidebar } from './features/tree/Sidebar';
 import { ConfirmDialog, Toasts } from './ui/Feedback';
 import { MenuLayer } from './ui/Menu';
+import { PickerLayer } from './ui/Pickers';
 
 export function App() {
   useEffect(() => {
@@ -49,6 +50,7 @@ export function App() {
       <Toasts />
       <ConfirmDialog />
       <MenuLayer />
+      <PickerLayer />
     </div>
   );
 }

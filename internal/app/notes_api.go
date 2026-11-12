@@ -97,3 +97,11 @@ func (n *NotesAPI) DeleteFolder(name string) error {
 func (n *NotesAPI) Folders() ([]notes.Folder, error) {
 	return n.a.notes.Folders(n.a.ctx)
 }
+
+// SetIcon sets a note's icon (a name from the app's icon set; "" = default).
+func (n *NotesAPI) SetIcon(id, icon string) error { return n.a.notes.SetIcon(n.a.ctx, id, icon) }
+
+// SetFolderColor overrides a folder's automatic colour ("" = automatic).
+func (n *NotesAPI) SetFolderColor(path, color string) error {
+	return n.a.notes.SetFolderColor(n.a.ctx, path, color)
+}

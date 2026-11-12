@@ -28,7 +28,7 @@ func NewGroq(key string) *Provider {
 			Name:         "Groq",
 			Locality:     llm.Cloud,
 			NeedsKey:     true,
-			DefaultModel: "llama-3.3-70b-versatile",
+			DefaultModel: "openai/gpt-oss-20b", // passes thynote's agent evals; fast, generous free limits
 			Summary:      "Open models served very fast from Groq's cloud. Free tier with rate limits.",
 			DataFlow:     "Your message, the conversation, and any note content you approve are sent to Groq's servers in the US.",
 			Retention:    "Groq says it does not train on API data. Check its policy for how long logs are kept.",
@@ -141,7 +141,8 @@ func (p *Provider) Models(ctx context.Context) ([]string, error) {
 	}
 	var ids []string
 	for _, m := range out.Data {
-		if !strings.Contains(m.ID, "whisper") && !strings.Contains(m.ID, "tts") && !strings.Contains(m.ID, "guard") {
+		id := strings.ToLower(m.ID)
+		if !strings.Contains(id, "whisper") && !strings.Contains(id, "tts") && !strings.Contains(id, "guard") && !strings.Contains(id, "orpheus") {
 			ids = append(ids, m.ID) // chat-capable models only
 		}
 	}

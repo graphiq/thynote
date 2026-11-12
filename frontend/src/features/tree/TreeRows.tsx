@@ -5,11 +5,15 @@ import { cleanSnippet } from '../../lib/format';
 import { current, newNote, openNote, title } from '../../state/notes';
 import {
   createFolder, deleteFolder, deleteNote, expanded, moveFolder, moveNote, parentOf, setExpanded, type FolderNode,
+  folderOverrides,
 } from '../../state/tree';
 import { askAbout, clearSelection, clickNote, deleteNotes, moveNotes, selected } from '../../state/selection';
 import { view } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
-import { openMenu, type MenuItem } from '../../ui/Menu';
+import { menuPoint, openMenu, type MenuItem } from '../../ui/Menu';
+import { NoteIcon } from '../../ui/NoteIcon';
+import { openColorPicker, openIconPicker } from '../../ui/Pickers';
+import { colorVar, folderColor } from '../../lib/folderColors';
 import { dragFolder, dragNote, drop, editing } from './dnd';
 
 type Props = { node: FolderNode; depth: number; filtering: boolean };
@@ -43,6 +47,7 @@ function FolderRow({ node, depth, filtering }: Props) {
     { label: 'New folder inside', icon: 'folderPlus', run: () => (setExpanded(node.path, true), (editing.value = { kind: 'new', parent: node.path })) },
     null,
     { label: 'Rename', icon: 'pencil', run: () => (editing.value = { kind: 'rename', path: node.path }) },
+    { label: 'Colour…', icon: 'palette', run: () => openColorPicker(node.path, folderOverrides.peek().get(node.path) ?? '', menuPoint.x, menuPoint.y) },
     ...(parentOf(node.path) ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveFolder(node.path, node.name) }] : []),
     { label: 'Delete folder', icon: 'trash', danger: true, run: () => void deleteFolder(node.path, total) },
   ];
@@ -64,7 +69,9 @@ function FolderRow({ node, depth, filtering }: Props) {
           <span class="tree-caret" data-open={open}>
             <Icon name="caret" size={11} />
           </span>
-          <Icon name={open ? 'folderOpen' : 'folder'} size={16} />
+          <span class="tree-folder-icon" style={{ color: colorVar(folderColor(node.path, folderOverrides.value.get(node.path))) }}>
+            <Icon name={open ? 'folderOpen' : 'folder'} size={16} />
+          </span>
           <span class="tree-label">{node.name}</span>
           {total > 0 && <span class="tree-count">{total}</span>}
           <span class="tree-actions">
@@ -104,6 +111,7 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
     : [
         { label: 'Open', icon: 'note', run: () => void openNote(n.id) },
         { label: 'Ask the assistant about it', icon: 'spark', run: () => askAbout([n.id]) },
+        { label: n.icon ? 'Change icon…' : 'Choose an icon…', icon: 'smiley', run: () => openIconPicker(n.id, n.icon, menuPoint.x, menuPoint.y) },
         ...(n.folder ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveNote(n.id, '') }] : []),
         null,
         { label: 'Delete note', icon: 'trash', danger: true, run: () => void deleteNote(n) },
@@ -130,7 +138,7 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
       }}
     >
       <span class="tree-caret" />
-      <Icon name="note" size={15} />
+      <NoteIcon name={n.icon} size={15} />
       <span class="tree-label">{label}</span>
     </div>
   );

@@ -8,6 +8,9 @@ export type MenuItem = { label: string; icon?: IconName; run: () => void; danger
 
 const menu = signal<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
+/** Where the last menu opened, so a follow-up picker can open in the same place. */
+export const menuPoint = { x: 0, y: 0 };
+
 /** Open at the event's pointer, or below the element for clicks on a button. */
 export function openMenu(e: MouseEvent, items: MenuItem[]) {
   e.preventDefault();
@@ -18,6 +21,8 @@ export function openMenu(e: MouseEvent, items: MenuItem[]) {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     menu.value = { x: r.left, y: r.bottom + 4, items };
   }
+  menuPoint.x = menu.value.x;
+  menuPoint.y = menu.value.y;
 }
 
 export function MenuLayer() {

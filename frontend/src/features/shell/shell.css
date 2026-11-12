@@ -17,6 +17,7 @@
 }
 
 .topbar {
+  container: topbar / inline-size; /* reacts to its own width (assistant open, narrow window) */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -79,8 +80,20 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 360px;
   padding-left: 7px;
+}
+.crumb-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb-folder > .icon,
+.crumb-folder-icon {
+  display: inline-grid;
+  flex: none;
 }
 .crumb-folder > .icon {
   color: var(--text-3);
@@ -92,6 +105,8 @@
 }
 .folder-picker {
   position: relative;
+  display: flex;
+  flex: 0 1 auto;
   min-width: 0;
 }
 .folder-picker .popover {
@@ -223,9 +238,20 @@
   color: var(--text-4);
 }
 
-@media (max-width: 640px) {
-  .context-chip .context-until,
-  .crumb-here {
+/* Tight top bar: keep the clock ring (title on hover), shorten what's left. */
+@container topbar (max-width: 720px) {
+  .context-chip .context-title,
+  .context-chip .context-until {
     display: none;
+  }
+  .context-chip {
+    padding: 0 7px;
+  }
+}
+@container topbar (max-width: 520px) {
+  .crumb-here,
+  .crumb-offer-main {
+    font-size: 0; /* icon only */
+    gap: 0;
   }
 }

@@ -19,6 +19,7 @@ const usage = `thynote — run without arguments to open the app.
 
   thynote report [--days 30] [--json]          usage & performance report
   thynote eval [--provider ollama] [--model m]  run evals (deterministic + agent)
+  thynote models [--provider groq]              list the models a provider offers
 `
 
 func runCLI(args []string) int {
@@ -27,6 +28,8 @@ func runCLI(args []string) int {
 		return cmdReport(args[1:])
 	case "eval":
 		return cmdEval(args[1:])
+	case "models":
+		return cmdModels(args[1:])
 	default:
 		fmt.Print(usage)
 		return 2
@@ -107,6 +110,25 @@ func cmdEval(args []string) int {
 	}
 	if failed {
 		return 1
+	}
+	return 0
+}
+
+// cmdModels lists the models a provider offers (using the stored API key).
+func cmdModels(args []string) int {
+	fs := flag.NewFlagSet("models", flag.ExitOnError)
+	providerID := fs.String("provider", "ollama", "ollama, gemini or groq")
+	fs.Parse(args)
+	p, err := providers.New(*providerID, settings.Defaults(), secrets.Keyring{})
+	if err != nil {
+		return fail(err)
+	}
+	models, err := p.Models(context.Background())
+	if err != nil {
+		return fail(err)
+	}
+	for _, m := range models {
+		fmt.Println(m)
 	}
 	return 0
 }

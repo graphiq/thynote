@@ -72,9 +72,10 @@ function ModelBadge() {
   if (!p) return <span />;
   const local = p.locality === 'local';
   return (
-    <button class="model-badge" onClick={() => go('settings')} title="Change model">
+    <button class="model-badge" onClick={() => go('settings')} title={`${model} · change model`}>
       <Icon name={local ? 'lock' : 'cloud'} size={15} />
-      <span class="model-name">{model}</span>
+      {/* "openai/gpt-oss-20b" → "gpt-oss-20b"; the full name is in the tooltip. */}
+      <span class="model-name">{model?.slice(model.lastIndexOf('/') + 1)}</span>
       <span class="model-where">{local ? 'on this device' : `${p.name} cloud`}</span>
     </button>
   );

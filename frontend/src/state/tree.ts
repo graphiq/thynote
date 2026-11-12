@@ -15,6 +15,9 @@ const list = signal<notes.Summary[]>([]);
 /** The whole tree; root holds top-level folders and unfiled notes. */
 export const tree = computed(() => build(folders.value, list.value));
 
+/** Folder colour overrides by path ("" entries mean automatic). */
+export const folderOverrides = computed(() => new Map(folders.value.map((f) => [f.name, f.color])));
+
 /** Live note titles by id (null until the first load), e.g. for @mentions. */
 export const titles = computed(() => (loaded.value ? new Map(list.value.map((n) => [n.id, n.title])) : null));
 const loaded = signal(false);

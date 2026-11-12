@@ -81,7 +81,7 @@ func (s *Service) FirstMissingFolder(ctx context.Context, path string) string {
 // Folders lists every folder path with the number of notes directly in it.
 func (s *Service) Folders(ctx context.Context) ([]Folder, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT f.name, COUNT(n.id) FROM folders f
+		`SELECT f.name, COUNT(n.id), f.color FROM folders f
 		 LEFT JOIN notes n ON n.folder_id = f.id AND n.deleted_at IS NULL
 		 GROUP BY f.id ORDER BY f.name COLLATE NOCASE`)
 	if err != nil {
@@ -91,7 +91,7 @@ func (s *Service) Folders(ctx context.Context) ([]Folder, error) {
 	var out []Folder
 	for rows.Next() {
 		var f Folder
-		if err := rows.Scan(&f.Name, &f.Count); err != nil {
+		if err := rows.Scan(&f.Name, &f.Count, &f.Color); err != nil {
 			return nil, err
 		}
 		out = append(out, f)
@@ -192,4 +192,10 @@ func (s *Service) DeleteFolder(ctx context.Context, path string) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// SetFolderColor overrides a folder's automatic colour ("" goes back to automatic).
+func (s *Service) SetFolderColor(ctx context.Context, path, color string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE folders SET color = ? WHERE name = ?`, color, CleanPath(path))
+	return err
 }

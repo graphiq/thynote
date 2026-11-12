@@ -53,3 +53,11 @@ export function Restore(arg1) {
 export function Save(arg1, arg2, arg3) {
   return window['go']['app']['NotesAPI']['Save'](arg1, arg2, arg3);
 }
+
+export function SetFolderColor(arg1, arg2) {
+  return window['go']['app']['NotesAPI']['SetFolderColor'](arg1, arg2);
+}
+
+export function SetIcon(arg1, arg2) {
+  return window['go']['app']['NotesAPI']['SetIcon'](arg1, arg2);
+}

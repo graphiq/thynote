@@ -379,6 +379,7 @@ export namespace notes {
 	export class Folder {
 	    name: string;
 	    count: number;
+	    color: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Folder(source);
@@ -388,6 +389,7 @@ export namespace notes {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.count = source["count"];
+	        this.color = source["color"];
 	    }
 	}
 	export class Note {
@@ -396,6 +398,7 @@ export namespace notes {
 	    body: string;
 	    folder: string;
 	    context: string;
+	    icon: string;
 	    createdAt: number;
 	    updatedAt: number;
 	
@@ -410,6 +413,7 @@ export namespace notes {
 	        this.body = source["body"];
 	        this.folder = source["folder"];
 	        this.context = source["context"];
+	        this.icon = source["icon"];
 	        this.createdAt = source["createdAt"];
 	        this.updatedAt = source["updatedAt"];
 	    }
@@ -419,6 +423,7 @@ export namespace notes {
 	    title: string;
 	    folder: string;
 	    snippet: string;
+	    icon: string;
 	    updatedAt: number;
 	
 	    static createFrom(source: any = {}) {
@@ -431,6 +436,7 @@ export namespace notes {
 	        this.title = source["title"];
 	        this.folder = source["folder"];
 	        this.snippet = source["snippet"];
+	        this.icon = source["icon"];
 	        this.updatedAt = source["updatedAt"];
 	    }
 	}

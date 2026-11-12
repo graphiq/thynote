@@ -4,7 +4,7 @@
 
 A note-taking app that happens to be intelligent: fast, private by default, and it knows what you're doing.
 
-- **File tree** (Ctrl \): nested folders that expand and collapse, with a filter. Drag notes and folders to move them. Right-click, or hover a folder, to create a note or subfolder, rename, or delete. Deleting a folder never deletes its notes; they move up a level. Select several notes with Ctrl/⌘+click or Shift+click to drag, move, delete (one Undo) or ask the assistant about them together.
+- **File tree** (Ctrl \): nested folders that expand and collapse, with a filter. Drag notes and folders to move them. Right-click, or hover a folder, to create a note or subfolder, rename, or delete. Deleting a folder never deletes its notes; they move up a level. Folders are tinted by depth (right-click › Colour… to choose); notes can wear an icon (right-click › Choose an icon…, or the smiley beside the title). Select several notes with Ctrl/⌘+click or Shift+click to drag, move, delete (one Undo) or ask the assistant about them together.
 - **Rich text** (TipTap): headings, lists, checklists, code, links. Formatting appears only when you select text.
 - **@ in the assistant too:** "summarise @Lab 3" sends that note with your message (shown as a chip first), so the assistant answers from it directly.
 - **Link notes with @:** type @ and a few letters to pick a note (or create one). The chip opens the note, follows renames, and shows struck through if the note is deleted.
@@ -44,6 +44,7 @@ For cloud, paste a free key in **Settings**: [Gemini](https://aistudio.google.co
 
 ```sh
 thynote report [--days 30] [--json]          # same report as the Usage screen
+thynote models [--provider groq]                       # list a provider's models (uses your stored key)
 thynote eval [--provider ollama] [--model m] [--trace]  # deterministic evals, + agent evals against a model;
                                                        # --trace prints the full decision log of failed cases
 ```

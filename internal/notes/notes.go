@@ -21,6 +21,7 @@ type Note struct {
 	Plain     string `json:"-"`
 	Folder    string `json:"folder"`
 	Context   string `json:"context"`
+	Icon      string `json:"icon"` // "" = the default note icon
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
@@ -31,12 +32,14 @@ type Summary struct {
 	Title     string `json:"title"`
 	Folder    string `json:"folder"`
 	Snippet   string `json:"snippet"`
+	Icon      string `json:"icon"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
 type Folder struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
+	Color string `json:"color"` // "" = automatic (by depth)
 }
 
 // Change is broadcast after any write so derived data (search index,
@@ -74,12 +77,12 @@ func (s *Service) emit(c Change) {
 	}
 }
 
-const noteCols = `n.id, n.title, n.body, n.plain, COALESCE(f.name, ''), n.context, n.created_at, n.updated_at`
+const noteCols = `n.id, n.title, n.body, n.plain, COALESCE(f.name, ''), n.context, n.icon, n.created_at, n.updated_at`
 const noteFrom = ` FROM notes n LEFT JOIN folders f ON f.id = n.folder_id `
 
 func scanNote(row interface{ Scan(...any) error }) (Note, error) {
 	var n Note
-	err := row.Scan(&n.ID, &n.Title, &n.Body, &n.Plain, &n.Folder, &n.Context, &n.CreatedAt, &n.UpdatedAt)
+	err := row.Scan(&n.ID, &n.Title, &n.Body, &n.Plain, &n.Folder, &n.Context, &n.Icon, &n.CreatedAt, &n.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return n, ErrNotFound
 	}
@@ -164,7 +167,7 @@ func (s *Service) InFolder(ctx context.Context, folder string) ([]Summary, error
 
 func (s *Service) summaries(ctx context.Context, where string, args ...any) ([]Summary, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT n.id, n.title, COALESCE(f.name, ''), substr(n.plain, 1, 160), n.updated_at`+noteFrom+where, args...)
+		`SELECT n.id, n.title, COALESCE(f.name, ''), substr(n.plain, 1, 160), n.icon, n.updated_at`+noteFrom+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -172,7 +175,7 @@ func (s *Service) summaries(ctx context.Context, where string, args ...any) ([]S
 	var out []Summary
 	for rows.Next() {
 		var sm Summary
-		if err := rows.Scan(&sm.ID, &sm.Title, &sm.Folder, &sm.Snippet, &sm.UpdatedAt); err != nil {
+		if err := rows.Scan(&sm.ID, &sm.Title, &sm.Folder, &sm.Snippet, &sm.Icon, &sm.UpdatedAt); err != nil {
 			return nil, err
 		}
 		sm.Snippet = previewLine(sm.Snippet)
@@ -260,4 +263,18 @@ func previewLine(s string) string {
 
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// SetIcon sets a note's icon ("" restores the default). It doesn't touch
+// updated_at: choosing an icon isn't an edit of the content.
+func (s *Service) SetIcon(ctx context.Context, id, icon string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE notes SET icon = ? WHERE id = ? AND deleted_at IS NULL`, icon, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	s.emit(Change{NoteID: id})
+	return nil
 }
