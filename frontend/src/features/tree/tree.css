@@ -211,3 +211,36 @@
     top: 0;
   }
 }
+
+/* Multi-selection (Ctrl/⌘+click, Shift+click). */
+.tree-note[aria-selected='true'] {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.tree-note[aria-selected='true'] > .icon {
+  color: var(--accent);
+}
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 var(--s-2);
+  padding: 4px 4px 4px var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-2);
+  animation: rise var(--t-med) var(--ease-out);
+}
+.selection-bar > span {
+  flex: 1;
+}
+.selection-bar .quiet-btn {
+  height: 26px;
+  padding: 0 9px;
+  font-size: var(--fs-sm);
+}
+.selection-bar .quiet-btn > .icon {
+  color: var(--accent);
+}

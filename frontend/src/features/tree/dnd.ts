@@ -1,6 +1,7 @@
 // Drag and drop between tree rows, plus the one inline edit at a time
 // (naming a new folder, or renaming one).
 import { signal } from '@preact/signals';
+import { moveNotes, selected } from '../../state/selection';
 import { baseName, moveFolder, moveNote } from '../../state/tree';
 
 const NOTE = 'text/x-thynote-note';
@@ -9,8 +10,15 @@ const FOLDER = 'text/x-thynote-folder';
 export type Editing = { kind: 'new'; parent: string } | { kind: 'rename'; path: string } | null;
 export const editing = signal<Editing>(null);
 
+/** Dragging a selected note drags the whole selection. */
 export function dragNote(id: string) {
-  return { draggable: true, onDragStart: (e: DragEvent) => start(e, NOTE, id) };
+  return {
+    draggable: true,
+    onDragStart: (e: DragEvent) => {
+      const sel = selected.peek();
+      start(e, NOTE, sel.has(id) && sel.size > 1 ? [...sel].join('\n') : id);
+    },
+  };
 }
 
 export function dragFolder(path: string) {
@@ -45,7 +53,9 @@ export function drop(target: string, setOver: (v: boolean) => void) {
       setOver(false);
       const note = e.dataTransfer!.getData(NOTE);
       const folder = e.dataTransfer!.getData(FOLDER);
-      if (note) void moveNote(note, target);
+      const ids = note ? note.split('\n') : [];
+      if (ids.length === 1) void moveNote(ids[0], target);
+      if (ids.length > 1) void moveNotes(ids, target);
       if (folder) {
         const to = target ? `${target}/${baseName(folder)}` : baseName(folder);
         if (folder !== target) void moveFolder(folder, to);

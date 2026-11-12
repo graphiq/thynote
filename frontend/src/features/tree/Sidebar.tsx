@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { newNote } from '../../state/notes';
 import { collapseAll, reloadTree, sidebarOpen, tree, type FolderNode } from '../../state/tree';
+import { askAbout, clearSelection, selected } from '../../state/selection';
 import { go, view } from '../../state/ui';
+import { onEscape } from '../../lib/keys';
 import { Icon } from '../../ui/Icon';
 import { drop, editing } from './dnd';
 import { Children } from './TreeRows';
@@ -15,6 +17,8 @@ function Panel() {
   const [query, setQuery] = useState('');
   const [over, setOver] = useState(false);
   useEffect(() => void reloadTree(), []);
+  const count = selected.value.size;
+  useEffect(() => (count ? onEscape(clearSelection) : undefined), [count > 0]);
 
   const q = query.trim().toLowerCase();
   const root = useMemo(() => (q ? prune(tree.value, q) : tree.value), [tree.value, q]);
@@ -49,10 +53,32 @@ function Panel() {
       </div>
 
       {/* Dropping on empty space moves things to the top level. */}
-      <div class="tree" role="tree" data-over={over} {...drop('', setOver)}>
+      <div
+        class="tree"
+        role="tree"
+        aria-multiselectable="true"
+        data-over={over}
+        {...drop('', setOver)}
+        onClick={(e) => e.target === e.currentTarget && clearSelection()}
+      >
         {root && <Children node={root} depth={0} filtering={!!q} />}
         {empty && <p class="tree-empty">{q ? 'Nothing matches.' : 'No notes yet.'}</p>}
       </div>
+
+      {count > 0 && (
+        <div class="selection-bar">
+          <span>
+            {count} {count === 1 ? 'note' : 'notes'} selected
+          </span>
+          <button class="quiet-btn" title="Ask the assistant about these" onClick={() => askAbout([...selected.value])}>
+            <Icon name="spark" size={14} />
+            Ask
+          </button>
+          <button class="quiet-btn" title="Clear the selection (Esc)" onClick={clearSelection}>
+            Clear
+          </button>
+        </div>
+      )}
 
       <div class="sidebar-foot">
         <button class="quiet-btn" aria-pressed={view.value === 'settings'} onClick={() => go(view.value === 'settings' ? 'note' : 'settings')}>

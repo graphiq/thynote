@@ -4,7 +4,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { searchNotes, type NoteHit } from '../../lib/noteSearch';
 import { pretty } from '../../lib/format';
-import { ask, cancel, running } from '../../state/agent';
+import { useSignalEffect } from '@preact/signals';
+import { ask, cancel, composerDraft, running } from '../../state/agent';
 import { chatProfile } from '../../state/settings';
 import { titles } from '../../state/tree';
 import { Icon } from '../../ui/Icon';
@@ -25,6 +26,22 @@ export function Composer() {
   const p = chatProfile.value;
 
   useEffect(() => ref.current?.focus(), []);
+
+  // Notes handed over from elsewhere (tree selection → "Ask about these").
+  useSignalEffect(() => {
+    const d = composerDraft.value;
+    if (!d) return;
+    composerDraft.value = null;
+    setText((t) => d.text + t);
+    setMentions((m) => [...m, ...d.notes.filter((n) => !m.some((x) => x.id === n.id)).map((n) => ({ ...n, folder: '' }))]);
+    requestAnimationFrame(() => {
+      const el = ref.current;
+      if (el) {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      }
+    });
+  });
 
   // Search as the query changes (debounced; stale answers dropped).
   useEffect(() => {

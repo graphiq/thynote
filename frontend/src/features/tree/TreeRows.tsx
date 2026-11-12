@@ -6,6 +6,7 @@ import { current, newNote, openNote, title } from '../../state/notes';
 import {
   createFolder, deleteFolder, deleteNote, expanded, moveFolder, moveNote, parentOf, setExpanded, type FolderNode,
 } from '../../state/tree';
+import { askAbout, clearSelection, clickNote, deleteNotes, moveNotes, selected } from '../../state/selection';
 import { view } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
 import { openMenu, type MenuItem } from '../../ui/Menu';
@@ -87,26 +88,46 @@ function FolderRow({ node, depth, filtering }: Props) {
 
 function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
   const isCurrent = current.value?.id === n.id;
+  const sel = selected.value;
+  const isSelected = sel.has(n.id);
   const label = (isCurrent ? title.value : n.title) || 'Untitled'; // live while typing the title
-  const items: MenuItem[] = [
-    { label: 'Open', icon: 'note', run: () => void openNote(n.id) },
-    ...(n.folder ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveNote(n.id, '') }] : []),
-    null,
-    { label: 'Delete note', icon: 'trash', danger: true, run: () => void deleteNote(n) },
-  ];
+
+  // Right-clicking inside a multi-selection acts on all of it.
+  const many = isSelected && sel.size > 1 ? [...sel] : null;
+  const items: MenuItem[] = many
+    ? [
+        { label: `Ask the assistant about these ${many.length}`, icon: 'spark', run: () => askAbout(many) },
+        { label: `Move ${many.length} notes to top level`, icon: 'arrowUp', run: () => void moveNotes(many, '') },
+        null,
+        { label: `Delete ${many.length} notes`, icon: 'trash', danger: true, run: () => void deleteNotes(many) },
+      ]
+    : [
+        { label: 'Open', icon: 'note', run: () => void openNote(n.id) },
+        { label: 'Ask the assistant about it', icon: 'spark', run: () => askAbout([n.id]) },
+        ...(n.folder ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveNote(n.id, '') }] : []),
+        null,
+        { label: 'Delete note', icon: 'trash', danger: true, run: () => void deleteNote(n) },
+      ];
   return (
     <div
       role="treeitem"
       class="tree-row tree-note"
       style={{ '--depth': depth }}
       tabIndex={0}
+      data-id={n.id}
+      aria-selected={isSelected}
       data-current={isCurrent && view.value === 'note'}
       data-untitled={label === 'Untitled'}
       title={cleanSnippet(n.snippet) || undefined}
       {...dragNote(n.id)}
-      onClick={() => void openNote(n.id)}
+      onClick={(ev) => {
+        if (!clickNote(ev, n.id)) void openNote(n.id);
+      }}
       onKeyDown={(ev) => ev.key === 'Enter' && void openNote(n.id)}
-      onContextMenu={(ev) => openMenu(ev, items)}
+      onContextMenu={(ev) => {
+        if (!isSelected) clearSelection(); // right-clicking elsewhere starts fresh
+        openMenu(ev, items);
+      }}
     >
       <span class="tree-caret" />
       <Icon name="note" size={15} />

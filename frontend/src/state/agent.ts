@@ -40,6 +40,8 @@ export type Approval = {
 
 export const messages = signal<ChatMessage[]>([]);
 export const running = signal<{ requestId: string; progress: string } | null>(null);
+/** Text (and notes) to put in the composer, e.g. "Ask the assistant about these" from the tree. */
+export const composerDraft = signal<{ text: string; notes: { id: string; title: string }[] } | null>(null);
 export const approvals = signal<Approval[]>([]);
 export const undone = signal<Set<string>>(new Set());
 
