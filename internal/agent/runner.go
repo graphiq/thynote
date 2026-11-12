@@ -126,7 +126,23 @@ type Runner struct {
 	rec      *telemetry.Recorder
 	undo     undoStore
 	now      func() time.Time
+	noTools  sync.Map // "provider/model" → true once it has refused tools
 }
+
+// noToolsNote replaces tool use for models that can't call tools, so they
+// answer honestly instead of pretending to look things up.
+const noToolsNote = "In this conversation you can't use tools: you can't see, search or change the user's notes or tasks. " +
+	"Answer from the conversation alone. If they ask about their notes, say you can't access them with this model."
+
+// noToolsPrompt is the whole system prompt for a model that can't use
+// tools: the assistant's usual instructions tell it to search first, which
+// a tool-less model would only pretend to do.
+func noToolsPrompt(now time.Time) string {
+	return "You are the assistant inside thynote, a private notes app. It is " +
+		now.Format("Monday 2 January 2006, 15:04") + ".\n" + noToolsNote + "\nBe brief and friendly."
+}
+
+const noToolsHint = "This model can't use tools, so it answered without access to your notes."
 
 func NewRunner(tools []Tool, journal *Journal, approver Approver, rec *telemetry.Recorder) *Runner {
 	r := &Runner{tools: map[string]Tool{}, journal: journal, approver: approver, rec: rec, now: time.Now}
@@ -161,6 +177,11 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	specs := r.specs
 	if req.NoTools {
 		specs = nil
+	}
+	modelKey := profile.ID + "/" + req.Model
+	var hint string // shown under a successful reply, if any
+	if _, known := r.noTools.Load(modelKey); known && specs != nil {
+		specs, system, hint = nil, noToolsPrompt(r.now()), noToolsHint
 	}
 	msgs := append([]llm.Message{{Role: llm.RoleSystem, Content: system}}, req.History...)
 	msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: withNotes(req.Prompt, req.Notes)})
@@ -201,6 +222,17 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 			"step": out.Steps, "sent": msgs[sentUpTo:], "ms": r.now().Sub(callStart).Milliseconds(),
 			"reply": resp.Message.Content, "toolCalls": resp.Message.ToolCalls, "usage": resp.Usage, "error": errText(err),
 		})
+		if err != nil && specs != nil && llm.AsError(profile.ID, err).Kind == llm.ErrNoTools {
+			// The model can't call tools: answer without them rather than fail,
+			// and remember, so later requests skip this failed attempt.
+			r.noTools.Store(modelKey, true)
+			specs, hint = nil, noToolsHint
+			msgs[0].Content = noToolsPrompt(r.now()) // the usual instructions are all about tools
+			sentUpTo = 0
+			log.add(EvLimit, map[string]any{"limit": "no_tools", "value": req.Model})
+			out.Steps--
+			continue
+		}
 		if err != nil {
 			return r.fail(ctx, finish, log, profile.ID, err, out.Actions)
 		}
@@ -211,7 +243,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		lastText = resp.Message.Content
 
 		if len(resp.Message.ToolCalls) == 0 {
-			return finish(StatusDone, resp.Message.Content, "")
+			return finish(StatusDone, resp.Message.Content, hint)
 		}
 		for _, call := range resp.Message.ToolCalls {
 			result := r.callTool(ctx, log, profile, lim, call, allowed, observe, &out)

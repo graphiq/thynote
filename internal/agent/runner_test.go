@@ -196,3 +196,34 @@ func TestToolCallWrittenAsTextIsRun(t *testing.T) {
 		}
 	}
 }
+
+// noToolsModel rejects any request that offers tools, like allam-2-7b on Groq.
+type noToolsModel struct{ withTools, without int }
+
+func (m *noToolsModel) Profile() llm.Profile                     { return llm.Profile{ID: "fake", Locality: llm.Cloud} }
+func (m *noToolsModel) Models(context.Context) ([]string, error) { return nil, nil }
+func (m *noToolsModel) Chat(_ context.Context, r llm.Request) (llm.Response, error) {
+	if len(r.Tools) > 0 {
+		m.withTools++
+		return llm.Response{}, &llm.Error{Kind: llm.ErrNoTools, Provider: "fake", Message: "tool calling is not supported"}
+	}
+	m.without++
+	return llm.Response{Message: llm.Message{Role: llm.RoleAssistant, Content: "Wa alaykum assalam!"}}, nil
+}
+
+// A model that can't use tools still answers (without them), says so, and
+// later requests don't waste a call rediscovering it.
+func TestModelWithoutToolsStillAnswers(t *testing.T) {
+	ran := 0
+	r := NewRunner([]Tool{secretTool(&ran)}, nil, nil, nil)
+	m := &noToolsModel{}
+	for i := 0; i < 2; i++ {
+		out := r.Run(context.Background(), Request{Provider: m, Model: "allam", Prompt: "salam", Limits: limits()})
+		if out.Status != StatusDone || out.Reply != "Wa alaykum assalam!" || out.Hint == "" {
+			t.Fatalf("run %d: %+v", i, out)
+		}
+	}
+	if m.withTools != 1 || m.without != 2 {
+		t.Fatalf("tool attempts %d (want 1), plain calls %d (want 2)", m.withTools, m.without)
+	}
+}
