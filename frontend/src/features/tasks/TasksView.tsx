@@ -128,6 +128,12 @@ function TaskRow({ task: t, onToggle, urgent }: { task: tasks.Task; onToggle: (t
           </span>
         )}
         {t.text}
+        {/* Where it came from, right after the task rather than mid-row. */}
+        {t.noteId && (
+          <button class="task-source" onClick={() => void openNote(t.noteId)} title="Open the note this came from">
+            {t.noteTitle || 'Untitled'}
+          </button>
+        )}
       </span>
       {t.source === 'suggested' && !t.done && (
         <button class="task-dismiss" title="Not a task: dismiss" onClick={() => void dismiss(t)}>
@@ -138,11 +144,6 @@ function TaskRow({ task: t, onToggle, urgent }: { task: tasks.Task; onToggle: (t
         <span class="task-due" data-urgent={urgent}>
           {due(t.dueAt, t.hasTime)}
         </span>
-      )}
-      {t.noteId && (
-        <button class="task-source" onClick={() => void openNote(t.noteId)} title="Open the note this came from">
-          {t.noteTitle || 'Untitled'}
-        </button>
       )}
     </li>
   );

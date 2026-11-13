@@ -6,12 +6,22 @@
   width: var(--sidebar);
   height: 100%;
   background: var(--surface-1);
-  animation: slide-in var(--t-med) var(--ease-out);
+  border-radius: 0 var(--r-lg) var(--r-lg) 0; /* inner corners, like the assistant pane */
+  animation: slide-in 300ms var(--ease-spring) both;
+}
+.sidebar[data-leaving='true'] {
+  animation: slide-out 220ms var(--ease-out) both;
 }
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateX(-12px);
+    transform: translateX(-20px);
+  }
+}
+@keyframes slide-out {
+  to {
+    opacity: 0;
+    transform: translateX(-20px);
   }
 }
 

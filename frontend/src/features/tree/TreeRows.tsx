@@ -109,14 +109,14 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
   const many = isSelected && sel.size > 1 ? [...sel] : null;
   const items: MenuItem[] = many
     ? [
-        { label: `Ask the assistant about these ${many.length}`, icon: 'spark', run: () => askAbout(many) },
+        { label: `Ask Thyme about these ${many.length}`, icon: 'thyme', run: () => askAbout(many) },
         { label: `Move ${many.length} notes to top level`, icon: 'arrowUp', run: () => void moveNotes(many, '') },
         null,
         { label: `Delete ${many.length} notes`, icon: 'trash', danger: true, run: () => void deleteNotes(many) },
       ]
     : [
         { label: 'Open', icon: 'note', run: () => void openNote(n.id) },
-        { label: 'Ask the assistant about it', icon: 'spark', run: () => askAbout([n.id]) },
+        { label: 'Ask Thyme about it', icon: 'thyme', run: () => askAbout([n.id]) },
         { label: n.icon ? 'Change icon…' : 'Choose an icon…', icon: 'smiley', run: () => openIconPicker(n.id, n.icon, menuPoint.x, menuPoint.y) },
         ...(n.folder ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveNote(n.id, '') }] : []),
         null,

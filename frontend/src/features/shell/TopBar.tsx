@@ -45,11 +45,11 @@ export function TopBar() {
         <button
           class="icon-btn"
           data-assistant
-          title={`Assistant (${modLabel} J)`}
+          title={`Thyme, your assistant (${modLabel} J)`}
           aria-pressed={agentOpen.value}
           onClick={() => (agentOpen.value = !agentOpen.value)}
         >
-          <Icon name="spark" />
+          <Icon name="thyme" />
         </button>
       </div>
     </header>

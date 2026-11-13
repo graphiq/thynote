@@ -87,7 +87,7 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
   return (
     <div class="ask-card" ref={ref} role="dialog" aria-label="Ask about the selection">
       <div class="ask-head">
-        <Icon name="spark" size={15} />
+        <Icon name="thyme" size={15} />
         <span class="ask-title">Ask about this</span>
         <span class="ask-where" data-local={where.local} title={where.local ? 'Nothing leaves this device' : 'Only the selection and your request are sent'}>
           <Icon name={where.local ? 'lock' : 'cloud'} size={13} />

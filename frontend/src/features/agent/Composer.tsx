@@ -119,8 +119,8 @@ export function Composer() {
         <textarea
           ref={ref}
           rows={1}
-          placeholder="Ask anything · @ to mention a note"
-          aria-label="Ask the assistant"
+          placeholder="Ask Thyme · @ to mention a note"
+          aria-label="Ask Thyme"
           dir="auto"
           value={text}
           onInput={(e) => {

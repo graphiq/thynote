@@ -1,12 +1,19 @@
+/* The pane is a sheet set into the window: its inner corners are rounded.
+   Opening, the width eases out with a little spring and the contents
+   follow a beat later; closing reverses it. */
 .agent-pane {
   width: 0;
   flex: none;
   overflow: hidden;
   background: var(--surface-1);
-  transition: width var(--t-slow) var(--ease-out);
+  border-radius: var(--r-lg) 0 0 var(--r-lg);
+  transition: width 360ms var(--ease-spring);
 }
 .agent-pane[data-open='true'] {
   width: var(--pane);
+}
+.agent-pane[data-open='false'] {
+  transition: width 260ms var(--ease-out);
 }
 
 .pane-inner {
@@ -14,16 +21,41 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  animation: pane-in var(--t-slow) var(--ease-out);
+  transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-out);
+}
+.agent-pane[data-open='true'] .pane-inner {
+  animation: pane-in 380ms var(--ease-out) both;
+}
+.agent-pane[data-open='false'] .pane-inner {
+  opacity: 0;
+  transform: translateX(24px);
+}
+/* Header, conversation and composer arrive one after another. */
+.agent-pane[data-open='true'] .pane-inner > * {
+  animation: pane-part 420ms var(--ease-out) both;
+}
+.agent-pane[data-open='true'] .pane-inner > :nth-child(2) {
+  animation-delay: 50ms;
+}
+.agent-pane[data-open='true'] .pane-inner > :nth-child(3) {
+  animation-delay: 100ms;
 }
 @keyframes pane-in {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(28px);
+  }
+}
+@keyframes pane-part {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 
 .pane-head {
+  position: relative;
+  z-index: 5; /* its popover (Thyme's brain) sits above the conversation */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -43,36 +75,62 @@
   gap: 2px;
 }
 
-.model-badge {
+/* "Thyme" and its brain (AgentPane.tsx). */
+.thyme {
+  position: relative;
+  min-width: 0;
+}
+.thyme-name {
   display: inline-flex;
   align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
   gap: 7px;
-  height: 26px;
+  height: 28px;
   padding: 0 10px 0 8px;
   border-radius: var(--r-pill);
-  font-size: var(--fs-sm);
-  color: var(--text-2);
+  font-size: var(--fs-md);
+  font-weight: 750;
+  color: var(--text);
+  white-space: nowrap;
   transition: background var(--t-fast);
 }
-.model-badge:hover {
+.thyme-name:hover,
+.thyme-name[aria-expanded='true'] {
   background: var(--surface-2);
 }
-.model-badge > .icon {
-  flex: none;
+.thyme-name > .icon {
+  color: var(--accent);
 }
-.model-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 700;
-  color: var(--text);
-}
-.model-where {
-  flex: none;
+.thyme-where {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text-3);
+}
+.thyme-brain {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-4);
+  border-radius: var(--r-lg);
+  background: var(--surface-3);
+  animation: rise var(--t-fast) var(--ease-out);
+}
+.thyme-model {
+  font-family: var(--mono);
+  font-size: var(--fs-md);
+  color: var(--text);
+  word-break: break-all;
+}
+.thyme-brain .quiet-btn {
+  align-self: flex-start;
+  margin-top: var(--s-1);
 }
 
 .pane-scroll {
@@ -142,9 +200,31 @@
 .rich p:last-child {
   margin-bottom: 0;
 }
-.rich ul {
+.rich ul,
+.rich ol {
   margin: 0 0 0.6em;
-  padding-left: 1.2em;
+  padding-inline-start: 1.2em;
+}
+.rich-code {
+  margin: 0 0 0.6em;
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  overflow-x: auto;
+  white-space: pre;
+}
+.rich-code code {
+  padding: 0;
+  background: none;
+}
+/* Text the assistant quotes (what it wrote into a note). */
+.rich-quote {
+  margin: 0 0 0.6em;
+  padding-inline-start: var(--s-3);
+  border-inline-start: 2px solid var(--surface-3);
+  color: var(--text-2);
 }
 .rich li::marker {
   color: var(--text-3);

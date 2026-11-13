@@ -39,8 +39,8 @@ function commands(query: string): Item[] {
     matched.push({
       kind: 'command',
       id: 'ask',
-      icon: 'spark',
-      label: `Ask: ${query.trim()}`,
+      icon: 'thyme',
+      label: `Ask Thyme: ${query.trim()}`,
       run: () => {
         agentOpen.value = true;
         void ask(query);

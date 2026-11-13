@@ -4,6 +4,7 @@ import { collapseAll, reloadTree, sidebarOpen, tree, type FolderNode } from '../
 import { askAbout, clearSelection, selected } from '../../state/selection';
 import { go, view } from '../../state/ui';
 import { onEscape } from '../../lib/keys';
+import { usePresence } from '../../lib/presence';
 import { Icon } from '../../ui/Icon';
 import { drop, editing } from './dnd';
 import { keepRover, onTreeKey } from './keys';
@@ -11,10 +12,12 @@ import { Children } from './TreeRows';
 import './tree.css';
 
 export function Sidebar() {
-  return sidebarOpen.value ? <Panel /> : null;
+  const open = sidebarOpen.value;
+  const { mounted, leaving } = usePresence(open, 220);
+  return mounted ? <Panel leaving={leaving} /> : null;
 }
 
-function Panel() {
+function Panel({ leaving }: { leaving: boolean }) {
   const [query, setQuery] = useState('');
   const [over, setOver] = useState(false);
   useEffect(() => void reloadTree(), []);
@@ -29,7 +32,7 @@ function Panel() {
   useEffect(() => keepRover(treeRef.current, current.value ? `n:${current.value.id}` : ''));
 
   return (
-    <aside class="sidebar" aria-label="Notes and folders">
+    <aside class="sidebar" data-leaving={leaving} aria-label="Notes and folders" inert={leaving}>
       <div class="sidebar-head">
         <label class="tree-filter">
           <Icon name="search" size={14} />
@@ -79,8 +82,8 @@ function Panel() {
           <span>
             {count} {count === 1 ? 'note' : 'notes'} selected
           </span>
-          <button class="quiet-btn" title="Ask the assistant about these" onClick={() => askAbout([...selected.value])}>
-            <Icon name="spark" size={14} />
+          <button class="quiet-btn" title="Ask Thyme about these" onClick={() => askAbout([...selected.value])}>
+            <Icon name="thyme" size={14} />
             Ask
           </button>
           <button class="quiet-btn" title="Clear the selection (Esc)" onClick={clearSelection}>

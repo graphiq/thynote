@@ -1,4 +1,6 @@
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { onEscape } from '../../lib/keys';
+import { usePresence } from '../../lib/presence';
 import { useSignalEffect } from '@preact/signals';
 import { approvals, ask, clear, messages, running } from '../../state/agent';
 import { chatProfile, config } from '../../state/settings';
@@ -11,9 +13,10 @@ import './agent.css';
 
 export function AgentPane() {
   const open = agentOpen.value;
+  const { mounted } = usePresence(open, 340); // the contents slide out before they go
   return (
-    <aside class="agent-pane" data-open={open} aria-label="Assistant" inert={!open}>
-      {open && <PaneBody />}
+    <aside class="agent-pane" data-open={open} aria-label="Thyme, the assistant" inert={!open}>
+      {mounted && <PaneBody />}
     </aside>
   );
 }
@@ -66,18 +69,47 @@ function PaneBody() {
   );
 }
 
+/** "Thyme", with its brain (the model) one click away. */
 function ModelBadge() {
   const p = chatProfile.value;
-  const model = config.value?.chatModel;
+  const model = config.value?.chatModel ?? '';
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener('mousedown', outside, true);
+    const off = onEscape(() => setOpen(false));
+    return () => {
+      window.removeEventListener('mousedown', outside, true);
+      off();
+    };
+  }, [open]);
   if (!p) return <span />;
   const local = p.locality === 'local';
   return (
-    <button class="model-badge" onClick={() => go('settings')} title={`${model} · change model`}>
-      <Icon name={local ? 'lock' : 'cloud'} size={15} />
-      {/* "openai/gpt-oss-20b" → "gpt-oss-20b"; the full name is in the tooltip. */}
-      <span class="model-name">{model?.slice(model.lastIndexOf('/') + 1)}</span>
-      <span class="model-where">{local ? 'on this device' : `${p.name} cloud`}</span>
-    </button>
+    <div class="thyme" ref={box}>
+      <button class="thyme-name" aria-expanded={open} aria-haspopup="dialog" title="Thyme's brain" onClick={() => setOpen(!open)}>
+        <Icon name="thyme" size={16} />
+        Thyme
+        <span class="thyme-where">
+          <Icon name={local ? 'lock' : 'cloud'} size={13} />
+          {local ? 'on this device' : `${p.name} cloud`}
+        </span>
+      </button>
+      {open && (
+        <div class="thyme-brain" role="dialog" aria-label="Thyme's brain">
+          <span class="label">Thyme's brain</span>
+          <span class="thyme-model">{model}</span>
+          <span class="muted">
+            {local ? `Runs on this computer with ${p.name}. Nothing leaves the device.` : `Runs on ${p.name}'s servers. Notes it reads are sent there, after you approve.`}
+          </span>
+          <button class="quiet-btn" data-strong onClick={() => (setOpen(false), go('settings'))}>
+            Change model
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -90,8 +122,8 @@ const suggestions = [
 function EmptyState() {
   return (
     <div class="pane-empty stagger">
-      <p class="pane-empty-title">Ask about your notes</p>
-      <p class="muted">It can search, read, file and create notes and tasks. Anything it changes can be undone.</p>
+      <p class="pane-empty-title">Hi, I'm Thyme</p>
+      <p class="muted">I can search, read, file and write your notes and tasks. Anything I change can be undone.</p>
       <div class="pane-suggestions">
         {suggestions.map((s) => (
           <button key={s} class="suggestion" onClick={() => void ask(s)}>

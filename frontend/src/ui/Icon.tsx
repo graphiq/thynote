@@ -45,12 +45,14 @@ import search from '@phosphor-icons/core/duotone/magnifying-glass-duotone.svg?ra
 import sidebar from '@phosphor-icons/core/duotone/sidebar-simple-duotone.svg?raw';
 import sliders from '@phosphor-icons/core/duotone/sliders-horizontal-duotone.svg?raw';
 import spark from '@phosphor-icons/core/duotone/sparkle-duotone.svg?raw';
+import thyme from '@phosphor-icons/core/duotone/plant-duotone.svg?raw'; // the assistant, Thyme
 import stop from '@phosphor-icons/core/duotone/stop-duotone.svg?raw';
 import trash from '@phosphor-icons/core/duotone/trash-duotone.svg?raw';
 import tray from '@phosphor-icons/core/duotone/tray-duotone.svg?raw';
 import write from '@phosphor-icons/core/duotone/note-pencil-duotone.svg?raw';
 
 const raw = {
+  thyme,
   bold, italic, strike, code, heading, checkSquare, paperclip, file, superscript, smiley, palette,
   arrowUp, back, books, calendar, caret, chart, check, circle, clock, close, cloud, collapse, cpu,
   download, eye, folder, folderOpen, folderPlus, gear, lock, more, note, pencil, plus, search,

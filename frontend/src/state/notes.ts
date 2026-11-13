@@ -83,8 +83,10 @@ async function followExternal(id: string) {
   let fresh: notes.Note;
   try {
     fresh = await Notes.Get(id);
-  } catch {
-    return; // the note was deleted; deleteCurrent handles that path
+  } catch (e) {
+    // Deleted elsewhere (the assistant, another window): don't leave it open.
+    if (isNotFound(e) && current.peek()?.id === id) await noteGone(current.peek()!);
+    return;
   }
   const mine = current.peek();
   if (!mine || mine.id !== id) return;
@@ -133,7 +135,8 @@ async function saveOnce() {
     failures = 0;
     if (version === v) saveState.value = 'saved';
     else timer = window.setTimeout(flush, SAVE_DELAY); // edited while saving
-  } catch {
+  } catch (e) {
+    if (isNotFound(e)) return void noteGone(note); // deleted while open
     // Keep the edits in memory and retry with backoff; never drop work.
     failures++;
     saveState.value = 'error';
@@ -229,6 +232,31 @@ export async function deleteCurrent() {
   } catch (e) {
     toast(message(e));
   }
+}
+
+const isNotFound = (e: unknown) => /not found/i.test(message(e));
+
+/**
+ * The open note was deleted somewhere else. Close it and offer Undo, unless
+ * there's unsaved typing in it: then it's restored, so no work is lost.
+ */
+async function noteGone(n: notes.Note) {
+  const name = `“${title.peek() || n.title || 'Untitled'}”`;
+  if (saveState.peek() !== 'saved') {
+    try {
+      await Notes.Restore(n.id);
+      failures = 0;
+      void flush();
+      toast(`${name} was deleted, but you had unsaved changes in it, so it was kept.`);
+    } catch (e) {
+      toast(message(e));
+    }
+    return;
+  }
+  clearTimeout(timer);
+  toast(`${name} was deleted`, { action: { label: 'Undo', run: () => void Notes.Restore(n.id).then(() => openNote(n.id)) } });
+  current.value = null;
+  await openLatest();
 }
 
 /** Open the most recent note, or start a fresh one. */
