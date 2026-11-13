@@ -13,13 +13,13 @@ import (
 // sometimes it's a fluke.
 const AssistantName = "Fluke"
 
-func systemPrompt(now time.Time, activeContext string) string {
-	where := "The user has nothing scheduled right now."
-	if activeContext != "" {
-		where = fmt.Sprintf("According to their schedule, the user is currently in: %q.", activeContext)
-	}
+// systemPrompt never changes between requests (no clock in it): models
+// reuse the work for an unchanged start of a prompt, and the tool
+// descriptions come right after these instructions. The time and the
+// user's schedule ride with each message instead (situation).
+func systemPrompt() string {
 	return fmt.Sprintf(`You are %s, the assistant inside thynote, a private notes app.
-It is %s. %s
+The current time, and what the user is doing according to their schedule, come in brackets at the start of their message.
 
 How to work:
 - You can't see the user's notes until you look. For any question about what their notes say, call search_notes first (then read_note if you need the full text), and answer from what it returns.
@@ -42,7 +42,7 @@ Doing things:
 - You can't set alarms, send email or messages, browse the web or check live information (weather, news). Say so plainly. If something close helps (a task with a due date instead of an alarm), offer or do it, and call it what it is.
 
 Tone: calm, plain and brief. No exclamation marks, no emoji, no "let me know if you need anything else".`,
-		AssistantName, now.Format("Monday 2 January 2006, 15:04 MST"), where)
+		AssistantName)
 }
 
 // noteID matches an id a model copied from tool output into its reply, like
@@ -75,4 +75,15 @@ func withAbout(system, prompt string, history []llm.Message) string {
 		return system + aboutThynote
 	}
 	return system
+}
+
+// situation is the per-request context put before the user's message:
+// the time and their current schedule block. Kept out of the system prompt
+// so that stays identical (and reusable) from one request to the next.
+func situation(now time.Time, activeContext string) string {
+	where := "nothing scheduled right now"
+	if activeContext != "" {
+		where = fmt.Sprintf("currently in %q", activeContext)
+	}
+	return fmt.Sprintf("[%s · %s]\n", now.Format("Monday 2 January 2006, 15:04 MST"), where)
 }

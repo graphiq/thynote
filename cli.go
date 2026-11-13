@@ -73,6 +73,7 @@ func cmdEval(args []string) int {
 	providerID := fs.String("provider", "", "run agent evals against this provider (ollama, gemini, groq)")
 	model := fs.String("model", "", "model name (defaults to the provider's default)")
 	trace := fs.Bool("trace", false, "print the full decision log of failed agent cases")
+	traceAll := fs.Bool("trace-all", false, "print the decision log of every agent case (timings, tokens)")
 	only := fs.String("only", "", "run only agent cases whose name or category contains this")
 	cases := fs.String("cases", "agent", "agent case set: agent (tuned on) or agent_heldout (fresh, for an honest score)")
 	pace := fs.Duration("pace", 0, "pause between agent cases (free tiers have rate limits)")
@@ -80,9 +81,10 @@ func cmdEval(args []string) int {
 	think := fs.Bool("think", false, "let local reasoning models (qwen3…) think first")
 	numCtx := fs.Int("ctx", 8192, "context window for local models, in tokens")
 	fs.Parse(args)
-	if *trace {
+	if *trace || *traceAll {
 		evals.TraceTo = os.Stdout
 	}
+	evals.TraceAll = *traceAll
 	evals.Only, evals.Pace, evals.Cases = *only, *pace, *cases+".json"
 	evals.Progress = os.Stderr // live, one line per agent case
 	ctx := context.Background()

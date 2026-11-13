@@ -16,3 +16,5 @@ export function Runs(arg1:number):Promise<Array<agent.RunSummary>>;
 export function Trace(arg1:string):Promise<Array<agent.TraceEvent>>;
 
 export function Undo(arg1:string):Promise<void>;
+
+export function Warm():Promise<void>;

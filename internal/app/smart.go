@@ -132,13 +132,13 @@ func (a *App) modelFor(ctx context.Context, cfg settings.Settings, choice string
 			return nil, "", err
 		}
 		a.ensureOllama(ctx)
-		a.local.Preload(ctx, cfg.LocalModel)
+		a.local.Preload(ctx, cfg.LocalModel, cfg.LocalContext)
 		return p, cfg.LocalModel, nil
 	}
 	p, err := providers.New(cfg.ChatProvider, cfg, a.secrets)
 	if err == nil && cfg.ChatProvider == "ollama" {
 		a.ensureOllama(ctx)
-		a.local.Preload(ctx, cfg.ChatModel)
+		a.local.Preload(ctx, cfg.ChatModel, cfg.LocalContext)
 	}
 	return p, cfg.ChatModel, err
 }

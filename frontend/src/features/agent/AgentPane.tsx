@@ -2,18 +2,24 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { onEscape } from '../../lib/keys';
 import { usePresence } from '../../lib/presence';
 import { useSignalEffect } from '@preact/signals';
+import { Agent } from '../../lib/api';
 import { approvals, ask, clear, messages, running } from '../../state/agent';
 import { chatProfile, config } from '../../state/settings';
 import { agentOpen, go } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
 import { ApprovalCard } from './ApprovalCard';
 import { MessageView } from './MessageView';
+import { RichText } from './RichText';
 import { Composer } from './Composer';
 import './agent.css';
 import { ASSISTANT } from '../../lib/assistant';
 
 export function AgentPane() {
   const open = agentOpen.value;
+  // Load a local model while the user types, not after they send.
+  useEffect(() => {
+    if (open) void Agent.Warm().catch(() => {});
+  }, [open]);
   const { mounted } = usePresence(open, 340); // the contents slide out before they go
   return (
     <aside class="agent-pane" data-open={open} aria-label={`${ASSISTANT}, the assistant`} inert={!open}>
@@ -58,11 +64,7 @@ function PaneBody() {
         {approvals.value.map((a) => (
           <ApprovalCard key={a.id} approval={a} />
         ))}
-        {running.value && approvals.value.length === 0 && (
-          <div class="progress" aria-live="polite">
-            <span class="progress-text">{running.value.progress}</span>
-          </div>
-        )}
+        {running.value && approvals.value.length === 0 && <InFlight partial={running.value.partial} progress={running.value.progress} />}
       </div>
 
       <Composer />
@@ -136,3 +138,24 @@ function EmptyState() {
   );
 }
 
+
+/**
+ * The reply as it's being written (local models stream), or what the
+ * assistant is doing. Text that looks like a tool call the model typed out
+ * ("{"name": …}") isn't shown: it's about to become an action, not prose.
+ */
+function InFlight({ partial, progress }: { partial?: string; progress: string }) {
+  const text = partial?.trimStart() ?? '';
+  if (text && !text.startsWith('{') && !text.startsWith('<')) {
+    return (
+      <div class="msg msg-assistant msg-streaming" aria-busy="true">
+        <RichText text={partial!} />
+      </div>
+    );
+  }
+  return (
+    <div class="progress" aria-live="polite">
+      <span class="progress-text">{progress}</span>
+    </div>
+  );
+}

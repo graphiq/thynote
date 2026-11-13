@@ -11,11 +11,15 @@ export function Computer():Promise<app.Computer>;
 
 export function Delete(arg1:string):Promise<void>;
 
+export function Fast():Promise<app.FastStatus>;
+
 export function Installed():Promise<Array<localai.Model>>;
 
 export function Pull(arg1:string):Promise<void>;
 
 export function Running():Promise<Array<localai.Loaded>>;
+
+export function SaveFast():Promise<void>;
 
 export function SpeedTest(arg1:string):Promise<localai.Speed>;
 

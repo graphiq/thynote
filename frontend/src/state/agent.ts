@@ -40,7 +40,8 @@ export type Approval = {
 };
 
 export const messages = signal<ChatMessage[]>([]);
-export const running = signal<{ requestId: string; progress: string } | null>(null);
+/** The request in flight: what it's doing, and the reply so far as it streams (local models). */
+export const running = signal<{ requestId: string; progress: string; partial?: string } | null>(null);
 /** Text (and notes) to put in the composer, e.g. "Ask the assistant about these" from the tree. */
 export const composerDraft = signal<{ text: string; notes: { id: string; title: string }[] } | null>(null);
 export const approvals = signal<Approval[]>([]);
@@ -54,8 +55,12 @@ on<{ kind: string; text: string; approval?: Approval }>('agent:event', (e) => {
   if (e.kind === 'approval' && e.approval) {
     approvals.value = [...approvals.peek(), e.approval];
     announce(`Approval needed: ${e.approval.action}`);
+  } else if (e.kind === 'text') {
+    running.value = { ...r, partial: (r.partial ?? '') + e.text };
+  } else {
+    // A new step or a tool: text streamed so far was a lead-in, not the answer.
+    running.value = { ...r, progress: e.text, partial: '' };
   }
-  else running.value = { ...r, progress: e.text };
 });
 
 on<string>('agent:approval-expired', (id) => {

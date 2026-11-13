@@ -29,3 +29,7 @@ export function Trace(arg1) {
 export function Undo(arg1) {
   return window['go']['app']['AgentAPI']['Undo'](arg1);
 }
+
+export function Warm() {
+  return window['go']['app']['AgentAPI']['Warm']();
+}

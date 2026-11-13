@@ -132,10 +132,10 @@ func TestPreloadSkipsModelsAlreadyInMemory(t *testing.T) {
 	defer srv.Close()
 	m := New(func() string { return srv.URL }, func(Progress) {})
 
-	if loaded, err := m.Preload(context.Background(), "llama3.2"); err != nil || loaded {
+	if loaded, err := m.Preload(context.Background(), "llama3.2", 8192); err != nil || loaded {
 		t.Fatalf("already loaded: loaded=%v err=%v", loaded, err)
 	}
-	if loaded, err := m.Preload(context.Background(), "qwen2.5:7b"); err != nil || !loaded {
+	if loaded, err := m.Preload(context.Background(), "qwen2.5:7b", 8192); err != nil || !loaded {
 		t.Fatalf("cold model: loaded=%v err=%v", loaded, err)
 	}
 }

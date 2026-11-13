@@ -46,6 +46,9 @@ type Request struct {
 	Messages    []Message
 	Tools       []ToolSpec
 	Temperature float64
+	// OnText, if set, receives the reply's text as it's written (providers
+	// that stream; others ignore it and return the whole reply at once).
+	OnText func(delta string)
 }
 
 type Usage struct {

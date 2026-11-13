@@ -101,6 +101,9 @@ func (p *Provider) Chat(ctx context.Context, req llm.Request) (llm.Response, err
 		}
 		body["tools"] = tools
 	}
+	if req.OnText != nil {
+		return p.chatStream(ctx, req, body)
+	}
 	var out struct {
 		Message         message `json:"message"`
 		PromptEvalCount int     `json:"prompt_eval_count"`
@@ -109,15 +112,58 @@ func (p *Provider) Chat(ctx context.Context, req llm.Request) (llm.Response, err
 	if err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/chat", nil, body, &out); err != nil {
 		return llm.Response{}, notFoundAsModelHint(err, req.Model)
 	}
-	msg := llm.Message{Role: llm.RoleAssistant, Content: out.Message.Content}
-	for i, tc := range out.Message.ToolCalls {
+	return response(out.Message, out.PromptEvalCount, out.EvalCount), nil
+}
+
+// chatStream is Chat with the reply streamed: each piece of text goes to
+// req.OnText as it's written, so the user sees the answer form instead of
+// waiting for all of it. The result is the same as Chat's.
+func (p *Provider) chatStream(ctx context.Context, req llm.Request, body map[string]any) (llm.Response, error) {
+	body["stream"] = true
+	var full message
+	var content strings.Builder
+	var inTok, outTok int
+	err := llm.PostStream(ctx, "ollama", p.baseURL+"/api/chat", nil, body, func(line []byte) error {
+		var chunk struct {
+			Message         message `json:"message"`
+			Done            bool    `json:"done"`
+			PromptEvalCount int     `json:"prompt_eval_count"`
+			EvalCount       int     `json:"eval_count"`
+			Error           string  `json:"error"`
+		}
+		if err := json.Unmarshal(line, &chunk); err != nil {
+			return &llm.Error{Kind: llm.ErrBadRequest, Provider: "ollama", Message: "unexpected response: " + err.Error()}
+		}
+		if chunk.Error != "" {
+			return &llm.Error{Kind: llm.ErrBadRequest, Provider: "ollama", Message: chunk.Error}
+		}
+		if d := chunk.Message.Content; d != "" {
+			content.WriteString(d)
+			req.OnText(d)
+		}
+		full.ToolCalls = append(full.ToolCalls, chunk.Message.ToolCalls...)
+		if chunk.Done {
+			inTok, outTok = chunk.PromptEvalCount, chunk.EvalCount
+		}
+		return nil
+	})
+	if err != nil {
+		return llm.Response{}, notFoundAsModelHint(err, req.Model)
+	}
+	full.Content = content.String()
+	return response(full, inTok, outTok), nil
+}
+
+func response(m message, inTok, outTok int) llm.Response {
+	msg := llm.Message{Role: llm.RoleAssistant, Content: m.Content}
+	for i, tc := range m.ToolCalls {
 		msg.ToolCalls = append(msg.ToolCalls, llm.ToolCall{
 			ID:   fmt.Sprintf("call_%d", i),
 			Name: tc.Function.Name,
 			Args: tc.Function.Arguments,
 		})
 	}
-	return llm.Response{Message: msg, Usage: llm.Usage{InputTokens: out.PromptEvalCount, OutputTokens: out.EvalCount}}, nil
+	return llm.Response{Message: msg, Usage: llm.Usage{InputTokens: inTok, OutputTokens: outTok}}
 }
 
 func toWire(msgs []llm.Message) []message {

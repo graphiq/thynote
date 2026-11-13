@@ -1,6 +1,8 @@
 // "This computer": the hardware that decides how local models run, a plain
 // recommendation, and the per-model fit / speed bits used by the lists.
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { Local, message, type app } from '../../lib/api';
+import { toast } from '../../state/feedback';
 import type { localai } from '../../lib/api';
 import { bytes } from '../../lib/format';
 import { computer, loadComputer, speeds, speedTest, testing } from '../../state/computer';
@@ -25,6 +27,7 @@ export function ComputerSection() {
         <Icon name="spark" size={15} />
         <span>{c.advice}</span>
       </p>
+      <FastSettings />
       <p class="muted small">
         Estimates are for a {Math.round(c.context / 1024)}K context window (Settings › Local models). Test a model below for its real speed.
       </p>
@@ -67,5 +70,45 @@ export function SpeedCell({ model }: { model: string }) {
         {s ? 'Test again' : 'Test speed'}
       </button>
     </span>
+  );
+}
+
+/**
+ * Ollama started outside thynote (its tray app) runs without the faster
+ * settings thynote uses when it starts Ollama itself. Offer to save them;
+ * they apply once Ollama restarts.
+ */
+function FastSettings() {
+  const [fast, setFast] = useState<app.FastStatus | null>(null);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => void Local.Fast().then(setFast).catch(() => {}), []);
+  if (!fast || fast.startedByUs || (fast.saved && !saved)) return null;
+  if (saved) {
+    return (
+      <p class="note-line">
+        <Icon name="check" size={15} />
+        <span>Saved. Quit Ollama from the tray (right-click its icon, then Quit) and open it again to use them.</span>
+      </p>
+    );
+  }
+  const save = async () => {
+    try {
+      await Local.SaveFast();
+      setSaved(true);
+    } catch (e) {
+      toast(message(e));
+    }
+  };
+  return (
+    <p class="note-line fast-settings">
+      <Icon name="cpu" size={15} />
+      <span>
+        Ollama was started outside thynote, so it's running without its faster settings (flash attention and a compact context cache: about
+        40% faster replies on a 6 GB graphics card).
+      </span>
+      <button class="quiet-btn" data-strong onClick={() => void save()}>
+        Turn them on
+      </button>
+    </p>
   );
 }

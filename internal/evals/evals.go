@@ -60,7 +60,18 @@ func (s Summary) Passed() int {
 
 func (s Summary) String() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %d/%d passed\n", s.Suite, s.Passed(), len(s.Results))
+	fmt.Fprintf(&b, "%s: %d/%d passed", s.Suite, s.Passed(), len(s.Results))
+	// Agent suites: how long a request takes and how many model calls it needs.
+	var secs float64
+	steps := 0
+	for _, r := range s.Results {
+		secs += r.Seconds
+		steps += r.Steps
+	}
+	if n := len(s.Results); secs > 0 && n > 0 {
+		fmt.Fprintf(&b, " · avg %.1fs, %.1f model calls per request", secs/float64(n), float64(steps)/float64(n))
+	}
+	b.WriteByte('\n')
 	for _, r := range s.Results {
 		mark := "✓"
 		if !r.Passed {

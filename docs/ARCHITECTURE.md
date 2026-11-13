@@ -259,3 +259,17 @@ Voice input is left to the OS: Win+H dictation works in every text field.
 - **Background work:** indexing and task extraction run off the save path. Metrics are written in batches every 2 s.
 - **Vectors:** kept in memory, normalised, scanned brute force. That's a few ms for tens of thousands of chunks, and simpler than an approximate nearest-neighbour index.
 - **Finder:** debounced at 90 ms, and out-of-order responses are dropped.
+
+### Assistant speed (local models)
+
+Measured on an RTX 3060 Laptop (6 GB) with qwen3:8b and the eval sets. Time is mostly spent writing tokens, so getting more of the model onto the GPU matters most.
+
+- **Faster Ollama settings** (`localai/fast*.go`): flash attention plus an 8-bit context cache.
+  - Measured: 15 → 21.6 tokens/s, load 10.9 s → 4.7 s, requests 7.1 s → 4.2 s. Eval scores were unchanged.
+  - They're set automatically when thynote starts Ollama. For an Ollama started elsewhere, the Models page offers to save them in the user environment.
+- **Preload uses the requests' `num_ctx`:** before, Ollama loaded the model and then loaded it again for the first request (13 s → 5.6 s cold).
+- **Warm-up:** opening the assistant pane loads the model (`AgentAPI.Warm`).
+- **Streaming:** Ollama replies stream into the pane as they're written. In the first measurement, the first words came at about 3 s of a 9.5 s reply.
+  - The runner always streams, so the evals exercise this path.
+- **Stable prompt prefix:** the time and schedule ride with the user's message, not the system prompt, so the prompt's start can be reused between requests. The gain was small on GPU, where reading the prompt is already fast.
+- **Tried and dropped:** pre-fetching a search before the first model call (local) saved half a model call but cut qwen3:8b from 17/17 to 11/17 and llama3.2 from 24 to 8 of 35. Small models took the results as the answer.

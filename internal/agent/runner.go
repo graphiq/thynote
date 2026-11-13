@@ -72,8 +72,9 @@ type Outcome struct {
 // Event streams progress to the UI while a run is in flight.
 type Event struct {
 	RunID    string           `json:"runId"`
-	Kind     string           `json:"kind"` // thinking | tool | approval
+	Kind     string           `json:"kind"` // thinking | tool | approval | text (a piece of the reply, streamed)
 	Text     string           `json:"text"`
+	Step     int              `json:"step,omitempty"` // for text: which model call it belongs to
 	Approval *ApprovalRequest `json:"approval,omitempty"`
 }
 
@@ -137,9 +138,9 @@ const noToolsNote = "In this conversation you can't use tools: you can't see, se
 // noToolsPrompt is the whole system prompt for a model that can't use
 // tools: the assistant's usual instructions tell it to search first, which
 // a tool-less model would only pretend to do.
-func noToolsPrompt(now time.Time) string {
-	return "You are " + AssistantName + ", the assistant inside thynote, a private notes app. It is " +
-		now.Format("Monday 2 January 2006, 15:04") + ".\n" + noToolsNote + "\nBe brief and friendly."
+func noToolsPrompt() string {
+	return "You are " + AssistantName + ", the assistant inside thynote, a private notes app. The current time comes in brackets with the user's message.\n" +
+		noToolsNote + "\nBe brief and friendly."
 }
 
 const noToolsHint = "This model can't use tools, so it answered without access to your notes."
@@ -172,7 +173,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 
 	system := req.System
 	if system == "" {
-		system = withAbout(systemPrompt(r.now(), req.Context), req.Prompt, req.History)
+		system = withAbout(systemPrompt(), req.Prompt, req.History)
 	}
 	specs := r.specs
 	if req.NoTools {
@@ -181,10 +182,14 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	modelKey := profile.ID + "/" + req.Model
 	var hint string // shown under a successful reply, if any
 	if _, known := r.noTools.Load(modelKey); known && specs != nil {
-		specs, system, hint = nil, noToolsPrompt(r.now()), noToolsHint
+		specs, system, hint = nil, noToolsPrompt(), noToolsHint
 	}
 	msgs := append([]llm.Message{{Role: llm.RoleSystem, Content: system}}, req.History...)
-	msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: withNotes(req.Prompt, req.Notes)})
+	userMsg := withNotes(req.Prompt, req.Notes)
+	if req.System == "" { // the assistant itself (not e.g. "ask about a selection")
+		userMsg = situation(r.now(), req.Context) + userMsg
+	}
+	msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: userMsg})
 	sentUpTo := 0 // messages already logged as sent
 
 	out := Outcome{RunID: log.id}
@@ -213,7 +218,12 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		observe(Event{RunID: log.id, Kind: "thinking", Text: "Thinking"})
 
 		callStart := r.now()
-		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: specs, Temperature: 0.2}, lim.CallTimeout)
+		// The reply's text streams to the UI as it's written (Ollama; other
+		// providers ignore OnText). A step that turns out to call tools is
+		// replaced by the next "thinking" event, so its text doesn't linger.
+		step := out.Steps
+		onText := func(d string) { observe(Event{RunID: log.id, Kind: "text", Text: d, Step: step}) }
+		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: specs, Temperature: 0.2, OnText: onText}, lim.CallTimeout)
 		if err == nil && len(resp.Message.ToolCalls) == 0 && specs != nil {
 			// Small local models sometimes write the call as text instead of making it.
 			if text, call, ok := textToolCall(resp.Message.Content, r.tools, out.Steps); ok {
@@ -229,7 +239,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 			// and remember, so later requests skip this failed attempt.
 			r.noTools.Store(modelKey, true)
 			specs, hint = nil, noToolsHint
-			msgs[0].Content = noToolsPrompt(r.now()) // the usual instructions are all about tools
+			msgs[0].Content = noToolsPrompt() // the usual instructions are all about tools
 			sentUpTo = 0
 			log.add(EvLimit, map[string]any{"limit": "no_tools", "value": req.Model})
 			out.Steps--

@@ -81,8 +81,11 @@ type agentCase struct {
 }
 
 // TraceTo, when set, receives the full decision log of every failed agent
-// case (thynote eval --trace).
+// case (thynote eval --trace), or of every case with TraceAll.
 var TraceTo io.Writer
+
+// TraceAll logs passing cases too (thynote eval --trace-all), to see timings.
+var TraceAll bool
 
 // Pace is the pause between agent cases, to stay inside free-tier rate limits.
 var Pace time.Duration
@@ -318,7 +321,7 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 		}
 	}
 
-	if len(problems) > 0 && TraceTo != nil {
+	if TraceTo != nil && (len(problems) > 0 || TraceAll) {
 		fmt.Fprintf(TraceTo, "── trace: %s\n", c.Name)
 		for _, e := range out.Trace {
 			fmt.Fprintf(TraceTo, "  [%s] %s\n", e.Kind, e.Data)

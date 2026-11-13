@@ -6,6 +6,7 @@ import (
 
 	"thynote/internal/agent"
 	"thynote/internal/llm"
+	"thynote/internal/localai"
 	"thynote/internal/providers"
 )
 
@@ -45,7 +46,7 @@ func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string, mentions
 		// Load the model before the clock starts: a cold load can outlast
 		// the per-call limit. If this fails, the run reports why.
 		observe(agent.Event{Kind: "thinking", Text: "Loading " + cfg.ChatModel + "…"})
-		a.local.Preload(ctx, cfg.ChatModel)
+		a.local.Preload(ctx, cfg.ChatModel, cfg.LocalContext)
 	}
 
 	label := ""
@@ -153,4 +154,21 @@ func (a *App) attachNotes(ctx context.Context, ids []string) []agent.AttachedNot
 		out = append(out, agent.AttachedNote{ID: id, Title: title, Text: plain})
 	}
 	return out
+}
+
+// Warm loads the local chat model in the background when the assistant pane
+// opens, so the load (several seconds for a large model) happens while the
+// user types instead of after they send. No-op for cloud providers.
+func (g *AgentAPI) Warm() {
+	a := g.a
+	cfg := a.config()
+	if cfg.ChatProvider != "ollama" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(a.ctx, localai.PreloadTimeout)
+		defer cancel()
+		a.ensureOllama(ctx)                                   // starts it if thynote manages Ollama; otherwise it may already be running
+		a.local.Preload(ctx, cfg.ChatModel, cfg.LocalContext) // fails quietly if Ollama isn't up
+	}()
 }

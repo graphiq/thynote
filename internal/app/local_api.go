@@ -90,3 +90,20 @@ func (l *LocalAPI) SpeedTest(model string) (localai.Speed, error) {
 	}
 	return l.a.local.SpeedTest(l.a.ctx, model, l.a.config().LocalContext)
 }
+
+// FastStatus says whether Ollama runs with the faster settings (flash
+// attention, 8-bit context cache). Ollama started by thynote always has
+// them; one started outside (its tray app) only if they're saved in the
+// user's environment, and only after it restarts.
+type FastStatus struct {
+	StartedByUs bool `json:"startedByUs"`
+	Saved       bool `json:"saved"`
+}
+
+func (l *LocalAPI) Fast() FastStatus {
+	return FastStatus{StartedByUs: l.a.local.Status(l.a.ctx).StartedByUs, Saved: localai.FastSettingsSaved()}
+}
+
+// SaveFast stores the faster settings in the user's environment, for an
+// Ollama started outside thynote. It needs restarting to pick them up.
+func (l *LocalAPI) SaveFast() error { return localai.SaveFastSettings() }

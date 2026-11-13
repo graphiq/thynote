@@ -130,6 +130,7 @@ func (m *Manager) Ensure(ctx context.Context) error {
 
 	cmd := exec.Command(bin, "serve")
 	configure(cmd)
+	cmd.Env = FastEnv(os.Environ())
 	if err := cmd.Start(); err != nil {
 		return err
 	}
@@ -304,7 +305,11 @@ const PreloadTimeout = 3 * time.Minute
 // isn't charged to a request's per-call limit. It reports whether it had
 // to load. Failures (e.g. model not installed) are for the request itself
 // to report, with its usual hint.
-func (m *Manager) Preload(ctx context.Context, model string) (loaded bool, err error) {
+//
+// numCtx must match the context window the requests use: Ollama reloads a
+// model whose window changes, so a mismatch loaded it twice (measured: a
+// 6.8 s preload, then 5.5 s more on the first request).
+func (m *Manager) Preload(ctx context.Context, model string, numCtx int) (loaded bool, err error) {
 	if running, err := m.Running(ctx); err == nil {
 		for _, r := range running {
 			if sameModel(r.Name, model) {
@@ -316,7 +321,11 @@ func (m *Manager) Preload(ctx context.Context, model string) (loaded bool, err e
 	defer cancel()
 	// An empty prompt loads the model and returns; the chat call that
 	// follows sets the keep-alive.
-	return true, llm.PostJSON(ctx, "ollama", m.url("/api/generate"), nil, map[string]any{"model": model}, nil)
+	body := map[string]any{"model": model}
+	if numCtx > 0 {
+		body["options"] = map[string]any{"num_ctx": numCtx}
+	}
+	return true, llm.PostJSON(ctx, "ollama", m.url("/api/generate"), nil, body, nil)
 }
 
 // Unload frees a model's memory now instead of waiting for keep-alive.

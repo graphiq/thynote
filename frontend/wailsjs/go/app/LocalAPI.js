@@ -18,6 +18,10 @@ export function Delete(arg1) {
   return window['go']['app']['LocalAPI']['Delete'](arg1);
 }
 
+export function Fast() {
+  return window['go']['app']['LocalAPI']['Fast']();
+}
+
 export function Installed() {
   return window['go']['app']['LocalAPI']['Installed']();
 }
@@ -28,6 +32,10 @@ export function Pull(arg1) {
 
 export function Running() {
   return window['go']['app']['LocalAPI']['Running']();
+}
+
+export function SaveFast() {
+  return window['go']['app']['LocalAPI']['SaveFast']();
 }
 
 export function SpeedTest(arg1) {

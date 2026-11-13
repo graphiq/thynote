@@ -212,6 +212,20 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class FastStatus {
+	    startedByUs: boolean;
+	    saved: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new FastStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.startedByUs = source["startedByUs"];
+	        this.saved = source["saved"];
+	    }
+	}
 	export class ProviderInfo {
 	    id: string;
 	    name: string;
