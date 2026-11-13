@@ -155,6 +155,7 @@ export function Finder() {
             aria-autocomplete="list"
             aria-activedescendant={items[active] ? `finder-opt-${active}` : undefined}
             aria-label="Search notes, or type a command"
+            dir="auto"
             placeholder="Search notes, or type a command"
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}

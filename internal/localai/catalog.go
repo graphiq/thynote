@@ -14,9 +14,9 @@ type Suggestion struct {
 // Catalog is short on purpose: a few good choices per job. Any other
 // model name from ollama.com/library can still be typed in.
 var Catalog = []Suggestion{
-	{Name: "llama3.2", Use: "chat", Size: "2.0 GB", Tools: true, Note: "Small and quick. A good default on most laptops."},
+	{Name: "llama3.2", Use: "chat", Size: "2.0 GB", Tools: true, Note: "Small and quick. Fine for chat; unreliable when the assistant has to do things."},
 	{Name: "qwen2.5:7b", Use: "chat", Size: "4.7 GB", Tools: true, Note: "Noticeably better at using tools. Wants 8 GB+ of free memory."},
-	{Name: "qwen3:8b", Use: "chat", Size: "5.2 GB", Tools: true, Note: "Strong reasoning. Slower without a GPU."},
+	{Name: "qwen3:8b", Use: "chat", Size: "5.2 GB", Tools: true, Note: "The best local assistant in our tests. Wants a GPU with 8 GB+."},
 	{Name: "llama3.1:8b", Use: "chat", Size: "4.9 GB", Tools: true, Note: "Solid all-rounder."},
 	{Name: "gemma3:4b", Use: "chat", Size: "3.3 GB", Tools: false, Note: "Good writing, but can't use tools, so it can't search your notes."},
 	{Name: "nomic-embed-text", Use: "embed", Size: "274 MB", Tools: false, Note: "Powers semantic search. Fast and small."},

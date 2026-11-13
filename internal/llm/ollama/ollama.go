@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
+	"sync"
 
 	"thynote/internal/llm"
 )
@@ -15,16 +17,24 @@ const DefaultURL = "http://localhost:11434"
 
 type Provider struct {
 	baseURL   string
-	keepAlive any // how long Ollama keeps the model loaded after a request
+	keepAlive any  // how long Ollama keeps the model loaded after a request
+	think     bool // let reasoning models think before answering (slower)
+	numCtx    int  // context window in tokens; 0 = Ollama's default (4096)
+	sizes     sync.Map
 }
 
+// SetContext sets the context window (tokens) for chat requests. Ollama's
+// default, 4096, barely fits the assistant's instructions plus one long note.
+func (p *Provider) SetContext(tokens int) { p.numCtx = tokens }
+
 // New returns a provider. keepAlive is a duration like "5m", or "forever"
-// to keep models loaded until thynote unloads them on exit.
-func New(baseURL, keepAlive string) *Provider {
+// to keep models loaded until thynote unloads them on exit. think lets
+// reasoning models (qwen3, deepseek-r1…) think before answering.
+func New(baseURL, keepAlive string, think bool) *Provider {
 	if baseURL == "" {
 		baseURL = DefaultURL
 	}
-	p := &Provider{baseURL: strings.TrimRight(baseURL, "/"), keepAlive: keepAlive}
+	p := &Provider{baseURL: strings.TrimRight(baseURL, "/"), keepAlive: keepAlive, think: think}
 	switch keepAlive {
 	case "":
 		p.keepAlive = "5m"
@@ -76,6 +86,13 @@ func (p *Provider) Chat(ctx context.Context, req llm.Request) (llm.Response, err
 		"stream":     false,
 		"keep_alive": p.keepAlive,
 		"options":    map[string]any{"temperature": req.Temperature},
+	}
+	if p.numCtx > 0 {
+		body["options"].(map[string]any)["num_ctx"] = p.numCtx
+	}
+	// Only reasoning models accept "think"; others reject the field.
+	if Thinks(req.Model) {
+		body["think"] = p.think
 	}
 	if len(req.Tools) > 0 {
 		tools := make([]tool, len(req.Tools))
@@ -151,4 +168,46 @@ func notFoundAsModelHint(err error, model string) error {
 		e.Message = fmt.Sprintf("model %q isn't installed — run `ollama pull %s`", model, model)
 	}
 	return err
+}
+
+// Thinks reports whether a model can think before answering (and so accepts
+// Ollama's "think" switch).
+func Thinks(model string) bool {
+	m := strings.ToLower(model)
+	for _, family := range []string{"qwen3", "deepseek-r1", "gpt-oss", "magistral", "qwq", "phi4-reasoning"} {
+		if strings.HasPrefix(m, family) {
+			return true
+		}
+	}
+	return false
+}
+
+// ParamsB is the model's size in billions of parameters, as Ollama reports it
+// ("3.2B" → 3.2). 0 if unknown. Cached per model.
+func (p *Provider) ParamsB(ctx context.Context, model string) float64 {
+	if v, ok := p.sizes.Load(model); ok {
+		return v.(float64)
+	}
+	var out struct {
+		Details struct {
+			ParameterSize string `json:"parameter_size"`
+		} `json:"details"`
+	}
+	if err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/show", nil, map[string]any{"model": model}, &out); err != nil {
+		return 0
+	}
+	s := strings.ToUpper(strings.TrimSpace(out.Details.ParameterSize))
+	scale := 1.0
+	switch {
+	case strings.HasSuffix(s, "B"):
+		s = strings.TrimSuffix(s, "B")
+	case strings.HasSuffix(s, "M"):
+		s, scale = strings.TrimSuffix(s, "M"), 0.001
+	}
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return 0
+	}
+	p.sizes.Store(model, n*scale)
+	return n * scale
 }

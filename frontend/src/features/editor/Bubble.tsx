@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, type IconName } from '../../ui/Icon';
 import { askTarget } from './AskCard';
+import { place } from '../../lib/zoom';
 
 /** Selection position in viewport coordinates. */
 export type BubbleState = { x: number; top: number; bottom: number };
@@ -40,8 +41,7 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
     const { width, height } = el.getBoundingClientRect();
     const left = Math.max(area.left + EDGE, Math.min(pos.x - width / 2, area.right - width - EDGE));
     const above = pos.top - height - GAP;
-    el.style.left = `${left}px`;
-    el.style.top = `${above >= area.top + EDGE ? above : pos.bottom + GAP}px`;
+    place(el, left, above >= area.top + EDGE ? above : pos.bottom + GAP);
     el.style.visibility = 'visible';
   });
 

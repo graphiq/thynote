@@ -36,9 +36,11 @@ export function RichText({ text, refs }: { text: string; refs?: agent.Ref[] }) {
   const flush = () => {
     if (list.length) {
       blocks.push(
-        <ul key={blocks.length}>
+        <ul key={blocks.length} dir="auto">
           {list.map((l, i) => (
-            <li key={i}>{inline(l, links)}</li>
+            <li key={i} dir="auto">
+              {inline(l, links)}
+            </li>
           ))}
         </ul>,
       );
@@ -57,11 +59,13 @@ export function RichText({ text, refs }: { text: string; refs?: agent.Ref[] }) {
     const heading = line.match(/^#{1,4}\s+(.*)$/);
     blocks.push(
       heading ? (
-        <p key={blocks.length}>
+        <p key={blocks.length} dir="auto">
           <strong>{inline(heading[1], links)}</strong>
         </p>
       ) : (
-        <p key={blocks.length}>{inline(line, links)}</p>
+        <p key={blocks.length} dir="auto">
+          {inline(line, links)}
+        </p>
       ),
     );
   }

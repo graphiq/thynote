@@ -11,6 +11,7 @@ import { reloadTree } from '../state/tree';
 import { Icon } from './Icon';
 import { menuOpener } from './Menu';
 import { NOTE_ICONS, NoteIcon } from './NoteIcon';
+import { place } from '../lib/zoom';
 
 type Picker =
   | { kind: 'icon'; noteId: string; current: string; x: number; y: number }
@@ -41,8 +42,7 @@ export function PickerLayer() {
     const el = ref.current;
     if (!el || !p) return;
     const { width, height } = el.getBoundingClientRect();
-    el.style.left = `${Math.max(8, Math.min(p.x, window.innerWidth - width - 8))}px`;
-    el.style.top = `${Math.max(8, Math.min(p.y, window.innerHeight - height - 8))}px`;
+    place(el, Math.max(8, Math.min(p.x, window.innerWidth - width - 8)), Math.max(8, Math.min(p.y, window.innerHeight - height - 8)));
   });
   if (!p) return null;
   return (

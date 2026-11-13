@@ -134,6 +134,50 @@ export namespace agent {
 
 export namespace app {
 	
+	export class Computer {
+	    gpu: string;
+	    vram: number;
+	    ram: number;
+	    cpu: string;
+	    cores: number;
+	    context: number;
+	    fits: Record<string, localai.Fit>;
+	    advice: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Computer(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.gpu = source["gpu"];
+	        this.vram = source["vram"];
+	        this.ram = source["ram"];
+	        this.cpu = source["cpu"];
+	        this.cores = source["cores"];
+	        this.context = source["context"];
+	        this.fits = this.convertValues(source["fits"], localai.Fit, true);
+	        this.advice = source["advice"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Created {
 	    note: notes.Note;
 	    filedBy?: schedule.Context;
@@ -268,6 +312,26 @@ export namespace llm {
 
 export namespace localai {
 	
+	export class Fit {
+	    level: string;
+	    need: number;
+	    gpuShare: number;
+	    label: string;
+	    detail: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Fit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.level = source["level"];
+	        this.need = source["need"];
+	        this.gpuShare = source["gpuShare"];
+	        this.label = source["label"];
+	        this.detail = source["detail"];
+	    }
+	}
 	export class Loaded {
 	    name: string;
 	    size: number;
@@ -306,6 +370,26 @@ export namespace localai {
 	        this.family = source["family"];
 	        this.parameters = source["parameters"];
 	        this.quantization = source["quantization"];
+	    }
+	}
+	export class Speed {
+	    tokensPerSec: number;
+	    loadSec: number;
+	    gpuShare: number;
+	    label: string;
+	    detail: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Speed(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.tokensPerSec = source["tokensPerSec"];
+	        this.loadSec = source["loadSec"];
+	        this.gpuShare = source["gpuShare"];
+	        this.label = source["label"];
+	        this.detail = source["detail"];
 	    }
 	}
 	export class Status {
@@ -613,6 +697,26 @@ export namespace search {
 
 export namespace settings {
 	
+	export class Theme {
+	    id: string;
+	    name: string;
+	    bg: string;
+	    text: string;
+	    accent: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Theme(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.bg = source["bg"];
+	        this.text = source["text"];
+	        this.accent = source["accent"];
+	    }
+	}
 	export class Settings {
 	    chatProvider: string;
 	    chatModel: string;
@@ -629,10 +733,16 @@ export namespace settings {
 	    selectionModel: string;
 	    smartTasks: string;
 	    localModel: string;
+	    localThinking: boolean;
+	    localContext: number;
 	    noteFont: string;
 	    uiFont: string;
+	    codeFont: string;
 	    noteSize: number;
 	    spellcheck: boolean;
+	    zoom: number;
+	    theme: string;
+	    themes: Theme[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -655,11 +765,35 @@ export namespace settings {
 	        this.selectionModel = source["selectionModel"];
 	        this.smartTasks = source["smartTasks"];
 	        this.localModel = source["localModel"];
+	        this.localThinking = source["localThinking"];
+	        this.localContext = source["localContext"];
 	        this.noteFont = source["noteFont"];
 	        this.uiFont = source["uiFont"];
+	        this.codeFont = source["codeFont"];
 	        this.noteSize = source["noteSize"];
 	        this.spellcheck = source["spellcheck"];
+	        this.zoom = source["zoom"];
+	        this.theme = source["theme"];
+	        this.themes = this.convertValues(source["themes"], Theme);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

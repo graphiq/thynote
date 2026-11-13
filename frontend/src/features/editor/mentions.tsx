@@ -14,6 +14,7 @@ import { toast } from '../../state/feedback';
 import { current, openNote } from '../../state/notes';
 import { titles } from '../../state/tree';
 import { Icon } from '../../ui/Icon';
+import { place } from '../../lib/zoom';
 
 type Item = { id: string; title: string; folder: string } | { create: string };
 
@@ -132,8 +133,7 @@ function MentionList({ props, onKeys }: { props: SuggestionProps<Item>; onKeys: 
     const at = props.clientRect?.();
     if (!el || !at) return;
     const { width, height } = el.getBoundingClientRect();
-    el.style.left = `${Math.min(at.left, window.innerWidth - width - 12)}px`;
-    el.style.top = `${at.bottom + 6 + height <= window.innerHeight - 12 ? at.bottom + 6 : at.top - height - 6}px`;
+    place(el, Math.min(at.left, window.innerWidth - width - 12), at.bottom + 6 + height <= window.innerHeight - 12 ? at.bottom + 6 : at.top - height - 6);
   });
 
   return (

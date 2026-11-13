@@ -3,7 +3,7 @@ import { bind, onEscape } from './lib/keys';
 import { newNote, openLatest } from './state/notes';
 import { refreshContext } from './state/context';
 import { reloadTree, toggleSidebar } from './state/tree';
-import { loadSettings } from './state/settings';
+import { loadSettings, zoomBy } from './state/settings';
 import { agentOpen, finderOpen, go, view } from './state/ui';
 import { AgentPane } from './features/agent/AgentPane';
 import { NotePage } from './features/editor/NotePage';
@@ -34,8 +34,28 @@ export function App() {
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+,', () => go('settings')),
       bind('mod+shift+t', () => go('tasks')),
+      // Zoom: = and + (with or without Shift, or the keypad), −, and 0 to reset.
+      bind('mod+=', () => zoomBy(1)),
+      bind('mod++', () => zoomBy(1)),
+      bind('mod+shift++', () => zoomBy(1)),
+      bind('mod+-', () => zoomBy(-1)),
+      bind('mod+0', () => zoomBy(0)),
     ];
-    return () => unbind.forEach((u) => u());
+    // Ctrl + wheel (and touchpad pinch) zooms too, one step per notch.
+    let lastWheel = 0;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastWheel < 120 || Math.abs(e.deltaY) < 1) return;
+      lastWheel = now;
+      zoomBy(e.deltaY < 0 ? 1 : -1);
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      unbind.forEach((u) => u());
+      window.removeEventListener('wheel', onWheel);
+    };
   }, []);
 
   return (

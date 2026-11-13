@@ -22,7 +22,9 @@ var IDs = []string{"ollama", "gemini", "groq"}
 func New(id string, s settings.Settings, keys secrets.Store) (llm.Provider, error) {
 	switch id {
 	case "ollama":
-		return ollama.New(s.OllamaURL, s.KeepAlive), nil
+		p := ollama.New(s.OllamaURL, s.KeepAlive, s.LocalThinking)
+		p.SetContext(s.LocalContext)
+		return p, nil
 	case "gemini":
 		key, err := keys.Get("gemini")
 		return gemini.New(key), err

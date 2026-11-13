@@ -143,16 +143,6 @@ func (s *Service) Save(ctx context.Context, id, title, body string) (int64, erro
 }
 
 // Append adds text to the end of a note (agent writes).
-func (s *Service) Append(ctx context.Context, id, text string) error {
-	n, err := s.Get(ctx, id)
-	if err != nil {
-		return err
-	}
-	body := DocFromText(n.Plain + "\n\n" + text)
-	_, err = s.Save(ctx, id, n.Title, body)
-	return err
-}
-
 func (s *Service) Recent(ctx context.Context, limit int) ([]Summary, error) {
 	return s.summaries(ctx, `WHERE n.deleted_at IS NULL ORDER BY n.updated_at DESC LIMIT ?`, limit)
 }

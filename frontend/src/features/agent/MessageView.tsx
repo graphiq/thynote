@@ -15,7 +15,9 @@ const statusNote: Record<string, string> = {
 export function MessageView({ message: m }: { message: ChatMessage }) {
   const [why, setWhy] = useState(false);
   if (m.role === 'user') {
-    return <div class="msg msg-user">{m.text}</div>;
+    return <div class="msg msg-user" dir="auto">
+        {m.text}
+      </div>;
   }
   const note = m.status ? statusNote[m.status] : undefined;
   return (

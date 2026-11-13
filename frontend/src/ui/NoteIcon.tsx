@@ -7,10 +7,17 @@ const files = import.meta.glob(
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
 
+// In these, the faint duotone layer is a box behind the symbol rather than a
+// fill of the object, so next to a title it reads as a stray background.
+// They're shown as plain line icons instead.
+const BACKDROP = new Set(['function', 'math-operations', 'pi', 'code', 'chart-line', 'list-checks']);
+
 const inner = new Map<string, string>();
 for (const [path, svg] of Object.entries(files)) {
   const name = path.slice(path.lastIndexOf('/') + 1).replace('-duotone.svg', '');
-  inner.set(name, svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')));
+  let body = svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'));
+  if (BACKDROP.has(name)) body = body.replace(/<[^>]*opacity="0\.2"[^>]*\/>/g, '');
+  inner.set(name, body);
 }
 
 /** Names in picker order (roughly: study, science, tech, mind, nature, life, tools). */

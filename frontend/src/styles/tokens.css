@@ -29,6 +29,9 @@
 
   --hairline: rgb(238 214 222 / 0.05);
   --selection: rgb(215 154 170 / 0.22);
+  --scrim: rgb(10 7 9 / 0.5);
+  --danger: #e8a0a8;
+  /* Everything above is overwritten at runtime by the chosen theme (lib/theme.ts). */
 
   /* Set at runtime from Settings › Appearance. */
   --font-ui: 'Nunito Variable', ui-rounded, system-ui, sans-serif;

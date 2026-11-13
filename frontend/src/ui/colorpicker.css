@@ -1,0 +1,91 @@
+/* Colour picker (ColorPicker.tsx). The gradients here are the picker itself
+   (the colour space being chosen from), not decoration. */
+.cp {
+  position: fixed;
+  z-index: 45;
+  width: 236px;
+  padding: var(--s-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  border-radius: var(--r-lg);
+  background: var(--surface-3);
+  animation: rise var(--t-fast) var(--ease-out);
+}
+
+.cp-field {
+  position: relative;
+  height: 140px;
+  border-radius: var(--r-md);
+  background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.cp-hue {
+  position: relative;
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.cp-knob,
+.cp-hue-knob {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  outline: 1px solid rgb(0 0 0 / 0.35); /* visible on white too */
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cp-hue-knob {
+  top: 50%;
+}
+
+.cp-field:focus-visible,
+.cp-hue:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.cp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.cp-preview {
+  flex: none;
+  width: var(--control);
+  height: var(--control);
+  border-radius: var(--r-sm);
+  outline: 1px solid var(--hairline);
+}
+.cp-hex {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  text-transform: lowercase;
+}
+
+.cp-suggest {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: var(--s-1);
+}
+.cp-swatch {
+  aspect-ratio: 1;
+  border-radius: var(--r-sm);
+  outline: 1px solid var(--hairline);
+  transition: transform var(--t-fast) var(--ease-spring);
+}
+.cp-swatch:hover {
+  transform: scale(1.12);
+}
+.cp-swatch[aria-pressed='true'] {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}

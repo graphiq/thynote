@@ -172,7 +172,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 
 	system := req.System
 	if system == "" {
-		system = systemPrompt(r.now(), req.Context)
+		system = withAbout(systemPrompt(r.now(), req.Context), req.Prompt, req.History)
 	}
 	specs := r.specs
 	if req.NoTools {
@@ -194,7 +194,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	allowed := map[string]bool{} // tools approved for the rest of this run
 
 	finish := func(status Status, reply, hint string) Outcome {
-		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(reply), hint
+		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripIDs(reply)), hint
 		log.add(EvFinal, map[string]any{"status": status, "reply": out.Reply, "hint": hint, "actions": out.Actions})
 		log.finish(out)
 		out.Trace = log.events
@@ -206,6 +206,8 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	}
 
 	var lastText string
+	nudged := false      // sent back once for answering without looking (nudge.go)
+	claimNudged := false // sent back once for claiming a change no tool made
 	for out.Steps < lim.MaxSteps {
 		out.Steps++
 		observe(Event{RunID: log.id, Kind: "thinking", Text: "Thinking"})
@@ -243,7 +245,23 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		lastText = resp.Message.Content
 
 		if len(resp.Message.ToolCalls) == 0 {
-			return finish(StatusDone, resp.Message.Content, hint)
+			if nudge := nudgeFor(resp.Message.Content); specs != nil && !nudged && out.Steps < lim.MaxSteps && nudge != "" {
+				nudged = true
+				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: nudge})
+				log.add(EvLimit, map[string]any{"limit": "nudge", "value": "answered without using its tools"})
+				continue
+			}
+			reply := resp.Message.Content
+			if specs != nil && len(out.Actions) == 0 && claimsChange(reply) {
+				if !claimNudged && out.Steps < lim.MaxSteps {
+					claimNudged = true
+					msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: claimMessage})
+					log.add(EvLimit, map[string]any{"limit": "nudge", "value": "claimed a change no tool made"})
+					continue
+				}
+				reply += NotChangedNotice // never let a false "done" stand unmarked
+			}
+			return finish(StatusDone, reply, hint)
 		}
 		for _, call := range resp.Message.ToolCalls {
 			result := r.callTool(ctx, log, profile, lim, call, allowed, observe, &out)

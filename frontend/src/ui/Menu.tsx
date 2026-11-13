@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { arrowNav, useFocusTrap } from '../lib/a11y';
 import { onEscape } from '../lib/keys';
 import { Icon, type IconName } from './Icon';
+import { place, zoomLevel } from '../lib/zoom';
 
 export type MenuItem = { label: string; icon?: IconName; run: () => void; danger?: boolean } | null; // null = divider
 
@@ -42,8 +43,7 @@ export function MenuLayer() {
     // Keep it on screen.
     const el = ref.current!;
     const r = el.getBoundingClientRect();
-    el.style.left = `${Math.min(m.x, window.innerWidth - r.width - 8)}px`;
-    el.style.top = `${Math.min(m.y, window.innerHeight - r.height - 8)}px`;
+    place(el, Math.min(m.x, window.innerWidth - r.width - 8), Math.min(m.y, window.innerHeight - r.height - 8));
     el.querySelector<HTMLElement>('.menu-item')?.focus({ preventScroll: true });
     const close = (e: Event) => !el.contains(e.target as Node) && (menu.value = null);
     window.addEventListener('mousedown', close, true);
@@ -62,7 +62,7 @@ export function MenuLayer() {
       class="menu"
       ref={ref}
       role="menu"
-      style={{ left: m.x, top: m.y }}
+      style={{ left: m.x / zoomLevel(), top: m.y / zoomLevel() }}
       onKeyDown={(e) => {
         if (e.key === 'Tab') {
           e.preventDefault();

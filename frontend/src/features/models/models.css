@@ -85,3 +85,72 @@
   gap: var(--s-2);
   margin-top: var(--s-3);
 }
+
+/* This computer (Computer.tsx). */
+.computer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.computer-specs {
+  font-size: var(--fs-md);
+  color: var(--text-2);
+}
+.computer-advice {
+  align-items: flex-start;
+  color: var(--text);
+}
+.computer-advice > .icon {
+  margin-top: 3px;
+}
+
+/* Installed rows: name and tags on top, fit and speed underneath. */
+.model-row .row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  white-space: normal;
+}
+.model-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.model-fit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.fit-tag[data-warn='true'] {
+  color: var(--accent);
+}
+.speed {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.speed-result {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.speed-result[data-slow='true'] {
+  color: var(--accent);
+}
+.link-btn {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-3);
+  text-decoration: underline;
+  text-decoration-color: var(--text-4);
+  text-underline-offset: 3px;
+}
+.link-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+.link-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

@@ -227,3 +227,28 @@ func TestModelWithoutToolsStillAnswers(t *testing.T) {
 		t.Fatalf("tool attempts %d (want 1), plain calls %d (want 2)", m.withTools, m.without)
 	}
 }
+
+// A reply that claims a change no tool made gets one chance to act; if it
+// still only claims it, the reply says nothing changed.
+func TestClaimedChangeWithoutAToolIsNeverLeftUnmarked(t *testing.T) {
+	ran := 0
+	say := func(s string) llm.Message { return llm.Message{Role: llm.RoleAssistant, Content: s} }
+	p := &scripted{locality: llm.Local, replies: []llm.Message{
+		say(`The note has been renamed to "Ideas".`),
+		say(`Done, the note has been renamed to "Ideas".`),
+	}}
+	out := NewRunner([]Tool{secretTool(&ran)}, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "rename it", Limits: limits()})
+	if p.calls != 2 {
+		t.Fatalf("model called %d times, want 2 (one nudge)", p.calls)
+	}
+	if !strings.HasSuffix(out.Reply, strings.TrimSpace(NotChangedNotice)) {
+		t.Fatalf("reply not marked: %q", out.Reply)
+	}
+
+	// Taking the second chance: no notice.
+	p = &scripted{locality: llm.Local, replies: []llm.Message{say("It has been renamed."), say("I couldn't rename it, sorry.")}}
+	out = NewRunner([]Tool{secretTool(&ran)}, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "rename it", Limits: limits()})
+	if strings.Contains(out.Reply, "Nothing was actually changed") || out.Reply != "I couldn't rename it, sorry." {
+		t.Fatalf("%q", out.Reply)
+	}
+}

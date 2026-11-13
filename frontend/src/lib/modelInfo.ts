@@ -17,7 +17,7 @@ const rules: { match: RegExp; info: ModelInfo }[] = [
   },
   {
     match: /qwen/i,
-    info: { multilingual: true, tools: true, detail: 'Strong all-rounder in many languages, including Arabic and Chinese. Good at reasoning and code.' },
+    info: { multilingual: true, tools: true, detail: 'Strong all-rounder in many languages, including Arabic and Chinese. qwen3:8b passed 33 of 33 assistant tests (thinking off).' },
   },
   {
     match: /gemma/i,
@@ -29,12 +29,12 @@ const rules: { match: RegExp; info: ModelInfo }[] = [
   },
   {
     match: /gpt-oss/i,
-    info: { multilingual: false, tools: true, detail: 'Best in English. Strong reasoning and reliable tool use.' },
+    info: { multilingual: false, tools: true, detail: 'Best in English. Strong reasoning and reliable tool use (gpt-oss-20b passed 24 of 33 assistant tests before the latest fixes).' },
   },
   // Meta lists 8 languages for Llama 3.1–3.3: en, de, fr, it, pt, hi, es, th.
   {
     match: /llama-?3/i,
-    info: { multilingual: true, tools: true, detail: '8 languages: English, German, French, Italian, Portuguese, Hindi, Spanish and Thai (no Arabic). Uses tools.' },
+    info: { multilingual: true, tools: true, detail: '8 languages: English, German, French, Italian, Portuguese, Hindi, Spanish and Thai (no Arabic). llama3.2 passed 22 of 33 assistant tests: fine for chat, unreliable at doing things.' },
   },
   {
     match: /mistral|mixtral/i,

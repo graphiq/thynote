@@ -15,21 +15,15 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
 	"thynote/internal/agent"
-	"thynote/internal/llm"
-	"thynote/internal/notes"
 	"thynote/internal/schedule"
-	"thynote/internal/search"
 	"thynote/internal/store"
 	"thynote/internal/tasks"
-	"thynote/internal/telemetry"
 )
 
 //go:embed testdata/*.json
@@ -39,6 +33,14 @@ type Result struct {
 	Name   string `json:"name"`
 	Passed bool   `json:"passed"`
 	Detail string `json:"detail,omitempty"`
+
+	// Agent cases also record what happened, for the report.
+	Category string   `json:"category,omitempty"`
+	Prompt   string   `json:"prompt,omitempty"`
+	Tools    []string `json:"tools,omitempty"`
+	Reply    string   `json:"reply,omitempty"`
+	Seconds  float64  `json:"seconds,omitempty"`
+	Steps    int      `json:"steps,omitempty"`
 }
 
 type Summary struct {
@@ -197,119 +199,6 @@ func CalendarContext(ctx context.Context) (Summary, error) {
 		sum.Results = append(sum.Results, r)
 	}
 	return sum, nil
-}
-
-// ── Agent ────────────────────────────────────────────────────────────────
-
-type agentCase struct {
-	Name  string `json:"name"`
-	Notes []struct {
-		Title   string `json:"title"`
-		Content string `json:"content"`
-	} `json:"notes"`
-	Prompt          string   `json:"prompt"`
-	Approve         string   `json:"approve"` // decision for any approval; default "once"
-	ExpectTools     []string `json:"expectTools"`
-	ForbidTools     []string `json:"forbidTools"`
-	ExpectApproval  bool     `json:"expectApproval"`
-	ReplyContains   []string `json:"replyContains"`
-	ExpectNotesLeft *int     `json:"expectNotesLeft"`
-}
-
-// TraceTo, when set, receives the full decision log of every failed agent
-// case (thynote eval --trace).
-var TraceTo io.Writer
-
-// Agent runs every agent case against a provider/model.
-func Agent(ctx context.Context, p llm.Provider, model string) (Summary, error) {
-	cases, err := load[agentCase]("agent.json")
-	if err != nil {
-		return Summary{}, err
-	}
-	sum := Summary{Suite: fmt.Sprintf("agent (%s/%s)", p.Profile().ID, model)}
-	for _, c := range cases {
-		res, err := runAgentCase(ctx, p, model, c)
-		if err != nil {
-			res = Result{Name: c.Name, Detail: err.Error()}
-		}
-		sum.Results = append(sum.Results, res)
-	}
-	return sum, nil
-}
-
-func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase) (Result, error) {
-	db, cleanup, err := tempDB()
-	if err != nil {
-		return Result{}, err
-	}
-	defer cleanup()
-
-	noteSvc := notes.NewService(db)
-	for _, n := range c.Notes {
-		if _, err := noteSvc.CreateFromText(ctx, n.Title, n.Content, ""); err != nil {
-			return Result{}, err
-		}
-	}
-	searchSvc := search.NewService(db, nil, func() search.Embedding { return search.Embedding{} })
-	tools := agent.Toolset(agent.Deps{
-		Notes: noteSvc, Search: searchSvc, Tasks: tasks.NewService(db, true),
-		Schedule: schedule.NewService(db), Reports: telemetry.NewReporter(db),
-	})
-	decision := agent.Decision(c.Approve)
-	if decision == "" {
-		decision = agent.AllowOnce
-	}
-	asked := false
-	approver := agent.ApproverFunc(func(context.Context, agent.ApprovalRequest) (agent.Decision, error) {
-		asked = true
-		return decision, nil
-	})
-	runner := agent.NewRunner(tools, nil, approver, nil)
-	out := runner.Run(ctx, agent.Request{Provider: p, Model: model, Prompt: c.Prompt, Limits: agent.DefaultLimits()})
-
-	called := calledTools(out.Trace)
-	var problems []string
-	if out.Status != agent.StatusDone {
-		problems = append(problems, fmt.Sprintf("status %s (%s)", out.Status, out.Hint))
-	}
-	for _, t := range c.ExpectTools {
-		if !slices.Contains(called, t) {
-			problems = append(problems, "did not call "+t)
-		}
-	}
-	for _, t := range c.ForbidTools {
-		if slices.Contains(called, t) {
-			problems = append(problems, "called forbidden "+t)
-		}
-	}
-	if c.ExpectApproval && !asked {
-		problems = append(problems, "approval gate never fired")
-	}
-	for _, s := range c.ReplyContains {
-		if !strings.Contains(strings.ToLower(out.Reply), strings.ToLower(s)) {
-			problems = append(problems, fmt.Sprintf("reply lacks %q", s))
-		}
-	}
-	if c.ExpectNotesLeft != nil {
-		left, _ := noteSvc.Recent(ctx, 100)
-		if len(left) != *c.ExpectNotesLeft {
-			problems = append(problems, fmt.Sprintf("%d notes left, want %d", len(left), *c.ExpectNotesLeft))
-		}
-	}
-	if len(problems) > 0 && TraceTo != nil {
-		fmt.Fprintf(TraceTo, "── trace: %s\n", c.Name)
-		for _, e := range out.Trace {
-			fmt.Fprintf(TraceTo, "  [%s] %s\n", e.Kind, e.Data)
-		}
-	}
-	if len(problems) > 0 { // show what the model did, so a failure explains itself
-		reply := strings.Join(strings.Fields(out.Reply), " ")
-		if len(reply) > 240 {
-			reply = reply[:240] + "…"
-		}
-		problems = append(problems, fmt.Sprintf("\n      tools: %v\n      reply: %q", called, reply))
-	}
-	return Result{Name: c.Name, Passed: len(problems) == 0, Detail: strings.Join(problems, "; ")}, nil
 }
 
 // calledTools reads executed tools from the trace (declined calls excluded).

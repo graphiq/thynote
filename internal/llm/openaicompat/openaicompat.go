@@ -77,6 +77,7 @@ func (p *Provider) Chat(ctx context.Context, req llm.Request) (llm.Response, err
 	if len(req.Tools) > 0 {
 		tools := make([]map[string]any, len(req.Tools))
 		for i, t := range req.Tools {
+			t.Parameters = nullableOptionals(t.Parameters)
 			tools[i] = map[string]any{"type": "function", "function": t}
 		}
 		body["tools"] = tools

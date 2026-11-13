@@ -11,9 +11,7 @@ type node struct {
 	Text    string         `json:"text,omitempty"`
 	Attrs   map[string]any `json:"attrs,omitempty"`
 	Content []node         `json:"content,omitempty"`
-	Marks   []struct {
-		Type string `json:"type"`
-	} `json:"marks,omitempty"`
+	Marks   []mark         `json:"marks,omitempty"`
 }
 
 // scriptPrefix keeps exponents and indices readable in plain text, so
@@ -88,63 +86,9 @@ func writeBlock(b *strings.Builder, n node) {
 	}
 }
 
-// DocFromText builds a TipTap document from simple markdown-ish text.
-// Used when the agent writes notes; supports headings, task lines and
-// bullet lines, which covers what models reliably produce.
+// DocFromText builds a TipTap document from markdown-ish text: what the
+// assistant writes when it creates or edits notes (markdown.go).
 func DocFromText(text string) string {
-	doc := node{Type: "doc"}
-	var list *node
-	flush := func() {
-		if list != nil {
-			doc.Content = append(doc.Content, *list)
-			list = nil
-		}
-	}
-	para := func(s string) node {
-		p := node{Type: "paragraph"}
-		if s != "" {
-			p.Content = []node{{Type: "text", Text: s}}
-		}
-		return p
-	}
-	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		line := strings.TrimSpace(raw)
-		switch {
-		case strings.HasPrefix(line, "- [ ] "), strings.HasPrefix(line, "- [x] "), strings.HasPrefix(line, "[ ] "), strings.HasPrefix(line, "[x] "):
-			trimmed := strings.TrimPrefix(line, "- ")
-			checked := strings.HasPrefix(trimmed, "[x]")
-			if list == nil || list.Type != "taskList" {
-				flush()
-				list = &node{Type: "taskList"}
-			}
-			list.Content = append(list.Content, node{
-				Type:    "taskItem",
-				Attrs:   map[string]any{"checked": checked},
-				Content: []node{para(strings.TrimSpace(trimmed[3:]))},
-			})
-		case strings.HasPrefix(line, "- "), strings.HasPrefix(line, "* "):
-			if list == nil || list.Type != "bulletList" {
-				flush()
-				list = &node{Type: "bulletList"}
-			}
-			list.Content = append(list.Content, node{Type: "listItem", Content: []node{para(line[2:])}})
-		case strings.HasPrefix(line, "#"):
-			flush()
-			level := len(line) - len(strings.TrimLeft(line, "#"))
-			if level > 3 {
-				level = 3
-			}
-			h := node{Type: "heading", Attrs: map[string]any{"level": level}}
-			if t := strings.TrimSpace(strings.TrimLeft(line, "#")); t != "" {
-				h.Content = []node{{Type: "text", Text: t}}
-			}
-			doc.Content = append(doc.Content, h)
-		default:
-			flush()
-			doc.Content = append(doc.Content, para(line))
-		}
-	}
-	flush()
-	out, _ := json.Marshal(doc)
+	out, _ := json.Marshal(node{Type: "doc", Content: blocksFromText(text)})
 	return string(out)
 }

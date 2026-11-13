@@ -51,6 +51,34 @@ export function SettingsView() {
           </div>
           <Toggle label="Run Ollama for me" on={c.manageOllama} onChange={(v) => void saveSettings({ manageOllama: v })} />
         </div>
+        <div class="setting">
+          <div class="setting-text">
+            <span>How much a local model can read at once</span>
+            <span class="muted">
+              Its context window. Too small, and long notes or chats get silently cut. Larger uses more GPU memory, so on smaller cards
+              replies get slower (8K was about 15% slower than 4K on an RTX 3060 laptop).
+            </span>
+          </div>
+          <Choice
+            value={String(c.localContext)}
+            options={[
+              { value: '4096', label: '4K · fastest' },
+              { value: '8192', label: '8K' },
+              { value: '16384', label: '16K · long notes' },
+            ]}
+            onChange={(v) => void saveSettings({ localContext: Number(v) })}
+          />
+        </div>
+        <div class="setting">
+          <div class="setting-text">
+            <span>Let reasoning models think first</span>
+            <span class="muted">
+              For models like qwen3. Thinking can help with hard questions but makes each reply about ten times slower, and in our tests the
+              assistant did better with it off.
+            </span>
+          </div>
+          <Toggle label="Let reasoning models think first" on={c.localThinking} onChange={(v) => void saveSettings({ localThinking: v })} />
+        </div>
         <button class="quiet-btn" data-strong onClick={() => go('models')}>
           <Icon name="download" size={15} />
           Download and manage models

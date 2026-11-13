@@ -4,6 +4,7 @@ import { bytes } from '../../lib/format';
 import { downloads, startDownload, type Progress } from '../../state/localai';
 import { Icon } from '../../ui/Icon';
 import { modelInfo } from '../../lib/modelInfo';
+import { FitTag } from './Computer';
 
 export function Downloads({ installed }: { installed: localai.Model[] }) {
   const [catalog, setCatalog] = useState<localai.Suggestion[]>([]);
@@ -35,6 +36,7 @@ export function Downloads({ installed }: { installed: localai.Model[] }) {
                 {s.name}
                 <span class="catalog-note">{s.note}</span>
               </span>
+              {s.use !== 'embed' && <FitTag name={s.name} />}
               {modelInfo(s.name)?.multilingual && s.use !== 'embed' && <span class="tag">multilingual</span>}
               <span class="tag">{s.use === 'embed' ? 'search' : s.tools ? 'assistant' : 'chat only'}</span>
               <span class="muted">{s.size}</span>

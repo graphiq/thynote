@@ -4,6 +4,7 @@ import { Local, message, type localai } from '../../lib/api';
 import { bytes } from '../../lib/format';
 import { toast } from '../../state/feedback';
 import { installedVersion } from '../../state/localai';
+import { ComputerSection } from './Computer';
 import { Downloads } from './Downloads';
 import { InMemory } from './InMemory';
 import { Installed } from './Installed';
@@ -35,6 +36,7 @@ export function ModelsView() {
         <p class="lede">Models that run on this computer through Ollama. Nothing you write leaves the device.</p>
 
         <StatusLine status={status} onChange={refreshStatus} />
+        <ComputerSection />
 
         {up && (
           <>

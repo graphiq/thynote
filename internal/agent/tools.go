@@ -27,8 +27,8 @@ type Deps struct {
 // adding one Tool here, with an honest Effect and Egress.
 func Toolset(d Deps) []Tool {
 	return []Tool{
-		searchNotes(d), readNote(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
-		createNote(d), appendToNote(d), moveNote(d), addTask(d), completeTask(d),
+		searchNotes(d), readNote(d), listNotes(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
+		createNote(d), appendToNote(d), replaceInNote(d), renameNote(d), moveNote(d), addTask(d), completeTask(d),
 		deleteNote(d),
 	}
 }
@@ -59,15 +59,30 @@ func searchNotes(d Deps) Tool {
 				return Result{}, err
 			}
 			if len(hits) == 0 {
+				// Small models follow a hint here better than one in the system prompt.
+				if s := notes.Scripts(a.Query); len(s) > 0 && s[0] != "Latin" {
+					return Result{Output: "No matching notes. The user's notes may be in another language: search again with the key words in English."}, nil
+				}
 				return Result{Output: "No matching notes."}, nil
 			}
 			var b strings.Builder
 			var refs []Ref
 			for _, h := range hits {
-				fmt.Fprintf(&b, "- id=%s title=%q folder=%q updated=%s\n  %s\n", h.NoteID, orUntitled(h.Title), h.Folder,
-					time.UnixMilli(h.UpdatedAt).Format("2006-01-02"), stripMarks(h.Snippet))
+				written := "" // which alphabets the note uses, so "the Arabic note" can be answered
+				excerpt := stripMarks(h.Snippet)
+				if n, err := d.Notes.Get(ctx, h.NoteID); err == nil {
+					written = strings.Join(notes.Scripts(n.Plain), ", ")
+					// The index snippet is a few words and can stop just short of
+					// the answer; give the passage around the match instead.
+					if p := passage(n.Plain, a.Query, 420); p != "" {
+						excerpt = p
+					}
+				}
+				fmt.Fprintf(&b, "- id=%s title=%q folder=%q updated=%s written_in=%q\n  %s\n", h.NoteID, orUntitled(h.Title), h.Folder,
+					editedAt(h.UpdatedAt), written, excerpt)
 				refs = append(refs, Ref{NoteID: h.NoteID, Title: h.Title, Role: "found"})
 			}
+			b.WriteString("(Excerpts are partial. If the answer isn't in one, call read_note for the full text.)\n")
 			return Result{Output: b.String(), Refs: refs}, nil
 		},
 	}
@@ -90,7 +105,7 @@ func readNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			n, err := d.Notes.Get(ctx, a.ID)
+			n, err := findNote(ctx, d, a.ID)
 			if err != nil {
 				return Result{}, err
 			}
@@ -160,6 +175,19 @@ func getSchedule(d Deps) Tool {
 				fmt.Fprintf(&b, "- %s %s–%s (%s)\n", e.Title, time.UnixMilli(e.StartAt).Format("Mon 2 Jan 15:04"),
 					time.UnixMilli(e.EndAt).Format("15:04"), e.Source)
 			}
+			// "What's on tomorrow?" usually means to-dos too; models often ask
+			// the schedule for it, so the answer is here either way.
+			if d.Tasks != nil {
+				if list, err := d.Tasks.List(ctx, false); err == nil {
+					until := now.AddDate(0, 0, 7).UnixMilli()
+					b.WriteString("Open tasks due in the next 7 days:\n")
+					for _, t := range list {
+						if t.DueAt != nil && *t.DueAt <= until {
+							fmt.Fprintf(&b, "- %s (due %s)\n", t.Text, time.UnixMilli(*t.DueAt).Format("Mon 2 Jan"))
+						}
+					}
+				}
+			}
 			return Result{Output: b.String()}, nil
 		},
 	}
@@ -193,7 +221,7 @@ func createNote(d Deps) Tool {
 	}
 	return Tool{
 		Name: "create_note", Effect: Write,
-		Description: "Create a note. Content is plain text; lines starting with '# ' become headings, '- ' bullets, '- [ ] ' tasks.",
+		Description: "Create a note. Content is Markdown (headings, **bold**, lists, - [ ] tasks).",
 		Params:      `{"type":"object","properties":{"title":{"type":"string"},"content":{"type":"string"},"folder":{"type":"string"}},"required":["title","content"]}`,
 		Describe: func(_ context.Context, raw json.RawMessage) string {
 			a, _ := args[in](raw)
@@ -204,7 +232,10 @@ func createNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			folder, _ := resolveFolder(ctx, d, a.Folder)
+			folder, _, choices := resolveFolder(ctx, d, a.Folder)
+			if len(choices) > 1 {
+				return Result{Output: ambiguousFolder(a.Folder, choices, "created")}, nil
+			}
 			n, err := d.Notes.CreateFromText(ctx, a.Title, a.Content, folder)
 			if err != nil {
 				return Result{}, err
@@ -225,7 +256,7 @@ func appendToNote(d Deps) Tool {
 	}
 	return Tool{
 		Name: "append_to_note", Effect: Write,
-		Description: "Add text to the end of an existing note.",
+		Description: "Add Markdown text to the end of an existing note.",
 		Params:      `{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}},"required":["id","text"]}`,
 		Describe: func(ctx context.Context, raw json.RawMessage) string {
 			a, _ := args[in](raw)
@@ -236,10 +267,11 @@ func appendToNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			before, err := d.Notes.Get(ctx, a.ID)
+			before, err := findNote(ctx, d, a.ID)
 			if err != nil {
 				return Result{}, err
 			}
+			a.ID = before.ID
 			if err := d.Notes.Append(ctx, a.ID, a.Text); err != nil {
 				return Result{}, err
 			}
@@ -266,7 +298,10 @@ func moveNote(d Deps) Tool {
 		Params:      `{"type":"object","properties":{"id":{"type":"string"},"folder":{"type":"string"}},"required":["id","folder"]}`,
 		Describe: func(ctx context.Context, raw json.RawMessage) string {
 			a, _ := args[in](raw)
-			path, isNew := resolveFolder(ctx, d, a.Folder)
+			path, isNew, choices := resolveFolder(ctx, d, a.Folder)
+			if len(choices) > 1 {
+				return fmt.Sprintf("Move %s to “%s” (matches %d folders, so nothing will move)", noteLabel(ctx, d, a.ID), a.Folder, len(choices))
+			}
 			if path == "" {
 				return fmt.Sprintf("Move %s out of its folder", noteLabel(ctx, d, a.ID))
 			}
@@ -280,11 +315,15 @@ func moveNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			before, err := d.Notes.Get(ctx, a.ID)
+			before, err := findNote(ctx, d, a.ID)
 			if err != nil {
 				return Result{}, err
 			}
-			path, isNew := resolveFolder(ctx, d, a.Folder)
+			a.ID = before.ID
+			path, isNew, choices := resolveFolder(ctx, d, a.Folder)
+			if len(choices) > 1 {
+				return Result{Output: ambiguousFolder(a.Folder, choices, "moved")}, nil
+			}
 			if err := d.Notes.Move(ctx, a.ID, path); err != nil {
 				return Result{}, err
 			}
@@ -336,28 +375,40 @@ func listFolders(d Deps) Tool {
 // it clearly means one: same path ignoring case, or a bare name that is the
 // last part of exactly one folder ("Linear Algebra" → "School/Linear Algebra").
 // isNew reports that nothing matched and the path will be created.
-func resolveFolder(ctx context.Context, d Deps, name string) (path string, isNew bool) {
+//
+// When the name matches more than one folder by its last part (School/Math
+// and Work/Math for "Math"), choices lists them and nothing should happen:
+// guessing, or making a third "Math", is worse than asking.
+func resolveFolder(ctx context.Context, d Deps, name string) (path string, isNew bool, choices []string) {
 	name = notes.CleanPath(name)
 	if name == "" {
-		return "", false
+		return "", false, nil
 	}
 	folders, err := d.Notes.Folders(ctx)
 	if err != nil {
-		return name, false
+		return name, false, nil
 	}
 	var byBase []string
 	for _, f := range folders {
 		if strings.EqualFold(f.Name, name) {
-			return f.Name, false
+			return f.Name, false, nil
 		}
 		if base := f.Name[strings.LastIndex(f.Name, "/")+1:]; strings.EqualFold(base, name) {
 			byBase = append(byBase, f.Name)
 		}
 	}
-	if len(byBase) == 1 {
-		return byBase[0], false
+	switch len(byBase) {
+	case 0:
+		return name, true, nil
+	case 1:
+		return byBase[0], false, nil
 	}
-	return name, true
+	return name, false, byBase
+}
+
+func ambiguousFolder(name string, choices []string, verb string) string {
+	return fmt.Sprintf("“%s” matches more than one folder: %s. Nothing was %s. Ask the user which one they mean, then use its full path.",
+		name, strings.Join(choices, ", "), verb)
 }
 
 func removeIfEmpty(ctx context.Context, d Deps, path string) {
@@ -419,7 +470,7 @@ func completeTask(d Deps) Tool {
 	}
 	return Tool{
 		Name: "complete_task", Effect: Write,
-		Description: "Mark a task as done, by id from list_tasks.",
+		Description: "Mark a task as done, by its id from list_tasks (its exact text also works if only one open task matches).",
 		Params:      `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`,
 		Describe:    func(context.Context, json.RawMessage) string { return "Mark a task done" },
 		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
@@ -427,11 +478,16 @@ func completeTask(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
+			t, err := findTask(ctx, d, a.ID)
+			if err != nil {
+				return Result{}, err
+			}
+			a.ID = t.ID
 			if err := d.Tasks.SetDone(ctx, a.ID, true); err != nil {
 				return Result{}, err
 			}
 			return Result{
-				Output: "Done.",
+				Output: fmt.Sprintf("Marked “%s” done.", t.Text),
 				Undo:   func(ctx context.Context) error { return d.Tasks.SetDone(ctx, a.ID, false) },
 			}, nil
 		},
@@ -455,11 +511,16 @@ func deleteNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
+			n, err := findNote(ctx, d, a.ID)
+			if err != nil {
+				return Result{}, err
+			}
+			a.ID = n.ID
 			if err := d.Notes.Delete(ctx, a.ID); err != nil {
 				return Result{}, err
 			}
 			return Result{
-				Output: "Deleted.",
+				Output: fmt.Sprintf("Deleted “%s”.", orUntitled(n.Title)),
 				Undo:   func(ctx context.Context) error { return d.Notes.Restore(ctx, a.ID) },
 			}, nil
 		},
@@ -467,7 +528,7 @@ func deleteNote(d Deps) Tool {
 }
 
 func noteLabel(ctx context.Context, d Deps, id string) string {
-	if n, err := d.Notes.Get(ctx, id); err == nil {
+	if n, err := findNote(ctx, d, id); err == nil {
 		return "“" + orUntitled(n.Title) + "”"
 	}
 	return "(unknown note)"

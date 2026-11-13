@@ -10,6 +10,10 @@ export function Catalog() {
   return window['go']['app']['LocalAPI']['Catalog']();
 }
 
+export function Computer() {
+  return window['go']['app']['LocalAPI']['Computer']();
+}
+
 export function Delete(arg1) {
   return window['go']['app']['LocalAPI']['Delete'](arg1);
 }
@@ -24,6 +28,10 @@ export function Pull(arg1) {
 
 export function Running() {
   return window['go']['app']['LocalAPI']['Running']();
+}
+
+export function SpeedTest(arg1) {
+  return window['go']['app']['LocalAPI']['SpeedTest'](arg1);
 }
 
 export function Start() {

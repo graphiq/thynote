@@ -15,10 +15,11 @@ export type Toast = {
 export const toasts = signal<Toast[]>([]);
 let nextId = 1;
 
-export function toast(text: string, opts: Omit<Toast, 'id' | 'text'> & { ms?: number } = {}) {
+export function toast(text: string, opts: Omit<Toast, 'id' | 'text'> & { ms?: number } = {}): number {
   const t: Toast = { id: nextId++, text, action: opts.action, tone: opts.tone ?? 'plain' };
   toasts.value = [...toasts.value.slice(-2), t];
   window.setTimeout(() => dismiss(t.id), opts.ms ?? (t.action ? 6000 : 3200));
+  return t.id;
 }
 
 export function dismiss(id: number) {

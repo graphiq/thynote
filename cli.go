@@ -19,6 +19,7 @@ const usage = `thynote — run without arguments to open the app.
 
   thynote report [--days 30] [--json]          usage & performance report
   thynote eval [--provider ollama] [--model m]  run evals (deterministic + agent)
+        [--only text] [--pace 3s] [--report out.md] [--trace]
   thynote models [--provider groq]              list the models a provider offers
 `
 
@@ -72,10 +73,18 @@ func cmdEval(args []string) int {
 	providerID := fs.String("provider", "", "run agent evals against this provider (ollama, gemini, groq)")
 	model := fs.String("model", "", "model name (defaults to the provider's default)")
 	trace := fs.Bool("trace", false, "print the full decision log of failed agent cases")
+	only := fs.String("only", "", "run only agent cases whose name or category contains this")
+	cases := fs.String("cases", "agent", "agent case set: agent (tuned on) or agent_heldout (fresh, for an honest score)")
+	pace := fs.Duration("pace", 0, "pause between agent cases (free tiers have rate limits)")
+	report := fs.String("report", "", "append a markdown report of every agent case (with replies) to this file")
+	think := fs.Bool("think", false, "let local reasoning models (qwen3…) think first")
+	numCtx := fs.Int("ctx", 8192, "context window for local models, in tokens")
 	fs.Parse(args)
 	if *trace {
 		evals.TraceTo = os.Stdout
 	}
+	evals.Only, evals.Pace, evals.Cases = *only, *pace, *cases+".json"
+	evals.Progress = os.Stderr // live, one line per agent case
 	ctx := context.Background()
 
 	failed := false
@@ -93,6 +102,7 @@ func cmdEval(args []string) int {
 
 	if *providerID != "" {
 		cfg := settings.Defaults()
+		cfg.LocalThinking, cfg.LocalContext = *think, *numCtx
 		p, err := providers.New(*providerID, cfg, secrets.Keyring{})
 		if err != nil {
 			return fail(err)
@@ -106,6 +116,14 @@ func cmdEval(args []string) int {
 			return fail(err)
 		}
 		fmt.Print(sum)
+		if *report != "" {
+			f, err := os.OpenFile(*report, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+			if err != nil {
+				return fail(err)
+			}
+			fmt.Fprint(f, sum.Markdown())
+			f.Close()
+		}
 		failed = failed || sum.Passed() < len(sum.Results)
 	}
 	if failed {

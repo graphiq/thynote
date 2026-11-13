@@ -7,6 +7,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"regexp"
+	"strconv"
 )
 
 type Settings struct {
@@ -31,14 +33,37 @@ type Settings struct {
 	SelectionModel string `json:"selectionModel"` // "ask about a selection": assistant | local
 	SmartTasks     string `json:"smartTasks"`     // model-assisted task extraction: off | local | assistant
 	LocalModel     string `json:"localModel"`     // the Ollama model "local" smart features use
+	LocalThinking  bool   `json:"localThinking"`  // let local reasoning models think first: smarter on hard asks, much slower
+	LocalContext   int    `json:"localContext"`   // context window for local chat, tokens: 4096 | 8192 | 16384
 
 	// Typography. Fonts are CSS family names: a preset or any installed font.
 	NoteFont string `json:"noteFont"`
 	UIFont   string `json:"uiFont"`
+	CodeFont string `json:"codeFont"` // code blocks and inline code
 	NoteSize int    `json:"noteSize"` // px
 
-	Spellcheck bool `json:"spellcheck"` // underline misspelled words in notes (never in code)
+	Spellcheck bool    `json:"spellcheck"` // underline misspelled words in notes (never in code)
+	Zoom       float64 `json:"zoom"`       // page zoom (Ctrl +/−/0), applied by the frontend
+
+	// Theme is a built-in theme id (frontend/src/lib/theme.ts) or the id of
+	// one of Themes, the user's own.
+	Theme  string  `json:"theme"`
+	Themes []Theme `json:"themes"`
 }
+
+// Theme is a user-made theme: three colours, everything else is derived.
+type Theme struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Bg     string `json:"bg"`
+	Text   string `json:"text"`
+	Accent string `json:"accent"`
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+
+// maxThemes keeps a runaway import from bloating settings.
+const maxThemes = 40
 
 // Defaults are private by default: local models, local embeddings.
 func Defaults() Settings {
@@ -58,10 +83,15 @@ func Defaults() Settings {
 		SelectionModel: "assistant",
 		SmartTasks:     "off", // it reads notes in the background, so it's opt-in
 		LocalModel:     "llama3.2",
+		LocalThinking:  false, // in the assistant evals, thinking was ~10x slower and timed out more
+		LocalContext:   8192,  // Ollama's 4096 default overflows with one long note
 		NoteFont:       "rounded",
 		UIFont:         "rounded",
+		CodeFont:       "cascadia",
 		NoteSize:       15,
 		Spellcheck:     true,
+		Zoom:           1,
+		Theme:          "noir-rose",
 	}
 }
 
@@ -90,6 +120,9 @@ func (s Settings) normalize() Settings {
 	if !selectionModels[s.SelectionModel] {
 		s.SelectionModel = d.SelectionModel
 	}
+	if s.LocalContext != 4096 && s.LocalContext != 8192 && s.LocalContext != 16384 {
+		s.LocalContext = d.LocalContext
+	}
 	if !smartTaskModes[s.SmartTasks] {
 		s.SmartTasks = d.SmartTasks
 	}
@@ -101,6 +134,29 @@ func (s Settings) normalize() Settings {
 	}
 	if s.UIFont == "" {
 		s.UIFont = d.UIFont
+	}
+	if s.CodeFont == "" {
+		s.CodeFont = d.CodeFont
+	}
+	if s.Theme == "" {
+		s.Theme = d.Theme
+	}
+	themes := make([]Theme, 0, len(s.Themes))
+	for _, t := range s.Themes {
+		if t.ID == "" || !hexColor.MatchString(t.Bg) || !hexColor.MatchString(t.Text) || !hexColor.MatchString(t.Accent) {
+			continue // a broken theme is dropped, not fatal
+		}
+		if t.Name == "" {
+			t.Name = "My theme"
+		}
+		themes = append(themes, t)
+	}
+	if len(themes) > maxThemes {
+		themes = themes[:maxThemes]
+	}
+	s.Themes = themes
+	if s.Zoom < 0.3 || s.Zoom > 3 {
+		s.Zoom = d.Zoom
 	}
 	s.NoteSize = clamp(s.NoteSize, 12, 24, d.NoteSize)
 	s.MaxSteps = clamp(s.MaxSteps, 1, 20, d.MaxSteps)
@@ -148,4 +204,35 @@ func (st *Store) Save(ctx context.Context, s Settings) (Settings, error) {
 	_, err = st.db.ExecContext(ctx,
 		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, string(raw))
 	return s, err
+}
+
+// presetBackgrounds mirrors the built-in themes' backgrounds in
+// frontend/src/lib/theme.ts, so the window opens in the right colour
+// before the page has loaded (no flash).
+var presetBackgrounds = map[string]string{
+	"noir-rose": "#0b090a",
+	"graphite":  "#0d0e10",
+	"midnight":  "#0a0d14",
+	"moss":      "#0b0d0b",
+	"ember":     "#0e0a08",
+	"paper":     "#f6f2ef",
+}
+
+// Background is the active theme's background colour as RGB, and whether
+// it is a light theme (for the window's title bar).
+func (s Settings) Background() (r, g, b uint8, light bool) {
+	hex := presetBackgrounds["noir-rose"]
+	if bg, ok := presetBackgrounds[s.Theme]; ok {
+		hex = bg
+	}
+	for _, t := range s.Themes {
+		if t.ID == s.Theme && hexColor.MatchString(t.Bg) {
+			hex = t.Bg
+		}
+	}
+	n, _ := strconv.ParseUint(hex[1:], 16, 32)
+	r, g, b = uint8(n>>16), uint8(n>>8), uint8(n)
+	// Same rule as the frontend's isLight, approximated with perceived brightness.
+	light = 0.2126*float64(r)+0.7152*float64(g)+0.0722*float64(b) > 160
+	return r, g, b, light
 }

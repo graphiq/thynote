@@ -419,7 +419,7 @@ textarea:focus-visible {
   color: var(--text-3);
 }
 .menu-item[data-danger='true']:hover {
-  color: #e8a0a8;
+  color: var(--danger);
 }
 .menu-divider {
   height: 1px;
@@ -439,4 +439,14 @@ textarea:focus-visible {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Mixed Arabic/English labels: each one reads in its own direction. */
+.tree-label,
+.finder-title,
+.finder-snippet,
+.task-text,
+.msg-ref {
+  unicode-bidi: plaintext;
+  text-align: left; /* the interface is left to right; only the text flips */
 }

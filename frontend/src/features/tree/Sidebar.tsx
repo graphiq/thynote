@@ -36,6 +36,7 @@ function Panel() {
           <input
             placeholder="Filter"
             aria-label="Filter notes and folders"
+            dir="auto"
             value={query}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={(e) => {

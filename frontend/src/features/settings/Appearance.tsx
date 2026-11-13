@@ -1,19 +1,47 @@
 import { useState } from 'preact/hooks';
-import { fontPresets, fontStack, isPreset } from '../../lib/fonts';
-import { config, previewSettings, saveSettings } from '../../state/settings';
+import { codeFontPresets, fontPresets, fontStack, isPreset } from '../../lib/fonts';
+import { config, previewSettings, saveSettings, zoomBy } from '../../state/settings';
+import { ZOOM_STEPS } from '../../lib/zoom';
 import { Stepper, Toggle } from '../../ui/Controls';
+import { Themes } from './Themes';
 
 export function Appearance() {
   const c = config.value!;
   return (
     <>
+      <Themes />
       <FontPicker label="Note font" hint="Used for titles and the page you write on." field="noteFont" value={c.noteFont} />
       <FontPicker label="Interface font" hint="Menus, lists and the assistant." field="uiFont" value={c.uiFont} />
+      <FontPicker
+        label="Code font"
+        hint="Code blocks and inline code."
+        field="codeFont"
+        value={c.codeFont}
+        presets={codeFontPresets}
+      />
       <div class="setting">
         <div class="setting-text">
           <span>Note text size</span>
         </div>
         <Stepper value={c.noteSize} min={12} max={24} unit="px" onChange={(v) => void saveSettings({ noteSize: v })} />
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <span>Zoom</span>
+          <span class="muted">Ctrl + and Ctrl −, or Ctrl and scroll. Ctrl 0 resets.</span>
+        </div>
+        <span class="stepper">
+          <button onClick={() => zoomBy(-1)} disabled={c.zoom <= ZOOM_STEPS[0]} aria-label="Zoom out">
+            −
+          </button>
+          <span class="stepper-value">
+            {Math.round((c.zoom || 1) * 100)}
+            <span class="muted"> %</span>
+          </span>
+          <button onClick={() => zoomBy(1)} disabled={c.zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]} aria-label="Zoom in">
+            +
+          </button>
+        </span>
       </div>
       <div class="setting">
         <div class="setting-text">
@@ -27,8 +55,20 @@ export function Appearance() {
 }
 
 /** Presets render in their own face; "Custom" takes any installed font family. */
-function FontPicker({ label, hint, field, value }: { label: string; hint: string; field: 'noteFont' | 'uiFont'; value: string }) {
-  const custom = !isPreset(value);
+function FontPicker({
+  label,
+  hint,
+  field,
+  value,
+  presets = fontPresets,
+}: {
+  label: string;
+  hint: string;
+  field: 'noteFont' | 'uiFont' | 'codeFont';
+  value: string;
+  presets?: typeof fontPresets;
+}) {
+  const custom = !isPreset(value, presets);
   const [editing, setEditing] = useState(custom);
   const [draft, setDraft] = useState(custom ? value : '');
 
@@ -44,7 +84,7 @@ function FontPicker({ label, hint, field, value }: { label: string; hint: string
         <span class="muted">{hint}</span>
       </div>
       <div class="font-choices">
-        {fontPresets.map((p) => (
+        {presets.map((p) => (
           <button
             key={p.key}
             class="font-choice"
@@ -68,7 +108,7 @@ function FontPicker({ label, hint, field, value }: { label: string; hint: string
             class="field"
             placeholder="Any installed font, e.g. Inter, Iosevka, Literata"
             value={draft}
-            style={{ fontFamily: draft ? fontStack(draft) : undefined }}
+            style={{ fontFamily: draft ? fontStack(draft, presets) : undefined }}
             onInput={(e) => {
               setDraft(e.currentTarget.value);
               if (e.currentTarget.value.trim()) previewSettings({ [field]: e.currentTarget.value.trim() });
@@ -76,7 +116,7 @@ function FontPicker({ label, hint, field, value }: { label: string; hint: string
             onBlur={commit}
             onKeyDown={(e) => e.key === 'Enter' && commit()}
           />
-          <span class="muted key-help">The font must be installed on this computer. If it isn't, Rounded is used.</span>
+          <span class="muted key-help">The font must be installed on this computer. If it isn't, {presets[0].label} is used.</span>
         </div>
       )}
     </div>

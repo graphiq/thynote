@@ -102,6 +102,16 @@ func New(dbPath string) (*App, error) {
 }
 
 // Startup is called by Wails once the window exists.
+// StartupLook is the saved settings the window needs before the page loads:
+// the theme's background, so it opens without a flash.
+func (a *App) StartupLook() settings.Settings {
+	cfg, err := a.settings.Load(context.Background())
+	if err != nil {
+		return settings.Defaults()
+	}
+	return cfg
+}
+
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	a.indexer.Start(ctx)

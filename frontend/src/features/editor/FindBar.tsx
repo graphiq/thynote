@@ -31,6 +31,7 @@ export function FindBar({ editor }: { editor: () => Editor | null }) {
           class="find-input"
           placeholder="Find in note"
           aria-label="Find in note"
+          dir="auto"
           value={ui.query}
           onInput={(e) => ed && setFind(ed, e.currentTarget.value)}
           onKeyDown={(e) => {

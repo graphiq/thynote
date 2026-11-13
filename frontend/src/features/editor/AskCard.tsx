@@ -12,6 +12,7 @@ import { toast } from '../../state/feedback';
 import { config, providers } from '../../state/settings';
 import { Icon } from '../../ui/Icon';
 import { RichText } from '../agent/RichText';
+import { place } from '../../lib/zoom';
 
 export type AskTarget = { id: number; text: string; insertAt: number; x: number; top: number; bottom: number };
 export const askTarget = signal<AskTarget | null>(null);
@@ -57,9 +58,12 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
     if (!el) return;
     const area = (el.closest('.stage') ?? document.body).getBoundingClientRect();
     const { width, height } = el.getBoundingClientRect();
-    el.style.left = `${Math.max(area.left + 12, Math.min(target.x - width / 2, area.right - width - 12))}px`;
     const below = target.bottom + 10;
-    el.style.top = `${below + height <= window.innerHeight - 12 ? below : Math.max(area.top + 12, target.top - height - 10)}px`;
+    place(
+      el,
+      Math.max(area.left + 12, Math.min(target.x - width / 2, area.right - width - 12)),
+      below + height <= window.innerHeight - 12 ? below : Math.max(area.top + 12, target.top - height - 10),
+    );
   });
 
   const run = async (request: string) => {
@@ -108,6 +112,7 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
             ref={focusOnMount}
             placeholder="Or ask anything about it…"
             aria-label="Ask about the selection"
+            dir="auto"
             value={question}
             onInput={(e) => setQuestion(e.currentTarget.value)}
             onKeyDown={(e) => e.key === 'Enter' && question.trim() && void run(question.trim())}

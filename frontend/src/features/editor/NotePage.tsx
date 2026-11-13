@@ -63,6 +63,7 @@ function Title() {
       rows={1}
       placeholder="Untitled"
       aria-label="Note title"
+      dir="auto"
       value={title.value}
       onInput={(e) => setTitle(e.currentTarget.value.replace(/\n/g, ''))}
       onKeyDown={(e) => {

@@ -9,6 +9,7 @@ import { ask, cancel, composerDraft, running } from '../../state/agent';
 import { chatProfile } from '../../state/settings';
 import { titles } from '../../state/tree';
 import { Icon } from '../../ui/Icon';
+import { place } from '../../lib/zoom';
 
 const MAX_MENTIONS = 5; // the backend attaches at most this many
 const LIMIT = 6;
@@ -120,6 +121,7 @@ export function Composer() {
           rows={1}
           placeholder="Ask anything · @ to mention a note"
           aria-label="Ask the assistant"
+          dir="auto"
           value={text}
           onInput={(e) => {
             setText(e.currentTarget.value);
@@ -181,8 +183,8 @@ function MentionPicker(props: { anchor: HTMLElement; hits: NoteHit[]; active: nu
   useLayoutEffect(() => {
     const el = ref.current!;
     const box = props.anchor.getBoundingClientRect();
-    el.style.left = `${Math.max(12, Math.min(box.left, window.innerWidth - el.offsetWidth - 12))}px`;
-    el.style.top = `${box.top - el.offsetHeight - 8}px`;
+    const { width, height } = el.getBoundingClientRect(); // screen pixels, like box
+    place(el, Math.max(12, Math.min(box.left, window.innerWidth - width - 12)), box.top - height - 8);
   });
   return (
     <div class="mention-list" ref={ref} role="listbox">

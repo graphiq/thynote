@@ -10,6 +10,7 @@ import { config } from '../../state/settings';
 import { AskCard, askTarget } from './AskCard';
 import { Bubble, type BubbleState } from './Bubble';
 import { CodeBlock } from './codeblock';
+import { Direction } from './direction';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
 import { NoteMention } from './mentions';
@@ -74,6 +75,7 @@ export function Editor() {
           code: { HTMLAttributes: { spellcheck: 'false' } }, // inline `code`
         }),
         CodeBlock,
+        Direction,
         TaskList,
         TaskItem.configure({ nested: true }),
         Placeholder.configure({ placeholder: 'Start writing…' }),

@@ -61,7 +61,19 @@ func TestAmbiguousNameIsNotGuessed(t *testing.T) {
 	ctx := context.Background()
 	ns.Create(ctx, "School/Labs", "")
 	ns.Create(ctx, "Work/Labs", "")
-	if path, isNew := resolveFolder(ctx, d, "Labs"); path != "Labs" || !isNew {
-		t.Fatalf("ambiguous name resolved to %q (new=%v)", path, isNew)
+	if _, _, choices := resolveFolder(ctx, d, "Labs"); len(choices) != 2 {
+		t.Fatalf("ambiguous name wasn't flagged: %v", choices)
+	}
+	// And moving there changes nothing, rather than making a third "Labs".
+	n, _ := ns.Create(ctx, "", "")
+	res, err := moveNote(d).Run(ctx, json.RawMessage(`{"id":"`+n.ID+`","folder":"labs"}`))
+	if err != nil || res.Undo != nil {
+		t.Fatalf("%q %v", res.Output, err)
+	}
+	if got, _ := ns.Get(ctx, n.ID); got.Folder != "" {
+		t.Fatalf("moved to %q", got.Folder)
+	}
+	if f, _ := ns.Folders(ctx); len(f) != 4 { // School, School/Labs, Work, Work/Labs
+		t.Fatalf("folders: %+v", f)
 	}
 }

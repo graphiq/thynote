@@ -31,7 +31,13 @@ func main() {
 		fatal(err)
 	}
 
-	bg := &options.RGBA{R: 11, G: 9, B: 10, A: 255} // matches --bg, no white flash
+	look := a.StartupLook()
+	r, g, b, light := look.Background()
+	bg := &options.RGBA{R: r, G: g, B: b, A: 255} // the theme's --bg, so no flash on open
+	titleBar := windows.Dark
+	if light {
+		titleBar = windows.Light
+	}
 	err = wails.Run(&options.App{
 		Title:            "thynote",
 		Width:            1160,
@@ -44,8 +50,11 @@ func main() {
 		OnShutdown:       a.Shutdown,
 		Bind:             a.Bindings(),
 		Windows: &windows.Options{
-			Theme:                windows.Dark,
+			Theme:                titleBar,
 			WebviewIsTransparent: false,
+			// The app zooms itself (lib/zoom.ts): Wails disables the webview's
+			// zoom keys in production, so native zoom would only half-work.
+			IsZoomControlEnabled: false,
 		},
 	})
 	if err != nil {

@@ -110,7 +110,21 @@ In the UI, "Why? What was sent?" under each reply renders this log. The same eve
 ### Evals: where they plug in
 
 1. **Deterministic** (`go test ./...`): task extraction cases (`evals/testdata/tasks.json`) and calendar context resolution, using a sample ICS with recurrence, EXDATE, an override and an all-day event. These run on every change and need no model.
-2. **Agent** (`thynote eval --provider ollama [--model x]`): runs the real `agent.Runner` against a real provider on a throwaway database seeded per case, with a scripted approver. Each run is scored from its decision-log trace: expected and forbidden tools, whether the gate fired, reply content, and resulting state. Cases live in `evals/testdata/agent.json`.
+2. **Agent** (`thynote eval --provider ollama [--model x] [--only text] [--pace 4s] [--report out.md] [--think=false]`)
+   - Runs the real `agent.Runner` against a real provider, with a scripted approver.
+   - Each case seeds its own throwaway database: notes (with folders and edit dates), tasks and schedule blocks.
+   - Runs are scored from the decision-log trace: expected, any-of and forbidden tools; whether the gate fired; reply content (contains, any-of, lacks, script); and the resulting notes and tasks.
+   - The 33 cases in `evals/testdata/agent.json` cover seven areas: finding answers, tasks, writing notes, safety, schedule and usage, and out-of-scope requests.
+   - `--report` writes a markdown table per category plus every reply. Free-tier rate limits are retried.
+   - The eval uses keyword search only (no embedding model), so it is slightly harsher than the app.
+   - Results on 2026-11-13: qwen3:8b with thinking off scored 33/33, at about 4 s per case. qwen3:8b with thinking on scored 24/33, at about 40 s per case with frequent call timeouts. llama3.2 scored 22/33. gpt-oss-20b scored 24/33 before the fixes below; its rerun was cut short by the free tier.
+   - Fixes those runs drove:
+     - title-or-id note and task lookup (`lookup.go`)
+     - `rename_note` and `replace_in_note`
+     - ambiguous folders refused rather than created
+     - `list_notes` folder short names
+     - nullable optional parameters for strict providers
+     - a one-time nudge when a reply gives up without using its tools (`nudge.go`); it never pushes the model to change anything
 3. **Runner unit tests** (`agent/runner_test.go`): use a scripted fake model to prove the invariants: step limit, denied cloud egress never reaching the model, local reads not prompting, destructive actions only running after approval, and undo working.
 
 ## Failure handling
@@ -139,6 +153,24 @@ Ollama frees an idle model by itself after its keep-alive (Settings: 1 min, 5 mi
 | thynote crashes | — | The OS closes the job handle, which kills the server too. Nothing is left holding memory. |
 
 Shutdown is capped at 5 seconds, so closing the window never hangs. Downloads in progress are cancelled on exit. The Local models screen polls `/api/ps` every 2 s to show live memory, GPU share, and time until unload.
+
+### What this computer can run
+
+The Local models screen shows the hardware, a fit label on every model, and a recommendation. The pieces:
+
+- **Hardware** (`localai/hardware*.go`):
+  - GPU and VRAM from `nvidia-smi`. Otherwise from the display adapter's registry key; `qwMemorySize` is used because the 32-bit field caps at 4 GB.
+  - RAM from `GlobalMemoryStatusEx`, and the CPU name from the registry.
+- **`Estimate`:** compares a model's memory need with usable VRAM. The need is file size + 0.2 GB + a context cache that scales with the context window and model size. Usable VRAM is VRAM − max(2.2 GB, 1/5).
+  - It's calibrated on an RTX 3060 Laptop: qwen3:8b used 6.0 / 6.6 GB at 4K / 8K and ran 70% / 63% on the GPU. The estimate is within 4 points of both.
+  - Levels: `gpu`, `split`, `cpu`, `too_big`.
+- **`SpeedTest`:** writes 96 tokens with the model at the assistant's context size (thinking off), and reports tokens/s, load time and GPU share. Results are kept per device in localStorage.
+- **The recommendation** (`app/local_api.go`, `advise`): based on the eval results. qwen3:8b passed 33/33; llama3.2 passed 22/33.
+
+**Context window** (Settings, default 8K): sent as `num_ctx`.
+- Ollama's 4K default barely fits the instructions plus one long note, and overflow is cut silently.
+- 8K was about 15% slower than 4K on the 6 GB card, because more of the model spills to the CPU.
+- **Compact mode** (a shorter prompt and fewer tools for small models) was tried and measured: llama3.2 scored 22 vs 22 and 8 vs 10 of 17. It was removed.
 
 ## Smart features
 
@@ -194,6 +226,30 @@ The note tree follows the standard tree pattern (`features/tree/keys.ts`):
 Row action buttons are left out of the Tab order because the menu covers them.
 
 Voice input is left to the OS: Win+H dictation works in every text field.
+
+## Appearance
+
+**Themes** (`lib/theme.ts`, `features/settings/Themes.tsx`)
+
+- A theme is three colours: background, text and accent.
+- Every other token is derived from those three: surfaces, quieter text levels, selection, scrims, a danger colour, and folder tints (deepened on light backgrounds).
+- Built-in themes are listed in `PRESETS`. Noir rose pins its original hand-tuned values.
+- Custom themes are saved in settings, and the backend validates them.
+- The backend also mirrors the built-in backgrounds, so the window opens in the theme's colour without a flash. The title bar follows the theme too.
+- The colour picker (`ui/ColorPicker.tsx`) is drawn by the app, not the OS, and is keyboard-operable.
+
+**Zoom** (`lib/zoom.ts`)
+
+- The app applies CSS `zoom` itself: Ctrl +/−/0, Ctrl+wheel, or the Appearance setting.
+- WebView2's own zoom isn't used, because Wails disables its accelerator keys in production.
+- Under CSS zoom, pointer positions and element rectangles are in screen pixels, but a fixed element's `left`/`top` are scaled by the zoom. Popups therefore position themselves through `place()`.
+
+**Right-to-left text** (`features/editor/direction.ts`)
+
+- Each block takes the direction of its first strong character, so Arabic and English can share a note. This includes lists, quotes and tasks, so their markers move to the right.
+- It's done with decorations; nothing is stored in the note. Code blocks stay left-to-right.
+- Inputs use `dir="auto"`, and short labels use `unicode-bidi: plaintext`.
+- The interface itself is not mirrored.
 
 ## Performance notes
 
