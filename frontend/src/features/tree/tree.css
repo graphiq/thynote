@@ -7,7 +7,7 @@
   height: 100%;
   background: var(--surface-1);
   border-radius: 0 var(--r-lg) var(--r-lg) 0; /* inner corners, like the assistant pane */
-  animation: slide-in 300ms var(--ease-spring) both;
+  animation: slide-in 300ms var(--ease-spring) backwards; /* no lingering transform (see agent.css) */
 }
 .sidebar[data-leaving='true'] {
   animation: slide-out 220ms var(--ease-out) both;

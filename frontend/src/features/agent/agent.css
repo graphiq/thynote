@@ -23,8 +23,11 @@
   flex-direction: column;
   transition: opacity 200ms var(--ease-out), transform 260ms var(--ease-out);
 }
+/* "backwards", not "both": a transform left on after the animation would
+   make the pane the frame for fixed popups (the @ note list), pushing
+   them off-screen. */
 .agent-pane[data-open='true'] .pane-inner {
-  animation: pane-in 380ms var(--ease-out) both;
+  animation: pane-in 380ms var(--ease-out) backwards;
 }
 .agent-pane[data-open='false'] .pane-inner {
   opacity: 0;
@@ -32,7 +35,7 @@
 }
 /* Header, conversation and composer arrive one after another. */
 .agent-pane[data-open='true'] .pane-inner > * {
-  animation: pane-part 420ms var(--ease-out) both;
+  animation: pane-part 420ms var(--ease-out) backwards;
 }
 .agent-pane[data-open='true'] .pane-inner > :nth-child(2) {
   animation-delay: 50ms;
