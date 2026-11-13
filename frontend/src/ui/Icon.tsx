@@ -45,15 +45,11 @@ import search from '@phosphor-icons/core/duotone/magnifying-glass-duotone.svg?ra
 import sidebar from '@phosphor-icons/core/duotone/sidebar-simple-duotone.svg?raw';
 import sliders from '@phosphor-icons/core/duotone/sliders-horizontal-duotone.svg?raw';
 import spark from '@phosphor-icons/core/duotone/sparkle-duotone.svg?raw';
+import assistant from '@phosphor-icons/core/duotone/chat-circle-dots-duotone.svg?raw'; // Fluke, the assistant
 import stop from '@phosphor-icons/core/duotone/stop-duotone.svg?raw';
 import trash from '@phosphor-icons/core/duotone/trash-duotone.svg?raw';
 import tray from '@phosphor-icons/core/duotone/tray-duotone.svg?raw';
 import write from '@phosphor-icons/core/duotone/note-pencil-duotone.svg?raw';
-import { ASSISTANT } from '../lib/assistant';
-
-// The assistant's mark: its initial on a soft rounded square (the square
-// takes the duotone tone, like the other icons' fills).
-const assistant = `<svg viewBox="0 0 256 256"><rect x="20" y="20" width="216" height="216" rx="68" opacity="0.2"/><text x="128" y="181" text-anchor="middle" font-size="150" font-weight="800" style="font-family: var(--font-ui)">${ASSISTANT[0]}</text></svg>`;
 
 const raw = {
   assistant,
