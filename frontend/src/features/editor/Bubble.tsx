@@ -55,7 +55,7 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
       ))}
       <span class="bubble-sep" role="separator" />
       <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
-        <Icon name="thyme" size={16} />
+        <Icon name="assistant" size={16} />
         Ask
       </button>
     </div>

@@ -8,12 +8,17 @@ import (
 	"thynote/internal/llm"
 )
 
+// AssistantName is what the assistant is called (the frontend's
+// lib/assistant.ts uses the same). "Fluke": sometimes it nails it,
+// sometimes it's a fluke.
+const AssistantName = "Fluke"
+
 func systemPrompt(now time.Time, activeContext string) string {
 	where := "The user has nothing scheduled right now."
 	if activeContext != "" {
 		where = fmt.Sprintf("According to their schedule, the user is currently in: %q.", activeContext)
 	}
-	return fmt.Sprintf(`You are Thyme, the assistant inside thynote, a private notes app.
+	return fmt.Sprintf(`You are %s, the assistant inside thynote, a private notes app.
 It is %s. %s
 
 How to work:
@@ -37,7 +42,7 @@ Doing things:
 - You can't set alarms, send email or messages, browse the web or check live information (weather, news). Say so plainly. If something close helps (a task with a due date instead of an alarm), offer or do it, and call it what it is.
 
 Tone: calm, plain and brief. No exclamation marks, no emoji, no "let me know if you need anything else".`,
-		now.Format("Monday 2 January 2006, 15:04 MST"), where)
+		AssistantName, now.Format("Monday 2 January 2006, 15:04 MST"), where)
 }
 
 // noteID matches an id a model copied from tool output into its reply, like

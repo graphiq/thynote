@@ -10,12 +10,13 @@ import { ApprovalCard } from './ApprovalCard';
 import { MessageView } from './MessageView';
 import { Composer } from './Composer';
 import './agent.css';
+import { ASSISTANT } from '../../lib/assistant';
 
 export function AgentPane() {
   const open = agentOpen.value;
   const { mounted } = usePresence(open, 340); // the contents slide out before they go
   return (
-    <aside class="agent-pane" data-open={open} aria-label="Thyme, the assistant" inert={!open}>
+    <aside class="agent-pane" data-open={open} aria-label={`${ASSISTANT}, the assistant`} inert={!open}>
       {mounted && <PaneBody />}
     </aside>
   );
@@ -69,7 +70,7 @@ function PaneBody() {
   );
 }
 
-/** "Thyme", with its brain (the model) one click away. */
+/** The assistant's name, with its brain (the model) one click away. */
 function ModelBadge() {
   const p = chatProfile.value;
   const model = config.value?.chatModel ?? '';
@@ -88,19 +89,19 @@ function ModelBadge() {
   if (!p) return <span />;
   const local = p.locality === 'local';
   return (
-    <div class="thyme" ref={box}>
-      <button class="thyme-name" aria-expanded={open} aria-haspopup="dialog" title="Thyme's brain" onClick={() => setOpen(!open)}>
-        <Icon name="thyme" size={16} />
-        Thyme
-        <span class="thyme-where">
+    <div class="persona" ref={box}>
+      <button class="persona-name" aria-expanded={open} aria-haspopup="dialog" title={`${ASSISTANT}'s brain`} onClick={() => setOpen(!open)}>
+        <Icon name="assistant" size={17} />
+        {ASSISTANT}
+        <span class="persona-where">
           <Icon name={local ? 'lock' : 'cloud'} size={13} />
           {local ? 'on this device' : `${p.name} cloud`}
         </span>
       </button>
       {open && (
-        <div class="thyme-brain" role="dialog" aria-label="Thyme's brain">
-          <span class="label">Thyme's brain</span>
-          <span class="thyme-model">{model}</span>
+        <div class="persona-brain" role="dialog" aria-label={`${ASSISTANT}'s brain`}>
+          <span class="label">{ASSISTANT}'s brain</span>
+          <span class="persona-model">{model}</span>
           <span class="muted">
             {local ? `Runs on this computer with ${p.name}. Nothing leaves the device.` : `Runs on ${p.name}'s servers. Notes it reads are sent there, after you approve.`}
           </span>
@@ -122,8 +123,8 @@ const suggestions = [
 function EmptyState() {
   return (
     <div class="pane-empty stagger">
-      <p class="pane-empty-title">Hi, I'm Thyme</p>
-      <p class="muted">I can search, read, file and write your notes and tasks. Anything I change can be undone.</p>
+      <p class="pane-empty-title">Hi, I'm {ASSISTANT}</p>
+      <p class="muted">I search, read, file and write your notes and tasks. I usually get it right, and anything I change can be undone.</p>
       <div class="pane-suggestions">
         {suggestions.map((s) => (
           <button key={s} class="suggestion" onClick={() => void ask(s)}>

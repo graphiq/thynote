@@ -58,7 +58,7 @@
 
 .pane-head {
   position: relative;
-  z-index: 5; /* its popover (Thyme's brain) sits above the conversation */
+  z-index: 5; /* its popover (the assistant's brain) sits above the conversation */
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -78,12 +78,12 @@
   gap: 2px;
 }
 
-/* "Thyme" and its brain (AgentPane.tsx). */
-.thyme {
+/* The assistant's name and its brain (AgentPane.tsx). */
+.persona {
   position: relative;
   min-width: 0;
 }
-.thyme-name {
+.persona-name {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -96,14 +96,14 @@
   white-space: nowrap;
   transition: background var(--t-fast);
 }
-.thyme-name:hover,
-.thyme-name[aria-expanded='true'] {
+.persona-name:hover,
+.persona-name[aria-expanded='true'] {
   background: var(--surface-2);
 }
-.thyme-name > .icon {
+.persona-name > .icon {
   color: var(--accent);
 }
-.thyme-where {
+.persona-where {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -111,7 +111,7 @@
   font-weight: 500;
   color: var(--text-3);
 }
-.thyme-brain {
+.persona-brain {
   position: absolute;
   z-index: 20;
   top: calc(100% + 6px);
@@ -125,13 +125,13 @@
   background: var(--surface-3);
   animation: rise var(--t-fast) var(--ease-out);
 }
-.thyme-model {
+.persona-model {
   font-family: var(--mono);
   font-size: var(--fs-md);
   color: var(--text);
   word-break: break-all;
 }
-.thyme-brain .quiet-btn {
+.persona-brain .quiet-btn {
   align-self: flex-start;
   margin-top: var(--s-1);
 }

@@ -138,7 +138,7 @@ const noToolsNote = "In this conversation you can't use tools: you can't see, se
 // tools: the assistant's usual instructions tell it to search first, which
 // a tool-less model would only pretend to do.
 func noToolsPrompt(now time.Time) string {
-	return "You are Thyme, the assistant inside thynote, a private notes app. It is " +
+	return "You are " + AssistantName + ", the assistant inside thynote, a private notes app. It is " +
 		now.Format("Monday 2 January 2006, 15:04") + ".\n" + noToolsNote + "\nBe brief and friendly."
 }
 

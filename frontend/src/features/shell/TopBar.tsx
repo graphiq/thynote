@@ -9,6 +9,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Ring } from '../../ui/Ring';
 import { NoteCrumbs } from './NoteCrumbs';
 import './shell.css';
+import { ASSISTANT } from '../../lib/assistant';
 
 const viewNames: Partial<Record<View, string>> = {
   tasks: 'Tasks',
@@ -45,11 +46,11 @@ export function TopBar() {
         <button
           class="icon-btn"
           data-assistant
-          title={`Thyme, your assistant (${modLabel} J)`}
+          title={`${ASSISTANT}, your assistant (${modLabel} J)`}
           aria-pressed={agentOpen.value}
           onClick={() => (agentOpen.value = !agentOpen.value)}
         >
-          <Icon name="thyme" />
+          <Icon name="assistant" />
         </button>
       </div>
     </header>

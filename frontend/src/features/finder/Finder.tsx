@@ -15,6 +15,7 @@ import { agentOpen, finderOpen, go } from '../../state/ui';
 import { Highlight } from '../../ui/Highlight';
 import { Icon, type IconName } from '../../ui/Icon';
 import './finder.css';
+import { ASSISTANT } from '../../lib/assistant';
 
 type Item =
   | { kind: 'note'; id: string; hit: search.Hit }
@@ -39,8 +40,8 @@ function commands(query: string): Item[] {
     matched.push({
       kind: 'command',
       id: 'ask',
-      icon: 'thyme',
-      label: `Ask Thyme: ${query.trim()}`,
+      icon: 'assistant',
+      label: `Ask ${ASSISTANT}: ${query.trim()}`,
       run: () => {
         agentOpen.value = true;
         void ask(query);

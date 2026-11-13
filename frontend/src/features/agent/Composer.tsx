@@ -10,6 +10,7 @@ import { chatProfile } from '../../state/settings';
 import { titles } from '../../state/tree';
 import { Icon } from '../../ui/Icon';
 import { place } from '../../lib/zoom';
+import { ASSISTANT } from '../../lib/assistant';
 
 const MAX_MENTIONS = 5; // the backend attaches at most this many
 const LIMIT = 6;
@@ -119,8 +120,8 @@ export function Composer() {
         <textarea
           ref={ref}
           rows={1}
-          placeholder="Ask Thyme · @ to mention a note"
-          aria-label="Ask Thyme"
+          placeholder={`Ask ${ASSISTANT} · @ to mention a note`}
+          aria-label={`Ask ${ASSISTANT}`}
           dir="auto"
           value={text}
           onInput={(e) => {

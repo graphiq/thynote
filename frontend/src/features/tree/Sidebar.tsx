@@ -10,6 +10,7 @@ import { drop, editing } from './dnd';
 import { keepRover, onTreeKey } from './keys';
 import { Children } from './TreeRows';
 import './tree.css';
+import { ASSISTANT } from '../../lib/assistant';
 
 export function Sidebar() {
   const open = sidebarOpen.value;
@@ -82,8 +83,8 @@ function Panel({ leaving }: { leaving: boolean }) {
           <span>
             {count} {count === 1 ? 'note' : 'notes'} selected
           </span>
-          <button class="quiet-btn" title="Ask Thyme about these" onClick={() => askAbout([...selected.value])}>
-            <Icon name="thyme" size={14} />
+          <button class="quiet-btn" title={`Ask ${ASSISTANT} about these`} onClick={() => askAbout([...selected.value])}>
+            <Icon name="assistant" size={14} />
             Ask
           </button>
           <button class="quiet-btn" title="Clear the selection (Esc)" onClick={clearSelection}>
