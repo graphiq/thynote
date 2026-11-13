@@ -1,111 +1,75 @@
-import type { ComponentChildren } from 'preact';
+// The assistant's replies, rendered as full Markdown (lib/markdown.ts):
+// tables, headings, lists, quotes, highlighted code, links and math.
+// Afterwards, titles of notes the assistant touched become links, every
+// block gets automatic text direction (Arabic reads right to left), and web
+// links open in the browser instead of replacing the app.
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { BrowserOpenURL } from '../../../wailsjs/runtime/runtime';
 import type { agent } from '../../lib/api';
+import { renderMarkdown, typesetMath } from '../../lib/markdown';
 import { openNote } from '../../state/notes';
 import { linker } from './noteLinks';
 
-type Linker = ReturnType<typeof linker>;
-
-// Minimal, safe rendering of model output: paragraphs, bullet lists,
-// **bold** and `code`. No HTML injection: everything is JSX text. Titles of
-// notes the assistant touched become links.
-function inline(s: string, links: Linker): ComponentChildren[] {
-  return s.split(/(\*\*[^*]+\*\*|`[^`]+`|(?<![\w*])\*[^*\s][^*]*\*(?![\w*]))/g).map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) return <strong key={i}>{linked(part.slice(2, -2), links)}</strong>;
-    if (part.length > 2 && part.startsWith('*') && part.endsWith('*')) return <em key={i}>{linked(part.slice(1, -1), links)}</em>;
-    if (part.startsWith('`') && part.endsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>;
-    return linked(part, links);
-  });
-}
-
-function linked(text: string, links: Linker): ComponentChildren {
-  if (!links) return text;
-  return links.split(text).map((piece, i) =>
-    typeof piece === 'string' ? (
-      piece
-    ) : (
-      <button key={i} class="note-link" title="Open note" onClick={() => void openNote(piece.id)}>
-        {piece.title}
-      </button>
-    ),
-  );
-}
+const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th';
+// Never turn text inside these into note links.
+const NO_LINKS = 'a, code, pre, .math-tex, .katex, button';
 
 export function RichText({ text, refs }: { text: string; refs?: agent.Ref[] }) {
-  const links = linker(refs);
-  const blocks: ComponentChildren[] = [];
-  let list: string[] = [];
-  let ordered = false;
-  const flush = () => {
-    if (list.length) {
-      const items = list.map((l, i) => (
-        <li key={i} dir="auto">
-          {inline(l, links)}
-        </li>
-      ));
-      blocks.push(
-        ordered ? (
-          <ol key={blocks.length} dir="auto">
-            {items}
-          </ol>
-        ) : (
-          <ul key={blocks.length} dir="auto">
-            {items}
-          </ul>
-        ),
-      );
-      list = [];
+  const ref = useRef<HTMLDivElement>(null);
+  const html = useMemo(() => renderMarkdown(text), [text]);
+
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    root.querySelectorAll<HTMLElement>(BLOCKS).forEach((el) => (el.dir = 'auto'));
+    root.querySelectorAll<HTMLElement>('pre').forEach((el) => (el.dir = 'ltr'));
+    linkNotes(root, refs);
+    void typesetMath(root);
+  }, [html, refs]);
+
+  const onClick = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    const note = target.closest<HTMLElement>('[data-note-id]');
+    if (note) {
+      e.preventDefault();
+      return void openNote(note.dataset.noteId!);
+    }
+    const a = target.closest<HTMLAnchorElement>('a[href]');
+    if (a) {
+      e.preventDefault(); // navigating would replace the app itself
+      if (/^(https?:|mailto:)/i.test(a.href)) BrowserOpenURL(a.href);
     }
   };
-  const lines = text.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    // ``` fences: code keeps its layout; a fence without a language is
-    // usually the model quoting text (e.g. what it wrote into a note).
-    if (line.startsWith('```')) {
-      flush();
-      const lang = line.slice(3).trim();
-      const body: string[] = [];
-      for (i++; i < lines.length && !lines[i].trim().startsWith('```'); i++) body.push(lines[i]);
-      const content = body.join('\n').replace(/^\n+|\n+$/g, '');
-      if (!content) continue;
-      blocks.push(
-        lang ? (
-          <pre key={blocks.length} class="rich-code" dir="ltr">
-            <code>{content}</code>
-          </pre>
-        ) : (
-          <blockquote key={blocks.length} class="rich-quote" dir="auto">
-            {content.split('\n').map((l, k) => (
-              <p key={k}>{inline(l.trim(), links)}</p>
-            ))}
-          </blockquote>
-        ),
-      );
-      continue;
+
+  return <div class="rich" ref={ref} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** Replace mentions of touched notes' titles (first mention each) with link buttons. */
+function linkNotes(root: HTMLElement, refs: agent.Ref[] | undefined) {
+  const links = linker(refs);
+  if (!links) return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest(NO_LINKS) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const texts: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n as Text);
+  for (const t of texts) {
+    const parts = links.split(t.data);
+    if (parts.length === 1 && typeof parts[0] === 'string') continue;
+    const frag = document.createDocumentFragment();
+    for (const p of parts) {
+      if (typeof p === 'string') frag.append(p);
+      else {
+        // A link, not a button: buttons don't wrap with the text around them.
+        const a = document.createElement('a');
+        a.className = 'note-link';
+        a.href = '#';
+        a.title = 'Open note';
+        a.dataset.noteId = p.id;
+        a.textContent = p.title;
+        frag.append(a);
+      }
     }
-    const bullet = line.match(/^([-*•]|\d+[.)])\s+(.*)$/);
-    if (bullet) {
-      const isNum = /\d/.test(bullet[1]);
-      if (list.length && isNum !== ordered) flush();
-      ordered = isNum;
-      list.push(bullet[2]);
-      continue;
-    }
-    flush();
-    if (!line) continue;
-    const heading = line.match(/^#{1,4}\s+(.*)$/);
-    blocks.push(
-      heading ? (
-        <p key={blocks.length} dir="auto">
-          <strong>{inline(heading[1], links)}</strong>
-        </p>
-      ) : (
-        <p key={blocks.length} dir="auto">
-          {inline(line, links)}
-        </p>
-      ),
-    );
+    t.replaceWith(frag);
   }
-  flush();
-  return <div class="rich">{blocks}</div>;
 }

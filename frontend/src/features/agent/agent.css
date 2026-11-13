@@ -197,40 +197,71 @@
   color: var(--text);
 }
 
-.rich p {
-  margin: 0 0 0.6em;
+/* Assistant replies (RichText.tsx, lib/markdown.ts). Everything a model
+   writes in Markdown: tables, headings, quotes, code, math. */
+.rich > :first-child {
+  margin-top: 0;
 }
-.rich p:last-child {
+.rich > :last-child {
   margin-bottom: 0;
+}
+.rich p,
+.rich ul,
+.rich ol,
+.rich blockquote,
+.rich pre,
+.rich table {
+  margin: 0 0 0.7em;
 }
 .rich ul,
 .rich ol {
-  margin: 0 0 0.6em;
-  padding-inline-start: 1.2em;
+  padding-inline-start: 1.3em;
 }
-.rich-code {
-  margin: 0 0 0.6em;
-  padding: var(--s-3);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  font-family: var(--mono);
-  font-size: var(--fs-sm);
-  overflow-x: auto;
-  white-space: pre;
+.rich li + li {
+  margin-top: 0.2em;
 }
-.rich-code code {
-  padding: 0;
-  background: none;
+.rich li > ul,
+.rich li > ol {
+  margin: 0.2em 0 0;
 }
-/* Text the assistant quotes (what it wrote into a note). */
-.rich-quote {
-  margin: 0 0 0.6em;
+.rich li::marker {
+  color: var(--text-3);
+}
+.rich h1,
+.rich h2,
+.rich h3,
+.rich h4 {
+  margin: 0.9em 0 0.4em;
+  font-size: var(--fs-lg);
+  font-weight: 750;
+  line-height: 1.35;
+}
+.rich h1 {
+  font-size: var(--fs-xl);
+}
+.rich strong {
+  font-weight: 750;
+}
+.rich a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--text-4);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rich a:hover {
+  text-decoration-color: var(--accent);
+}
+.rich blockquote {
   padding-inline-start: var(--s-3);
   border-inline-start: 2px solid var(--surface-3);
   color: var(--text-2);
 }
-.rich li::marker {
-  color: var(--text-3);
+.rich hr {
+  border: 0;
+  height: 1px;
+  margin: 1em 0;
+  background: var(--hairline);
 }
 .rich code {
   font-family: var(--mono);
@@ -239,6 +270,71 @@
   border-radius: 5px;
   background: var(--surface-2);
 }
+.rich pre {
+  padding: var(--s-3);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  overflow-x: auto;
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+  tab-size: 4;
+}
+.rich pre code {
+  padding: 0;
+  font-size: inherit;
+  background: none;
+  color: var(--text-2);
+}
+/* Tables scroll sideways rather than squeezing in a narrow pane. */
+.rich table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.rich th,
+.rich td {
+  padding: 5px 10px;
+  text-align: start;
+  vertical-align: top;
+}
+.rich th {
+  font-weight: 700;
+  color: var(--text);
+  border-bottom: 1px solid var(--surface-3);
+}
+.rich td {
+  color: var(--text-2);
+}
+.rich tr + tr td {
+  border-top: 1px solid var(--hairline);
+}
+/* Math: display formulas scroll if wider than the pane. */
+.rich .math-block {
+  margin: 0 0 0.7em;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.rich .math-block .katex-display {
+  margin: 0.2em 0;
+}
+.rich .katex {
+  font-size: 1.05em;
+}
+.rich .math-tex:not([data-done]) {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  color: var(--text-3);
+}
+/* Code colours: the same palette as the editor's code blocks. */
+.rich .hljs-keyword, .rich .hljs-selector-tag, .rich .hljs-built_in { color: var(--folder-lilac); }
+.rich .hljs-string, .rich .hljs-regexp, .rich .hljs-template-tag { color: var(--folder-sage); }
+.rich .hljs-number, .rich .hljs-literal, .rich .hljs-symbol { color: var(--folder-clay); }
+.rich .hljs-title, .rich .hljs-section { color: var(--folder-slate); }
+.rich .hljs-type, .rich .hljs-attr, .rich .hljs-attribute { color: var(--folder-sand); }
+.rich .hljs-variable, .rich .hljs-params, .rich .hljs-property, .rich .hljs-name, .rich .hljs-tag { color: var(--folder-teal); }
+.rich .hljs-comment, .rich .hljs-quote, .rich .hljs-meta { color: var(--text-4); font-style: italic; }
 
 .msg-notice {
   margin-top: var(--s-2);
@@ -585,4 +681,11 @@
 .composer-mention > button:hover {
   opacity: 1;
   background: var(--accent-soft);
+}
+
+/* Note links inside a reply flow with the text (punctuation stays attached). */
+.rich a.note-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
 }
