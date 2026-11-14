@@ -69,3 +69,18 @@ func calledInTrace(out Outcome) []string {
 	}
 	return names
 }
+
+// "Give me a quick summary of what I wrote today" is about a time, not about
+// the words "quick" or "summary": it lists everything edited today.
+func TestTimeQuestionWithFillerListsTheTime(t *testing.T) {
+	d, ns, _ := fullDeps(t)
+	ctx := context.Background()
+	ns.CreateFromText(ctx, "Standup notes", "shipped the find bar", "")
+	ns.CreateFromText(ctx, "Lab 4", "Measured the pendulum period: 2.01 s.", "")
+	for _, q := range []string{"Give me a quick summary of what I wrote today.", "can you summarise my notes from today please"} {
+		res, err := searchNotes(d).Run(ctx, []byte(`{"query":"`+q+`"}`))
+		if err != nil || !strings.Contains(res.Output, "find bar") || !strings.Contains(res.Output, "pendulum") {
+			t.Fatalf("%q: %v\n%s", q, err, res.Output)
+		}
+	}
+}

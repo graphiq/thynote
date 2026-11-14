@@ -29,11 +29,11 @@ func timedQuery(query string, sp func(string) (Span, int, int, bool)) (words str
 	if !ok {
 		return query, Span{}, false
 	}
+	// What's left once the time is cut out, minus words that don't say what
+	// to look for ("give me a quick summary of what I wrote ⟨today⟩").
 	rest := query[:i] + " " + query[j:]
-	if strings.TrimSpace(queryFiller.ReplaceAllString(strings.Trim(rest, " ?.!,'\"s"), " ")) == "" {
-		return "", span, true
-	}
-	return strings.Join(strings.Fields(rest), " "), span, true
+	terms := keyTerms(queryFiller.ReplaceAllString(rest, " "))
+	return strings.Join(terms, " "), span, true
 }
 
 // editedIn lists the notes edited in a span, newest first, with the start

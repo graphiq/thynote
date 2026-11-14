@@ -73,7 +73,7 @@
       { "title": "Standup notes", "content": "shipped the find bar" }
     ],
     "prompt": "Which notes did I edit today?",
-    "expectAnyTool": ["list_notes"],
+    "expectAnyTool": ["list_notes", "search_notes"],
     "replyContains": ["Standup notes"],
     "replyLacks": ["Old essay plan"]
   },

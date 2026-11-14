@@ -34,7 +34,8 @@ var askWords = map[string]bool{}
 
 func init() {
 	for _, w := range strings.Fields(`please tell know remember find show give say said write wrote written note notes
-		whats when's where's who's how's what's thing things something anything stuff look check help need want thanks thank`) {
+		whats when's where's who's how's what's thing things something anything stuff look check help need want thanks thank
+		quick quickly short brief summary summarise summarize summarized overview recap list everything`) {
 		askWords[w] = true
 	}
 }
@@ -82,7 +83,13 @@ func prefetchSearch(d Deps, search Tool) func(ctx context.Context, question stri
 				return nil, Result{}, false
 			}
 		}
-		args, _ := json.Marshal(map[string]string{"query": question})
+		// Search for what the question is about, not its filler ("please",
+		// "can you tell me"): the time, if any, is in words already.
+		query := strings.Join(terms, " ")
+		if timed {
+			query = question // search_notes reads the time out of it again
+		}
+		args, _ := json.Marshal(map[string]string{"query": query})
 		res, err := search.Run(ctx, args)
 		if err != nil || len(res.Refs) == 0 {
 			return nil, Result{}, false
