@@ -140,6 +140,7 @@ export namespace app {
 	    ram: number;
 	    cpu: string;
 	    cores: number;
+	    remote: boolean;
 	    context: number;
 	    fits: Record<string, localai.Fit>;
 	    advice: string;
@@ -155,6 +156,7 @@ export namespace app {
 	        this.ram = source["ram"];
 	        this.cpu = source["cpu"];
 	        this.cores = source["cores"];
+	        this.remote = source["remote"];
 	        this.context = source["context"];
 	        this.fits = this.convertValues(source["fits"], localai.Fit, true);
 	        this.advice = source["advice"];
@@ -215,6 +217,7 @@ export namespace app {
 	export class FastStatus {
 	    startedByUs: boolean;
 	    saved: boolean;
+	    remote: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new FastStatus(source);
@@ -224,6 +227,7 @@ export namespace app {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.startedByUs = source["startedByUs"];
 	        this.saved = source["saved"];
+	        this.remote = source["remote"];
 	    }
 	}
 	export class ProviderInfo {
@@ -239,7 +243,9 @@ export namespace app {
 	    pros: string[];
 	    cons: string[];
 	    policyUrl?: string;
+	    where?: string;
 	    hasKey: boolean;
+	    keySaved: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProviderInfo(source);
@@ -259,7 +265,33 @@ export namespace app {
 	        this.pros = source["pros"];
 	        this.cons = source["cons"];
 	        this.policyUrl = source["policyUrl"];
+	        this.where = source["where"];
 	        this.hasKey = source["hasKey"];
+	        this.keySaved = source["keySaved"];
+	    }
+	}
+	export class ServerCheck {
+	    url: string;
+	    reachable: boolean;
+	    version: string;
+	    models: number;
+	    where: string;
+	    encrypted: boolean;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ServerCheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.url = source["url"];
+	        this.reachable = source["reachable"];
+	        this.version = source["version"];
+	        this.models = source["models"];
+	        this.where = source["where"];
+	        this.encrypted = source["encrypted"];
+	        this.error = source["error"];
 	    }
 	}
 	export class SmartStatus {
@@ -426,6 +458,8 @@ export namespace localai {
 	    binary: string;
 	    startedByUs: boolean;
 	    starting: boolean;
+	    remote: boolean;
+	    host: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Status(source);
@@ -438,6 +472,8 @@ export namespace localai {
 	        this.binary = source["binary"];
 	        this.startedByUs = source["startedByUs"];
 	        this.starting = source["starting"];
+	        this.remote = source["remote"];
+	        this.host = source["host"];
 	    }
 	}
 	export class Suggestion {

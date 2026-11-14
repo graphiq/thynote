@@ -7,6 +7,8 @@ export function CancelPull(arg1:string):Promise<void>;
 
 export function Catalog():Promise<Array<localai.Suggestion>>;
 
+export function CheckServer(arg1:string):Promise<app.ServerCheck>;
+
 export function Computer():Promise<app.Computer>;
 
 export function Delete(arg1:string):Promise<void>;

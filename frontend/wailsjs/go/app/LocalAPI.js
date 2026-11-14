@@ -10,6 +10,10 @@ export function Catalog() {
   return window['go']['app']['LocalAPI']['Catalog']();
 }
 
+export function CheckServer(arg1) {
+  return window['go']['app']['LocalAPI']['CheckServer'](arg1);
+}
+
 export function Computer() {
   return window['go']['app']['LocalAPI']['Computer']();
 }

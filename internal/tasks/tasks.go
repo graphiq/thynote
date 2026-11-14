@@ -242,3 +242,65 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM tasks WHERE id = ?`, id)
 	return err
 }
+
+// ParseDate reads a due date the way task lines are read: "friday 3pm",
+// "next week", "20 nov", "2026-11-20T15:00". ok is false unless the whole
+// text is a date (bar words like "by" or "on").
+func (s *Service) ParseDate(text string) (When, bool) {
+	w, rest, ok := s.extractor().Dates.Find(text, s.now())
+	if !ok {
+		return When{}, false
+	}
+	for _, word := range strings.Fields(strings.ToLower(rest)) {
+		switch strings.Trim(word, ",.") {
+		case "", "at", "by", "on", "due", "the", "before", "until", "of":
+		default:
+			return When{}, false
+		}
+	}
+	return w, true
+}
+
+// Edit changes a task's text and due date. Empty text keeps the text; a nil
+// due keeps the date unless clearDue.
+func (s *Service) Edit(ctx context.Context, id, text string, due *When, clearDue bool) error {
+	q, params := `UPDATE tasks SET updated_at = ?`, []any{s.now().UnixMilli()}
+	if text = tidy(text); text != "" {
+		q += `, text = ?`
+		params = append(params, text)
+	}
+	switch {
+	case due != nil:
+		q += `, due_at = ?, has_time = ?`
+		params = append(params, due.At.UnixMilli(), due.HasTime)
+	case clearDue:
+		q += `, due_at = NULL, has_time = 0`
+	}
+	res, err := s.db.ExecContext(ctx, q+` WHERE id = ?`, append(params, id)...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return errors.New("task not found")
+	}
+	return nil
+}
+
+// Reinsert puts back a task deleted with Delete (undo). Only tasks that
+// weren't extracted from a note can be deleted, and their fingerprint is
+// their id.
+func (s *Service) Reinsert(ctx context.Context, t Task) error {
+	var note, due any
+	if t.NoteID != "" {
+		note = t.NoteID
+	}
+	if t.DueAt != nil {
+		due = *t.DueAt
+	}
+	now := s.now().UnixMilli()
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.ID, note, t.ID, t.Text, due, t.HasTime, t.Done, t.Source, now, now)
+	return err
+}

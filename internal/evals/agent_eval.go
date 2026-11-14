@@ -42,9 +42,10 @@ type agentCase struct {
 		Done      bool   `json:"done"`
 	} `json:"tasks"`
 	Blocks []struct { // schedule blocks; today, from minutes past midnight
-		Title    string `json:"title"`
-		StartMin int    `json:"startMin"`
-		EndMin   int    `json:"endMin"`
+		Title     string `json:"title"`
+		StartMin  int    `json:"startMin"`
+		EndMin    int    `json:"endMin"`
+		DayOffset int    `json:"dayOffset"` // 1 = tomorrow's weekday
 	} `json:"blocks"`
 
 	// Earlier turns of the conversation, to test follow-ups ("add milk to it").
@@ -193,7 +194,7 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 		}
 	}
 	for _, b := range c.Blocks {
-		if _, err := schedSvc.Put(ctx, schedule.Block{Title: b.Title, Weekday: int(now.Weekday()), StartMin: b.StartMin, EndMin: b.EndMin}); err != nil {
+		if _, err := schedSvc.Put(ctx, schedule.Block{Title: b.Title, Weekday: int(now.AddDate(0, 0, b.DayOffset).Weekday()), StartMin: b.StartMin, EndMin: b.EndMin}); err != nil {
 			return Result{}, err
 		}
 	}

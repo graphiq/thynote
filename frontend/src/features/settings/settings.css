@@ -411,3 +411,23 @@
   gap: var(--s-2);
   margin-top: var(--s-1);
 }
+
+/* Another computer's Ollama: address, its check, an optional key. */
+.server-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-1) 0 var(--s-3);
+}
+.server-ok {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.server-ok > .icon {
+  margin-top: 2px;
+  color: var(--accent);
+}

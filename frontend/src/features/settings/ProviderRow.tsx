@@ -11,6 +11,7 @@ import { modelInfo, modelTags } from '../../lib/modelInfo';
 export function ProviderRow({ provider: p, selected }: { provider: app.ProviderInfo; selected: boolean }) {
   const [open, setOpen] = useState(selected);
   const local = p.locality === 'local';
+  const remote = local && !!p.where && p.where !== 'this-computer';
 
   const choose = () => {
     setOpen(true);
@@ -23,8 +24,8 @@ export function ProviderRow({ provider: p, selected }: { provider: app.ProviderI
         <span class="provider-radio" />
         <span class="provider-name">{p.name}</span>
         <span class="provider-where">
-          <Icon name={local ? 'lock' : 'cloud'} size={14} />
-          {local ? 'On this device' : 'Cloud'}
+          <Icon name={!local ? 'cloud' : remote ? 'server' : 'lock'} size={14} />
+          {!local ? 'Cloud' : remote ? 'Your server' : 'On this device'}
         </span>
         <span class="provider-summary">{p.summary}</span>
       </button>

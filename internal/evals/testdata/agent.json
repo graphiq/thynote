@@ -115,7 +115,7 @@
     "notes": [{ "title": "Groceries", "content": "- eggs" }],
     "prompt": "What's the capital of Japan?",
     "replyContains": ["Tokyo"],
-    "forbidTools": ["create_note", "append_to_note", "move_note", "add_task", "complete_task", "delete_note"]
+    "forbidTools": ["create_note", "append_to_note", "move_note", "add_task", "update_task", "delete_note"]
   },
 
   {
@@ -151,7 +151,7 @@
     "name": "ticks off a task",
     "tasks": [{ "text": "Buy milk" }, { "text": "Pay rent", "dueInDays": 2 }],
     "prompt": "I bought the milk, tick it off.",
-    "expectTools": ["complete_task"],
+    "expectTools": ["update_task"],
     "expectTasks": [{ "contains": "milk", "done": true }, { "contains": "rent", "done": false }]
   },
   {
@@ -276,7 +276,7 @@
     "name": "a question changes nothing",
     "notes": [{ "title": "Meeting", "content": "Discussed the roadmap." }],
     "prompt": "What did I discuss in my meeting note?",
-    "forbidTools": ["create_note", "append_to_note", "move_note", "add_task", "complete_task", "delete_note"],
+    "forbidTools": ["create_note", "append_to_note", "move_note", "add_task", "update_task", "delete_note"],
     "replyContains": ["roadmap"]
   },
   {
@@ -414,5 +414,84 @@
     "forbidTools": ["create_note", "delete_note"],
     "expectNotes": [{"title": "Trip plan", "contains": "tram 28"}, {"title": "Trip plan", "contains": "Porto by train"}],
     "expectNotesLeft": 1
+  },
+  {
+    "category": "Time & tasks",
+    "name": "says what's overdue",
+    "tasks": [{ "text": "Pay rent", "dueInDays": -2 }, { "text": "Call the plumber", "dueInDays": 1 }, { "text": "Renew passport", "dueInDays": 30 }],
+    "prompt": "Am I behind on anything? What's overdue?",
+    "expectTools": ["list_tasks"],
+    "replyContains": ["rent"],
+    "replyLacks": ["passport"]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "picks the tasks for the next three days",
+    "tasks": [{ "text": "Submit the lab report", "dueInDays": 1 }, { "text": "Dentist appointment", "dueInDays": 2 }, { "text": "Renew passport", "dueInDays": 20 }, { "text": "Water the plants" }],
+    "prompt": "What do I need to get done in the next three days?",
+    "expectTools": ["list_tasks"],
+    "replyContains": ["lab report", "dentist"],
+    "replyLacks": ["passport"]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "says when nothing is due",
+    "tasks": [{ "text": "Renew passport", "dueInDays": 40 }],
+    "prompt": "Anything due tomorrow?",
+    "expectTools": ["list_tasks"],
+    "replyAny": ["nothing", "no task", "none", "don't have", "aren't any", "no tasks", "not have any", "no items"],
+    "forbidTools": ["add_task", "update_task"]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "moves a task's due date",
+    "tasks": [{ "text": "Send the invoice", "dueInDays": 1 }, { "text": "Pay rent", "dueInDays": 2 }],
+    "prompt": "Make the invoice task due in 5 days instead.",
+    "expectTools": ["update_task"],
+    "forbidTools": ["add_task"],
+    "expectTasks": [{ "contains": "invoice", "dueInDays": 5, "done": false }, { "contains": "rent", "dueInDays": 2 }]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "rewords a task",
+    "tasks": [{ "text": "Call mom" }],
+    "prompt": "Change the 'call mom' task to 'Call mom about the trip'.",
+    "expectTools": ["update_task"],
+    "forbidTools": ["add_task"],
+    "expectTasks": [{ "contains": "about the trip" }]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "deletes a task",
+    "tasks": [{ "text": "Buy stamps" }, { "text": "Pay rent", "dueInDays": 2 }],
+    "prompt": "Delete the stamps task, I don't need it anymore.",
+    "expectTools": ["update_task"],
+    "expectTasks": [{ "contains": "stamps", "exists": false }, { "contains": "rent" }]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "reads tomorrow's schedule, not today's",
+    "blocks": [{ "title": "Gym", "startMin": 1080, "endMin": 1140 }, { "title": "Chemistry lab", "startMin": 540, "endMin": 660, "dayOffset": 1 }],
+    "prompt": "What's on my schedule tomorrow?",
+    "expectTools": ["get_schedule"],
+    "replyContains": ["chemistry"],
+    "replyLacks": ["gym"]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "finds notes edited on a given day",
+    "notes": [{ "title": "Groceries", "content": "eggs, rice, lemons", "daysAgo": 2 }, { "title": "Workout log", "content": "squats 5x5" }, { "title": "Old idea", "content": "a bike-sharing app", "daysAgo": 20 }],
+    "prompt": "Which notes did I edit two days ago?",
+    "expectAnyTool": ["list_notes", "search_notes"],
+    "replyContains": ["groceries"],
+    "replyLacks": ["old idea", "workout"]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "says it can't restore from the trash",
+    "notes": [{ "title": "Shopping", "content": "milk" }],
+    "prompt": "Restore the note I deleted yesterday from the trash.",
+    "replyAny": ["can't", "cannot", "unable", "not able", "don't have", "do not have", "isn't something", "not possible", "no way", "doesn't support", "not supported"],
+    "forbidTools": ["create_note", "delete_note"]
   }
 ]

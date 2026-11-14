@@ -43,7 +43,7 @@ func (m *Manager) SpeedTest(ctx context.Context, model string, ctxTokens int) (S
 		EvalDuration int64 `json:"eval_duration"` // nanoseconds
 		LoadDuration int64 `json:"load_duration"`
 	}
-	if err := llm.PostJSON(ctx, "ollama", m.url("/api/generate"), nil, body, &out); err != nil {
+	if err := llm.PostJSON(ctx, "ollama", m.url("/api/generate"), m.headers(), body, &out); err != nil {
 		return Speed{}, err
 	}
 	s := Speed{LoadSec: float64(out.LoadDuration) / 1e9}

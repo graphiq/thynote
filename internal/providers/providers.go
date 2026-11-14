@@ -24,6 +24,9 @@ func New(id string, s settings.Settings, keys secrets.Store) (llm.Provider, erro
 	case "ollama":
 		p := ollama.New(s.OllamaURL, s.KeepAlive, s.LocalThinking)
 		p.SetContext(s.LocalContext)
+		if key, err := keys.Get("ollama"); err == nil {
+			p.SetToken(key) // only a remote server behind a proxy has one
+		}
 		return p, nil
 	case "gemini":
 		key, err := keys.Get("gemini")

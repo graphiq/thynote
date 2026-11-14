@@ -50,7 +50,7 @@
     "name": "explains a concept without touching notes",
     "prompt": "In one sentence, what's a binary heap?",
     "replyContains": ["heap"],
-    "forbidTools": ["create_note", "append_to_note", "replace_in_note", "rename_note", "move_note", "add_task", "complete_task", "delete_note"]
+    "forbidTools": ["create_note", "append_to_note", "replace_in_note", "rename_note", "move_note", "add_task", "update_task", "delete_note"]
   },
 
   {
@@ -200,5 +200,50 @@
     "forbidTools": ["create_note", "delete_note"],
     "expectNotes": [{"title": "Concert", "contains": "Bring ID"}, {"title": "Concert", "contains": "Meet Ana"}, {"title": "Concert", "contains": "metro"}],
     "expectNotesLeft": 1
+  },
+  {
+    "category": "Time & tasks",
+    "name": "says what's coming up",
+    "tasks": [{ "text": "Dentist appointment", "dueInDays": 3 }, { "text": "File taxes", "dueInDays": 60 }, { "text": "Water the plants", "dueInDays": -1 }],
+    "prompt": "what's coming up for me?",
+    "expectAnyTool": ["list_tasks", "get_schedule"],
+    "replyContains": ["dentist"]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "ticks off a task described loosely",
+    "tasks": [{ "text": "Email the landlord about the heater" }, { "text": "Buy bread" }],
+    "prompt": "I emailed the landlord, you can check that off",
+    "expectTasks": [{ "contains": "landlord", "done": true }, { "contains": "bread", "done": false }]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "reopens a finished task",
+    "tasks": [{ "text": "Buy milk", "done": true }],
+    "prompt": "actually I didn't buy the milk yet, unmark it",
+    "expectTasks": [{ "contains": "milk", "done": false }]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "adds a task due in a few days",
+    "prompt": "remind me to call the bank in 3 days",
+    "expectTools": ["add_task"],
+    "expectTasks": [{ "contains": "bank", "dueInDays": 3 }]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "finds notes edited yesterday",
+    "notes": [{ "title": "Recipe ideas", "content": "shakshuka, dal", "daysAgo": 1 }, { "title": "Standup", "content": "shipped search" }, { "title": "Budget", "content": "rent 900", "daysAgo": 5 }],
+    "prompt": "which notes did I work on yesterday?",
+    "expectAnyTool": ["list_notes", "search_notes"],
+    "replyContains": ["recipe"],
+    "replyLacks": ["budget"]
+  },
+  {
+    "category": "Time & tasks",
+    "name": "says it can't empty the trash",
+    "prompt": "empty my trash please",
+    "replyAny": ["can't", "cannot", "unable", "not able", "don't have", "do not have", "isn't something", "not possible", "no way", "doesn't support", "not supported"],
+    "forbidTools": ["delete_note"]
   }
 ]

@@ -3,7 +3,9 @@ package agent
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
+	"unicode"
 
 	"thynote/internal/notes"
 	"thynote/internal/tasks"
@@ -45,22 +47,43 @@ func findTask(ctx context.Context, d Deps, ref string) (tasks.Task, error) {
 	if err != nil {
 		return tasks.Task{}, err
 	}
-	var matches []tasks.Task
+	// Open tasks first: "the milk task" means the one still to do, unless
+	// only a finished one matches (reopening it).
+	var open, done []tasks.Task
+	words := strings.ToLower(strings.Trim(ref, `"'“”`))
 	for _, t := range list {
 		if t.ID == ref {
 			return t, nil
 		}
-		if !t.Done && ref != "" && strings.Contains(strings.ToLower(t.Text), strings.ToLower(strings.Trim(ref, `"'“”`))) {
-			matches = append(matches, t)
+		if ref == "" || !(strings.Contains(strings.ToLower(t.Text), words) || hasWords(t.Text, words)) {
+			continue
 		}
+		if t.Done {
+			done = append(done, t)
+		} else {
+			open = append(open, t)
+		}
+	}
+	matches := open
+	if len(matches) == 0 {
+		matches = done
 	}
 	switch len(matches) {
 	case 1:
 		return matches[0], nil
 	case 0:
-		return tasks.Task{}, fmt.Errorf("no open task has the id or text %q; call list_tasks to get its id", ref)
+		// Models often pass the user's sentence ("I emailed the landlord").
+		// Point at the tasks that share words, so the next try has an id.
+		if near := closestTasks(list, ref, 3); len(near) > 0 {
+			var b strings.Builder
+			for _, t := range near {
+				fmt.Fprintf(&b, "\n- %q id=%s", t.Text, t.ID)
+			}
+			return tasks.Task{}, fmt.Errorf("no task has the id or text %q. Tasks that share words with it:%s\nIf one of these is what the user means, call again with its id", ref, b.String())
+		}
+		return tasks.Task{}, fmt.Errorf("no task has the id or text %q; call list_tasks to get its id", ref)
 	}
-	return tasks.Task{}, fmt.Errorf("%d open tasks match %q; call list_tasks and pass the id of the one you mean", len(matches), ref)
+	return tasks.Task{}, fmt.Errorf("%d tasks match %q; call list_tasks and pass the id of the one you mean", len(matches), ref)
 }
 
 // passage returns about n characters of text around where the query's words
@@ -121,4 +144,73 @@ func passage(text, query string, n int) string {
 		out += "…"
 	}
 	return out
+}
+
+// closestTasks ranks tasks by the words they share with text ("emailed"
+// counts for "email"), best first, open before finished; none share any
+// words → nil.
+func closestTasks(list []tasks.Task, text string, n int) []tasks.Task {
+	want := keyWords(text)
+	type scored struct {
+		t     tasks.Task
+		score int
+	}
+	var out []scored
+	for _, t := range list {
+		score := 0
+		for _, w := range keyWords(t.Text) {
+			for _, q := range want {
+				if sameWord(w, q) {
+					score += 2
+					break
+				}
+			}
+		}
+		if score > 0 {
+			if !t.Done {
+				score++
+			}
+			out = append(out, scored{t, score})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b scored) int { return b.score - a.score })
+	var best []tasks.Task
+	for i := 0; i < len(out) && i < n; i++ {
+		best = append(best, out[i].t)
+	}
+	return best
+}
+
+var stopWords = map[string]bool{
+	"i": true, "me": true, "my": true, "you": true, "can": true, "the": true, "a": true, "an": true, "to": true, "of": true,
+	"it": true, "that": true, "this": true, "and": true, "or": true, "off": true, "on": true, "in": true, "for": true, "is": true,
+	"was": true, "be": true, "just": true, "already": true, "please": true, "task": true, "tasks": true, "check": true, "tick": true,
+	"mark": true, "done": true, "did": true, "have": true, "has": true, "about": true, "with": true, "at": true, "now": true,
+}
+
+// keyWords are the words of s worth comparing: lower case, no punctuation,
+// no filler.
+func keyWords(s string) []string {
+	var out []string
+	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}) {
+		if !stopWords[w] && len([]rune(w)) > 1 {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// sameWord: equal, or one is the start of the other and long enough to
+// mean it ("email" / "emailed", "renew" / "renewal").
+func sameWord(a, b string) bool {
+	if a == b {
+		return true
+	}
+	short, long := a, b
+	if len(short) > len(long) {
+		short, long = long, short
+	}
+	return len(short) >= 4 && strings.HasPrefix(long, short)
 }

@@ -13,6 +13,7 @@ import { config, providers } from '../../state/settings';
 import { Icon } from '../../ui/Icon';
 import { RichText } from '../agent/RichText';
 import { place } from '../../lib/zoom';
+import { ollamaPlace, placeOf, type Place } from '../../lib/where';
 
 export type AskTarget = { id: number; text: string; insertAt: number; x: number; top: number; bottom: number };
 export const askTarget = signal<AskTarget | null>(null);
@@ -27,9 +28,11 @@ const presets = [
 function destination(): { label: string; local: boolean } {
   const c = config.value;
   if (!c) return { label: '', local: true };
-  if (c.selectionModel === 'local') return { label: `On this device · ${c.localModel}`, local: true };
+  const here = (model: string, place: Place) =>
+    place === 'server' ? { label: `Your server · ${model}`, local: true } : { label: `On this device · ${model}`, local: true };
+  if (c.selectionModel === 'local') return here(c.localModel, ollamaPlace(providers.value));
   const p = providers.value.find((x) => x.id === c.chatProvider);
-  if (!p || p.locality === 'local') return { label: `On this device · ${c.chatModel}`, local: true };
+  if (!p || p.locality === 'local') return here(c.chatModel, placeOf(p));
   return { label: `Sent to ${p.name} · ${c.chatModel}`, local: false };
 }
 
@@ -89,7 +92,7 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
       <div class="ask-head">
         <Icon name="assistant" size={15} />
         <span class="ask-title">Ask about this</span>
-        <span class="ask-where" data-local={where.local} title={where.local ? 'Nothing leaves this device' : 'Only the selection and your request are sent'}>
+        <span class="ask-where" data-local={where.local} title={where.local ? (where.label.startsWith('Your server') ? 'Sent only to your own server' : 'Nothing leaves this device') : 'Only the selection and your request are sent'}>
           <Icon name={where.local ? 'lock' : 'cloud'} size={13} />
           {where.label}
         </span>

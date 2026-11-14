@@ -96,4 +96,7 @@ type Profile struct {
 	Pros         []string `json:"pros"`
 	Cons         []string `json:"cons"`
 	PolicyURL    string   `json:"policyUrl,omitempty"`
+	// Where, for local providers: "this-computer", "local-network" or
+	// "internet" (the user's own server, reached over the internet).
+	Where string `json:"where,omitempty"`
 }

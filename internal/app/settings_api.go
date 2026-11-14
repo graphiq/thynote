@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"thynote/internal/llm"
+	"thynote/internal/llm/ollama"
 	"thynote/internal/providers"
 	"thynote/internal/settings"
 )
@@ -18,6 +19,11 @@ func (s *SettingsAPI) Get() (settings.Settings, error) { return s.a.settings.Loa
 func (s *SettingsAPI) Save(next settings.Settings) (settings.Settings, error) {
 	a := s.a
 	prev, _ := a.settings.Load(a.ctx)
+	url, err := ollama.NormalizeURL(next.OllamaURL)
+	if err != nil {
+		return prev, &userError{err.Error()}
+	}
+	next.OllamaURL = url
 	saved, err := a.settings.Save(a.ctx, next)
 	if err != nil {
 		return saved, err
@@ -34,7 +40,8 @@ func (s *SettingsAPI) Save(next settings.Settings) (settings.Settings, error) {
 // ProviderInfo is a profile plus whether it's ready to use.
 type ProviderInfo struct {
 	llm.Profile
-	HasKey bool `json:"hasKey"`
+	HasKey   bool `json:"hasKey"`   // ready to use: has a key, or needs none
+	KeySaved bool `json:"keySaved"` // a key is stored (optional for Ollama: a remote server's)
 }
 
 func (s *SettingsAPI) Providers() ([]ProviderInfo, error) {
@@ -42,7 +49,7 @@ func (s *SettingsAPI) Providers() ([]ProviderInfo, error) {
 	var out []ProviderInfo
 	for _, p := range providers.Profiles(cfg) {
 		key, _ := s.a.secrets.Get(p.ID)
-		out = append(out, ProviderInfo{Profile: p, HasKey: !p.NeedsKey || key != ""})
+		out = append(out, ProviderInfo{Profile: p, HasKey: !p.NeedsKey || key != "", KeySaved: key != ""})
 	}
 	return out, nil
 }

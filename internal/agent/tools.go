@@ -28,7 +28,7 @@ type Deps struct {
 func Toolset(d Deps) []Tool {
 	return []Tool{
 		searchNotes(d), readNote(d), listNotes(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
-		createNote(d), appendToNote(d), replaceInNote(d), rewriteNote(d), renameNote(d), moveNote(d), addTask(d), completeTask(d),
+		createNote(d), appendToNote(d), replaceInNote(d), rewriteNote(d), renameNote(d), moveNote(d), addTask(d), updateTask(d),
 		deleteNote(d),
 	}
 }
@@ -54,21 +54,43 @@ func searchNotes(d Deps) Tool {
 			if a.Limit <= 0 || a.Limit > 20 {
 				a.Limit = 8
 			}
-			hits, err := d.Search.Search(ctx, a.Query, a.Limit)
+			// A time in the query ("today", "last week") filters by when notes
+			// were edited instead of being searched for as words (when.go).
+			now := clock()
+			words, span, timed := timedQuery(a.Query, func(q string) (Span, int, int, bool) { return spanIn(q, now, past) })
+			if timed && words == "" {
+				return editedIn(ctx, d, span, ""), nil
+			}
+			fetch := a.Limit
+			if timed {
+				fetch = 20 // some will be filtered out
+			}
+			hits, err := d.Search.Search(ctx, words, fetch)
 			if err != nil {
 				return Result{}, err
+			}
+			head := ""
+			if timed {
+				if within := inSpan(hits, span); len(within) > 0 {
+					hits, head = within, fmt.Sprintf("Notes matching %q edited %s:\n", words, span.Label)
+				} else if len(hits) > 0 {
+					head = fmt.Sprintf("None of the notes matching %q were edited %s. These match the words, edited at other times:\n", words, span.Label)
+				} else {
+					return editedIn(ctx, d, span, fmt.Sprintf("No notes contain %q. ", words)), nil
+				}
+				if len(hits) > a.Limit {
+					hits = hits[:a.Limit]
+				}
 			}
 			if len(hits) == 0 {
 				// Small models follow a hint here better than one in the system prompt.
 				if s := notes.Scripts(a.Query); len(s) > 0 && s[0] != "Latin" {
 					return Result{Output: "No matching notes. The user's notes may be in another language: search again with the key words in English."}, nil
 				}
-				if res, ok := editedWhen(ctx, d, a.Query, time.Now()); ok {
-					return res, nil
-				}
 				return Result{Output: "No matching notes."}, nil
 			}
 			var b strings.Builder
+			b.WriteString(head)
 			var refs []Ref
 			for _, h := range hits {
 				written := "" // which alphabets the note uses, so "the Arabic note" can be answered
@@ -84,6 +106,9 @@ func searchNotes(d Deps) Tool {
 				fmt.Fprintf(&b, "- id=%s title=%q folder=%q updated=%s written_in=%q\n  %s\n", h.NoteID, orUntitled(h.Title), h.Folder,
 					editedAt(h.UpdatedAt), written, excerpt)
 				refs = append(refs, Ref{NoteID: h.NoteID, Title: h.Title, Role: "found"})
+			}
+			if len(hits) == a.Limit && !timed {
+				fmt.Fprintf(&b, "(These are the best %d matches; there may be more. Raise limit, up to 20, to see others.)\n", a.Limit)
 			}
 			b.WriteString("(Excerpts are partial. If the answer isn't in one, call read_note for the full text.)\n")
 			return Result{Output: b.String(), Refs: refs}, nil
@@ -117,81 +142,6 @@ func readNote(d Deps) Tool {
 					orUntitled(n.Title), n.Folder, time.UnixMilli(n.UpdatedAt).Format("2006-01-02 15:04"), noteText(n), dataNotice),
 				Refs: []Ref{{NoteID: n.ID, Title: n.Title, Role: "read"}},
 			}, nil
-		},
-	}
-}
-
-func listTasks(d Deps) Tool {
-	type in struct {
-		IncludeDone bool `json:"include_done"`
-	}
-	return Tool{
-		Name: "list_tasks", Effect: Read, Egress: true,
-		Description: "List the user's tasks with due dates and source notes.",
-		Params:      `{"type":"object","properties":{"include_done":{"type":"boolean"}}}`,
-		Describe:    func(context.Context, json.RawMessage) string { return "Look at your tasks" },
-		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
-			a, _ := args[in](raw)
-			list, err := d.Tasks.List(ctx, a.IncludeDone)
-			if err != nil {
-				return Result{}, err
-			}
-			if len(list) == 0 {
-				return Result{Output: "No tasks."}, nil
-			}
-			var b strings.Builder
-			for _, t := range list {
-				due := "no due date"
-				if t.DueAt != nil {
-					due = "due " + time.UnixMilli(*t.DueAt).Format("2006-01-02 15:04")
-				}
-				fmt.Fprintf(&b, "- id=%s %q %s done=%v note=%q\n", t.ID, t.Text, due, t.Done, t.NoteTitle)
-			}
-			return Result{Output: b.String()}, nil
-		},
-	}
-}
-
-func getSchedule(d Deps) Tool {
-	return Tool{
-		Name: "get_schedule", Effect: Read, Egress: true,
-		Description: "Get the user's weekly schedule and calendar events for the next 7 days.",
-		Params:      `{"type":"object","properties":{}}`,
-		Describe:    func(context.Context, json.RawMessage) string { return "Look at your schedule" },
-		Run: func(ctx context.Context, _ json.RawMessage) (Result, error) {
-			blocks, err := d.Schedule.List(ctx)
-			if err != nil {
-				return Result{}, err
-			}
-			now := time.Now()
-			events, err := d.Schedule.Events(ctx, now, now.AddDate(0, 0, 7))
-			if err != nil {
-				return Result{}, err
-			}
-			var b strings.Builder
-			b.WriteString("Weekly blocks:\n")
-			for _, bl := range blocks {
-				b.WriteString("- " + bl.String() + "\n")
-			}
-			b.WriteString("Calendar, next 7 days:\n")
-			for _, e := range events {
-				fmt.Fprintf(&b, "- %s %s–%s (%s)\n", e.Title, time.UnixMilli(e.StartAt).Format("Mon 2 Jan 15:04"),
-					time.UnixMilli(e.EndAt).Format("15:04"), e.Source)
-			}
-			// "What's on tomorrow?" usually means to-dos too; models often ask
-			// the schedule for it, so the answer is here either way.
-			if d.Tasks != nil {
-				if list, err := d.Tasks.List(ctx, false); err == nil {
-					until := now.AddDate(0, 0, 7).UnixMilli()
-					b.WriteString("Open tasks due in the next 7 days:\n")
-					for _, t := range list {
-						if t.DueAt != nil && *t.DueAt <= until {
-							fmt.Fprintf(&b, "- %s (due %s)\n", t.Text, time.UnixMilli(*t.DueAt).Format("Mon 2 Jan"))
-						}
-					}
-				}
-			}
-			return Result{Output: b.String()}, nil
 		},
 	}
 }
@@ -388,74 +338,6 @@ func removeIfEmpty(ctx context.Context, d Deps, path string) {
 		if strings.HasPrefix(f.Name, path+"/") {
 			return // it has subfolders now; leave it
 		}
-	}
-}
-
-func addTask(d Deps) Tool {
-	type in struct {
-		Text   string `json:"text"`
-		Due    string `json:"due"`
-		NoteID string `json:"note_id"`
-	}
-	return Tool{
-		Name: "add_task", Effect: Write,
-		Description: "Add a task. 'due' is ISO 8601 (date or date-time), optional.",
-		Params:      `{"type":"object","properties":{"text":{"type":"string"},"due":{"type":"string"},"note_id":{"type":"string"}},"required":["text"]}`,
-		Describe: func(_ context.Context, raw json.RawMessage) string {
-			a, _ := args[in](raw)
-			if a.Due != "" {
-				return fmt.Sprintf("Add task “%s” due %s", a.Text, a.Due)
-			}
-			return fmt.Sprintf("Add task “%s”", a.Text)
-		},
-		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
-			a, err := args[in](raw)
-			if err != nil {
-				return Result{}, err
-			}
-			due, err := parseISO(a.Due)
-			if err != nil {
-				return Result{}, err
-			}
-			t, err := d.Tasks.Add(ctx, a.Text, due, a.NoteID, tasks.SourceAgent)
-			if err != nil {
-				return Result{}, err
-			}
-			return Result{
-				Output: "Added task id=" + t.ID,
-				Undo:   func(ctx context.Context) error { return d.Tasks.Delete(ctx, t.ID) },
-			}, nil
-		},
-	}
-}
-
-func completeTask(d Deps) Tool {
-	type in struct {
-		ID string `json:"id"`
-	}
-	return Tool{
-		Name: "complete_task", Effect: Write,
-		Description: "Mark a task as done, by its id from list_tasks (its exact text also works if only one open task matches).",
-		Params:      `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`,
-		Describe:    func(context.Context, json.RawMessage) string { return "Mark a task done" },
-		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
-			a, err := args[in](raw)
-			if err != nil {
-				return Result{}, err
-			}
-			t, err := findTask(ctx, d, a.ID)
-			if err != nil {
-				return Result{}, err
-			}
-			a.ID = t.ID
-			if err := d.Tasks.SetDone(ctx, a.ID, true); err != nil {
-				return Result{}, err
-			}
-			return Result{
-				Output: fmt.Sprintf("Marked “%s” done.", t.Text),
-				Undo:   func(ctx context.Context) error { return d.Tasks.SetDone(ctx, a.ID, false) },
-			}, nil
-		},
 	}
 }
 

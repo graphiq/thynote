@@ -37,7 +37,7 @@ Dependencies point one way: `app` → domain packages → `store`/`llm`. Domain 
 | `llm` | Provider-neutral types, error kinds with user-facing hints, and the `Profile` that spells out each provider's privacy tradeoffs. |
 | `agent` | The bounded tool loop: tools, approval gate, limits, undo, decision log. |
 | `media` | Files in notes. Stored content-addressed (sha256) in `media/` next to the database and served at `/media/<hash>.<ext>` by asset-server middleware, so uploads stream over HTTP instead of the JSON bridge, and video can seek. Names are validated, so a URL can't reach outside that folder. |
-| `localai` | Manages the local Ollama runtime: start on demand, download with progress, show what's loaded in memory, unload, delete, and shut down cleanly. |
+| `localai` | Manages the Ollama runtime (on this computer, or reached on another one): start on demand, download with progress, show what's loaded in memory, unload, delete, and shut down cleanly. |
 | `telemetry` | Local-only metrics recorder (async, batched) and the usage/performance `Report`. |
 | `evals` | Deterministic and agent evals (see below). |
 | `providers` | Builds providers and embedders from settings and keys. |
@@ -82,7 +82,21 @@ The assistant reads notes as Markdown (`notes.Markdown`): headings keep their le
 
 All three undo to the exact previous content. Before `rewrite_note` existed, models asked for a full rewrite fought `replace_in_note`, then deleted the note and recreated it.
 
-**Searches for a time, not a topic.** A `search_notes` query such as "today" or "this week" usually matches no words. When that happens, it returns the notes edited in that window instead (`when.go`). Models that searched for the word "today" and found nothing used to give up rather than call `list_notes`. qwen3:8b went from 3/3 to 0/3 on a held-out case as soon as a 16th tool was offered, and it ignored a hint pointing to `list_notes`.
+### Time, tasks and the schedule
+
+Small models are bad at date arithmetic. Given "now" and a list of ISO dates, qwen3:8b called last week's task upcoming and listed a task due in 40 days as "due tomorrow". So no tool asks the model to compute a date:
+
+- **One time argument, in words.** `list_tasks` (`when`), `get_schedule` (`when`), `list_notes` (`edited`), and the due dates of `add_task` and `update_task` all take the user's own words: "today", "Friday", "next 3 days", "last month", "overdue", "2026-11-01 to 2026-11-07". `timespan.go` turns them into a span. "Friday" means the next one for tasks and events and the last one for notes edited. A phrase it can't read returns an error listing what it can, rather than a guess.
+- **Answers come pre-shaped.** `list_tasks` groups by overdue, today, tomorrow, later this week, next week, later and no date, with every date written out ("was due Thu 12 Nov (2 days ago)"). `get_schedule` groups events by day and shows only the weekly blocks for the days asked about.
+- **Results say what they left out.** For example: "3 of 12 open tasks", "4 have no due date and aren't included", "the newest 20 of 57 are shown", "these are the best 8 matches; there may be more". An empty answer says what is next ("the next one due is …"), so the model doesn't call the list complete when it isn't, and doesn't call it empty without saying why.
+- **Searches that name a time** ("what did I write last week", "the trip notes from yesterday"): `search_notes` takes the time out of the query, searches the remaining words, and filters by edit time (`when.go`). A query with nothing left but filler lists the notes edited then. Models that searched for the word "today" and found nothing used to give up rather than call `list_notes`. qwen3:8b went from 3/3 to 0/3 on a held-out case as soon as a 16th tool was offered.
+- **Lookups that miss point somewhere.** When the model passes a sentence instead of an id ("I emailed the landlord"), `update_task` and `list_tasks` reply with the tasks that share words with it, ids included, rather than a bare "not found".
+
+`update_task` ticks, unticks, rewords, reschedules or deletes a task, and every change can be undone. A task found in a note's text belongs to its line. It can be ticked here, and that ticks the note's checkbox too. Changing or deleting it means editing the note, and the tool says so.
+
+On the time and task evals (9 tuned cases and 6 held-out, two runs each, qwen3:8b), the tuned cases went from 1/9 to 7/9 and 9/9, and the held-out cases from 3/6 to 4/6 and 5/6.
+
+The system prompt lists what the assistant can't do in thynote: restore or empty the trash, rename or delete folders, change settings, or see images. This way it says so instead of improvising.
 
 For a local model, one model call may take as long as the whole request (90 s by default). Writing a rewritten note is one long tool call that streams nothing while it runs.
 
@@ -184,6 +198,8 @@ Ollama frees an idle model by itself after its keep-alive (Settings: 1 min, 5 mi
 | Not running, "Run Ollama for me" on | Start `ollama serve` with no window, inside a Windows job object (a process group elsewhere). | Unload every model so runners exit cleanly, then close the job, which ends the server and any leftover runner. |
 | thynote crashes | — | The OS closes the job handle, which kills the server too. Nothing is left holding memory. |
 
+**Ollama on another computer.** Settings › Local models › "Where Ollama runs" takes an address: an IP, a name like `my-pc`, or `https://ollama.example.com`. Without a scheme, it uses http on port 11434. "Test" checks the version and models before saving. An optional server key, kept in the OS keychain, is sent as a bearer token for a proxy that asks for one. `ollama.Locate` classifies the address as this computer, the local network (private IPs, single-label names, `.local`, Tailscale's 100.64/10 and `.ts.net`) or the internet. The provider profile then says where notes go, and the UI shows "your server" in place of "on this device". Plain http to an internet address gets a warning: use HTTPS or a VPN. A remote server stays `Local` for approvals, because it is the user's own machine and they chose it. thynote never starts or stops it, and the Models page doesn't show this computer's hardware estimates for it.
+
 Shutdown is capped at 5 seconds, so closing the window never hangs. Downloads in progress are cancelled on exit. The Local models screen polls `/api/ps` every 2 s to show live memory, GPU share, and time until unload.
 
 ### What this computer can run
@@ -234,6 +250,7 @@ Media safety:
 ## Privacy model
 
 - **Private by default:** Ollama for chat and embeddings. Nothing leaves the machine.
+- **Your own server is an option:** with Ollama on another computer, notes go to that machine only. Settings says whether the connection is encrypted and warns about plain http over the internet.
 - **Cloud is opt-in per provider**, with a written profile covering where text goes, retention, pros and cons, and a policy link.
 - **Cloud egress of note content is gated per call** and previewed verbatim.
 - **Cloud embeddings are flagged:** every note and query would be sent.

@@ -5,65 +5,78 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
+
+	"thynote/internal/search"
 )
 
-// Searches for a time rather than a topic ("what did I write today").
-// Models search for the word "today", find nothing, and then too often give
-// up instead of calling list_notes: qwen3:8b went from 3/3 to 0/3 on a
-// held-out case when one more tool was offered, and ignored a hint
-// pointing to list_notes. So search_notes answers it itself.
+// Searches that name a time ("what did I write today", "the trip notes from
+// last week"). Models pass these to search_notes as they are; searching for
+// the words "last week" finds nothing, and small models then give up instead
+// of calling list_notes (qwen3:8b went from 3/3 to 0/3 on such a case when
+// one more tool was offered, and ignored a hint pointing to list_notes).
+// So search_notes reads the time out of the query itself, with the same
+// parser every tool uses (timespan.go), and filters by when notes were
+// edited.
 
-var whenWords = regexp.MustCompile(`(?i)\b(today|tonight|yesterday|this (?:morning|afternoon|evening|week|month)|last (?:hour|night|week|month|few days)|recent(?:ly)?|latest)\b`)
+// queryFiller are words left over once the time is cut out of a query that
+// don't say what to look for ("what did I write ⟨today⟩").
+var queryFiller = regexp.MustCompile(`(?i)\b(?:what|which|did|do|i|me|my|show|list|find|get|all|any|the|a|notes?|wrote|write|written|writing|edit(?:ed)?|work(?:ed)?|changed?|made|created?|added|from|on|in|during|since|at|for|of|have|has|stuff|things?|anything|something|summari[sz]e|summary)\b`)
 
-// timeWindow maps a time phrase to the edit times it means: [since, until)
-// in unix ms (until 0 = now) and how to say it.
-func timeWindow(query string, now time.Time) (since, until int64, label string, ok bool) {
-	m := whenWords.FindString(query)
-	if m == "" {
-		return 0, 0, "", false
+// timedQuery splits a query into the words to search for and the time it
+// names. ok is false if it names no time.
+func timedQuery(query string, sp func(string) (Span, int, int, bool)) (words string, span Span, ok bool) {
+	span, i, j, ok := sp(query)
+	if !ok {
+		return query, Span{}, false
 	}
-	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-	switch w := strings.ToLower(m); {
-	case w == "yesterday" || w == "last night":
-		return midnight.AddDate(0, 0, -1).UnixMilli(), midnight.UnixMilli(), "yesterday", true
-	case w == "last hour":
-		return now.Add(-time.Hour).UnixMilli(), 0, "in the last hour", true
-	case w == "this week" || w == "last week":
-		return now.AddDate(0, 0, -7).UnixMilli(), 0, "in the last 7 days", true
-	case w == "this month" || w == "last month":
-		return now.AddDate(0, 0, -30).UnixMilli(), 0, "in the last 30 days", true
-	case strings.HasPrefix(w, "recent") || w == "latest" || w == "last few days":
-		return now.AddDate(0, 0, -3).UnixMilli(), 0, "in the last 3 days", true
+	rest := query[:i] + " " + query[j:]
+	if strings.TrimSpace(queryFiller.ReplaceAllString(strings.Trim(rest, " ?.!,'\"s"), " ")) == "" {
+		return "", span, true
 	}
-	return midnight.UnixMilli(), 0, "today", true // today, tonight, this morning…
+	return strings.Join(strings.Fields(rest), " "), span, true
 }
 
-// editedWhen lists the notes edited in the time a query names, with the
-// start of each, as search results. ok is false if the query names no time.
-func editedWhen(ctx context.Context, d Deps, query string, now time.Time) (Result, bool) {
-	since, until, label, ok := timeWindow(query, now)
-	if !ok {
-		return Result{}, false
+// editedIn lists the notes edited in a span, newest first, with the start
+// of each, as search results.
+func editedIn(ctx context.Context, d Deps, span Span, prefix string) Result {
+	var since int64
+	if !span.From.IsZero() {
+		since = span.From.UnixMilli()
 	}
-	list, err := d.Notes.Scan(ctx, since, 50)
+	list, err := d.Notes.Scan(ctx, since, 200)
 	if err != nil {
-		return Result{}, false
+		return Result{Output: "No matching notes."}
 	}
 	var b strings.Builder
 	var refs []Ref
+	total := 0
 	for _, n := range list {
-		if until > 0 && n.UpdatedAt >= until {
+		if !span.To.IsZero() && n.UpdatedAt >= span.To.UnixMilli() {
 			continue
 		}
-		if len(refs) == 10 {
-			break
+		if total++; len(refs) == 10 {
+			continue
 		}
 		fmt.Fprintf(&b, "- id=%s title=%q folder=%q updated=%s\n  %s\n", n.ID, orUntitled(n.Title), n.Folder, editedAt(n.UpdatedAt), clipText(strings.Join(strings.Fields(n.Text), " "), 300))
 		refs = append(refs, Ref{NoteID: n.ID, Title: n.Title, Role: "found"})
 	}
 	if len(refs) == 0 {
-		return Result{Output: fmt.Sprintf("No notes contain those words, and none were edited %s.", label)}, true
+		return Result{Output: prefix + "No notes were edited " + span.Label + "."}
 	}
-	return Result{Output: fmt.Sprintf("No notes contain those words. These were edited %s (newest first; call read_note for the full text):\n%s", label, b.String()), Refs: refs}, true
+	head := fmt.Sprintf("%d note(s) edited %s (newest first; call read_note for the full text):\n", total, span.Label)
+	if total > len(refs) {
+		head = fmt.Sprintf("%d notes were edited %s; the newest %d (call read_note for the full text, or list_notes for all of them):\n", total, span.Label, len(refs))
+	}
+	return Result{Output: prefix + head + b.String(), Refs: refs}
+}
+
+// inSpan keeps the hits edited in a span.
+func inSpan(hits []search.Hit, span Span) []search.Hit {
+	var out []search.Hit
+	for _, h := range hits {
+		if (span.From.IsZero() || h.UpdatedAt >= span.From.UnixMilli()) && (span.To.IsZero() || h.UpdatedAt < span.To.UnixMilli()) {
+			out = append(out, h)
+		}
+	}
+	return out
 }

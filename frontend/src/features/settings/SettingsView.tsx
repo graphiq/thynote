@@ -5,6 +5,7 @@ import { Choice, Stepper, Toggle } from '../../ui/Controls';
 import { go } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
 import { Appearance } from './Appearance';
+import { OllamaServer } from './OllamaServer';
 import { ProviderRow } from './ProviderRow';
 import { SmartFeatures } from './SmartFeatures';
 import './settings.css';
@@ -13,6 +14,8 @@ export function SettingsView() {
   const c = config.value;
   if (!c) return null;
   const embedders = providers.value.filter((p) => p.embedModel);
+  const ollamaWhere = providers.value.find((p) => p.id === 'ollama')?.where;
+  const ollamaHere = !ollamaWhere || ollamaWhere === 'this-computer';
 
   return (
     <div class="view">
@@ -28,6 +31,7 @@ export function SettingsView() {
         </div>
 
         <h2>Local models</h2>
+        <OllamaServer />
         <div class="setting">
           <div class="setting-text">
             <span>Keep a model in memory</span>
@@ -44,13 +48,15 @@ export function SettingsView() {
             onChange={(v) => void saveSettings({ keepAlive: v })}
           />
         </div>
-        <div class="setting">
-          <div class="setting-text">
-            <span>Run Ollama for me</span>
-            <span class="muted">Start it when needed and stop it when thynote closes. An Ollama you started yourself is never stopped.</span>
+        {ollamaHere && (
+          <div class="setting">
+            <div class="setting-text">
+              <span>Run Ollama for me</span>
+              <span class="muted">Start it when needed and stop it when thynote closes. An Ollama you started yourself is never stopped.</span>
+            </div>
+            <Toggle label="Run Ollama for me" on={c.manageOllama} onChange={(v) => void saveSettings({ manageOllama: v })} />
           </div>
-          <Toggle label="Run Ollama for me" on={c.manageOllama} onChange={(v) => void saveSettings({ manageOllama: v })} />
-        </div>
+        )}
         <div class="setting">
           <div class="setting-text">
             <span>How much a local model can read at once</span>

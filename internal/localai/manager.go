@@ -16,6 +16,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -26,6 +27,7 @@ import (
 	"time"
 
 	"thynote/internal/llm"
+	"thynote/internal/llm/ollama"
 )
 
 type Status struct {
@@ -34,6 +36,8 @@ type Status struct {
 	Binary      string `json:"binary"` // "" when Ollama isn't installed
 	StartedByUs bool   `json:"startedByUs"`
 	Starting    bool   `json:"starting"`
+	Remote      bool   `json:"remote"` // Ollama is set up on another machine
+	Host        string `json:"host"`   // where: "localhost:11434", "192.168.1.20:11434"
 }
 
 type Model struct {
@@ -65,6 +69,7 @@ type Progress struct {
 
 type Manager struct {
 	baseURL    func() string
+	Token      func() string // the server key, for a remote Ollama behind a proxy; nil for none
 	onProgress func(Progress)
 
 	mu       sync.Mutex
@@ -80,16 +85,32 @@ func New(baseURL func() string, onProgress func(Progress)) *Manager {
 
 func (m *Manager) url(path string) string { return strings.TrimRight(m.baseURL(), "/") + path }
 
+// headers carry the server key, if the user set one (Token).
+func (m *Manager) headers() map[string]string {
+	if m.Token == nil {
+		return nil
+	}
+	return ollama.AuthHeaders(m.Token())
+}
+
+// Remote reports whether Ollama is set up on another machine, which
+// thynote can use but not start, stop or measure.
+func (m *Manager) Remote() bool { return ollama.Locate(m.baseURL()) != ollama.ThisComputer }
+
 func (m *Manager) get(ctx context.Context, path string, out any) error {
-	return llm.DoJSON(ctx, "ollama", http.MethodGet, m.url(path), nil, nil, out)
+	return llm.DoJSON(ctx, "ollama", http.MethodGet, m.url(path), m.headers(), nil, out)
 }
 
 func (m *Manager) Status(ctx context.Context) Status {
 	m.mu.Lock()
-	s := Status{StartedByUs: m.cmd != nil, Starting: m.starting}
+	s := Status{StartedByUs: m.cmd != nil, Starting: m.starting, Remote: m.Remote(), Host: ollama.HostOf(m.baseURL())}
 	m.mu.Unlock()
 	s.Binary = findBinary()
-	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	wait := 1500 * time.Millisecond
+	if s.Remote {
+		wait = 4 * time.Second // another machine, maybe across the internet
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	var v struct {
 		Version string `json:"version"`
@@ -101,15 +122,23 @@ func (m *Manager) Status(ctx context.Context) Status {
 }
 
 func (m *Manager) reachable(ctx context.Context) bool {
-	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	wait := time.Second
+	if m.Remote() {
+		wait = 4 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	return m.get(ctx, "/api/version", nil) == nil
 }
 
-// Ensure starts Ollama if it isn't running and is installed.
+// Ensure starts Ollama if it isn't running and is installed. An Ollama on
+// another machine can't be started from here, only reached.
 func (m *Manager) Ensure(ctx context.Context) error {
 	if m.reachable(ctx) {
 		return nil
+	}
+	if m.Remote() {
+		return fmt.Errorf("can't reach the Ollama server at %s. Check that the machine is on, that Ollama runs there with OLLAMA_HOST=0.0.0.0 so other devices can connect, and that the address is right", ollama.HostOf(m.baseURL()))
 	}
 	bin := findBinary()
 	if bin == "" {
@@ -252,6 +281,9 @@ func (m *Manager) pull(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	for k, v := range m.headers() {
+		req.Header.Set(k, v)
+	}
 	resp, err := http.DefaultClient.Do(req) // no overall timeout: downloads can take a while
 	if err != nil {
 		return err
@@ -325,17 +357,17 @@ func (m *Manager) Preload(ctx context.Context, model string, numCtx int) (loaded
 	if numCtx > 0 {
 		body["options"] = map[string]any{"num_ctx": numCtx}
 	}
-	return true, llm.PostJSON(ctx, "ollama", m.url("/api/generate"), nil, body, nil)
+	return true, llm.PostJSON(ctx, "ollama", m.url("/api/generate"), m.headers(), body, nil)
 }
 
 // Unload frees a model's memory now instead of waiting for keep-alive.
 func (m *Manager) Unload(ctx context.Context, name string) error {
-	return llm.PostJSON(ctx, "ollama", m.url("/api/generate"), nil, map[string]any{"model": name, "keep_alive": 0}, nil)
+	return llm.PostJSON(ctx, "ollama", m.url("/api/generate"), m.headers(), map[string]any{"model": name, "keep_alive": 0}, nil)
 }
 
 // Delete removes a model from disk.
 func (m *Manager) Delete(ctx context.Context, name string) error {
-	return llm.DoJSON(ctx, "ollama", http.MethodDelete, m.url("/api/delete"), nil, map[string]any{"model": name}, nil)
+	return llm.DoJSON(ctx, "ollama", http.MethodDelete, m.url("/api/delete"), m.headers(), map[string]any{"model": name}, nil)
 }
 
 // Stop shuts down a server thynote started. It refuses to touch one the

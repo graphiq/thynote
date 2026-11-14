@@ -42,6 +42,7 @@ import lock from '@phosphor-icons/core/duotone/lock-simple-duotone.svg?raw';
 import note from '@phosphor-icons/core/duotone/note-duotone.svg?raw';
 import pencil from '@phosphor-icons/core/duotone/pencil-simple-duotone.svg?raw';
 import search from '@phosphor-icons/core/duotone/magnifying-glass-duotone.svg?raw';
+import server from '@phosphor-icons/core/duotone/hard-drives-duotone.svg?raw';
 import sidebar from '@phosphor-icons/core/duotone/sidebar-simple-duotone.svg?raw';
 import sliders from '@phosphor-icons/core/duotone/sliders-horizontal-duotone.svg?raw';
 import spark from '@phosphor-icons/core/duotone/sparkle-duotone.svg?raw';
@@ -56,7 +57,7 @@ const raw = {
   bold, italic, strike, code, heading, checkSquare, paperclip, file, superscript, smiley, palette,
   arrowUp, back, books, calendar, caret, chart, check, circle, clock, close, cloud, collapse, cpu,
   download, eye, folder, folderOpen, folderPlus, gear, lock, more, note, pencil, plus, search,
-  sidebar, sliders, spark, stop, tasks, trash, tray, undo, upload, write,
+  server, sidebar, sliders, spark, stop, tasks, trash, tray, undo, upload, write,
 };
 
 export type IconName = keyof typeof raw;

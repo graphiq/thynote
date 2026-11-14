@@ -7,6 +7,7 @@ import { approvals, ask, clear, messages, running } from '../../state/agent';
 import { chatProfile, config } from '../../state/settings';
 import { agentOpen, go } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
+import { placeOf } from '../../lib/where';
 import { ApprovalCard } from './ApprovalCard';
 import { MessageView } from './MessageView';
 import { RichText } from './RichText';
@@ -89,15 +90,15 @@ function ModelBadge() {
     };
   }, [open]);
   if (!p) return <span />;
-  const local = p.locality === 'local';
+  const place = placeOf(p);
   return (
     <div class="persona" ref={box}>
       <button class="persona-name" aria-expanded={open} aria-haspopup="dialog" title={`${ASSISTANT}'s brain`} onClick={() => setOpen(!open)}>
         <Icon name="assistant" size={17} />
         {ASSISTANT}
         <span class="persona-where">
-          <Icon name={local ? 'lock' : 'cloud'} size={13} />
-          {local ? 'on this device' : `${p.name} cloud`}
+          <Icon name={place === 'device' ? 'lock' : place === 'server' ? 'server' : 'cloud'} size={13} />
+          {place === 'device' ? 'on this device' : place === 'server' ? 'your server' : `${p.name} cloud`}
         </span>
       </button>
       {open && (
@@ -105,7 +106,11 @@ function ModelBadge() {
           <span class="label">{ASSISTANT}'s brain</span>
           <span class="persona-model">{model}</span>
           <span class="muted">
-            {local ? `Runs on this computer with ${p.name}. Nothing leaves the device.` : `Runs on ${p.name}'s servers. Notes it reads are sent there, after you approve.`}
+            {place === 'device'
+              ? `Runs on this computer with ${p.name}. Nothing leaves the device.`
+              : place === 'server'
+                ? `Runs with ${p.name} on your own server. Notes it reads go there and nowhere else.`
+                : `Runs on ${p.name}'s servers. Notes it reads are sent there, after you approve.`}
           </span>
           <button class="quiet-btn" data-strong onClick={() => (setOpen(false), go('settings'))}>
             Change model

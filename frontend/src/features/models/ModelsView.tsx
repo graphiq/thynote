@@ -33,7 +33,11 @@ export function ModelsView() {
     <div class="view">
       <div class="view-inner">
         <h1>Local models</h1>
-        <p class="lede">Models that run on this computer through Ollama. Nothing you write leaves the device.</p>
+        <p class="lede">
+          {status?.remote
+            ? `Models on your Ollama server at ${status.host}. Downloads, deletions and memory are that machine's.`
+            : 'Models that run on this computer through Ollama. Nothing you write leaves the device.'}
+        </p>
 
         <StatusLine status={status} onChange={refreshStatus} />
         <ComputerSection />
@@ -67,6 +71,27 @@ function StatusLine({ status: s, onChange }: { status: localai.Status | null; on
     }
   };
 
+  if (s.remote && !s.reachable) {
+    return (
+      <div class="ollama-status">
+        <span>
+          Can't reach your Ollama server at {s.host}.
+          <span class="muted"> Check that it's on and that Ollama there was started with OLLAMA_HOST=0.0.0.0, or change it in Settings.</span>
+        </span>
+      </div>
+    );
+  }
+  if (s.remote) {
+    return (
+      <div class="ollama-status" data-up="true">
+        <Icon name="server" size={16} />
+        <span>
+          Ollama {s.version} is running on {s.host}
+          <span class="muted"> · your server</span>
+        </span>
+      </div>
+    );
+  }
   if (!s.binary && !s.reachable) {
     return (
       <div class="ollama-status">

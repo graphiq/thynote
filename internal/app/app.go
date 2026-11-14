@@ -82,6 +82,7 @@ func New(dbPath string) (*App, error) {
 		func() string { return a.config().OllamaURL },
 		func(p localai.Progress) { a.emit("localai:pull", p) },
 	)
+	a.local.Token = func() string { key, _ := a.secrets.Get("ollama"); return key }
 	a.runner = agent.NewRunner(agent.Toolset(agent.Deps{
 		Notes: a.notes, Search: a.search, Tasks: a.tasks, Schedule: a.schedule, Reports: a.reports,
 	}), a.journal, a.approver, a.rec)

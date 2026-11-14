@@ -11,6 +11,7 @@ import { titles } from '../../state/tree';
 import { Icon } from '../../ui/Icon';
 import { place } from '../../lib/zoom';
 import { ASSISTANT } from '../../lib/assistant';
+import { placeOf } from '../../lib/where';
 
 const MAX_MENTIONS = 5; // the backend attaches at most this many
 const LIMIT = 6;
@@ -167,9 +168,11 @@ export function Composer() {
       {listOpen && <MentionPicker anchor={ref.current!} hits={hits} active={active} onHover={setActive} onPick={pick} />}
       {p && (
         <p class="disclosure">
-          {p.locality === 'local'
+          {placeOf(p) === 'device'
             ? 'Everything stays on this device.'
-            : shown.length > 0
+            : placeOf(p) === 'server'
+              ? 'Everything goes to your own Ollama server, and nowhere else.'
+              : shown.length > 0
               ? `Your message and the ${shown.length === 1 ? 'note' : `${shown.length} notes`} you mentioned go to ${p.name}.`
               : `Your messages go to ${p.name}. Note content is shared only when you approve it or @mention it.`}
         </p>

@@ -14,6 +14,17 @@ export function ComputerSection() {
   useEffect(() => void loadComputer(), [ctx]); // fits depend on the context size
   const c = computer.value;
   if (!c) return null;
+  if (c.remote) {
+    // This computer's hardware says nothing about the server's.
+    return (
+      <section class="computer">
+        <p class="note-line computer-advice">
+          <Icon name="spark" size={15} />
+          <span>{c.advice}</span>
+        </p>
+      </section>
+    );
+  }
   const specs = [
     c.gpu ? `${c.gpu} · ${gbText(c.vram)} graphics memory` : 'No dedicated graphics card found',
     `${gbText(c.ram)} RAM`,
@@ -82,7 +93,7 @@ function FastSettings() {
   const [fast, setFast] = useState<app.FastStatus | null>(null);
   const [saved, setSaved] = useState(false);
   useEffect(() => void Local.Fast().then(setFast).catch(() => {}), []);
-  if (!fast || fast.startedByUs || (fast.saved && !saved)) return null;
+  if (!fast || fast.remote || fast.startedByUs || (fast.saved && !saved)) return null;
   if (saved) {
     return (
       <p class="note-line">

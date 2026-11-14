@@ -1,7 +1,14 @@
 package app
 
 import (
+	"context"
 	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"thynote/internal/llm"
+	"thynote/internal/llm/ollama"
 
 	"thynote/internal/localai"
 )
@@ -39,6 +46,7 @@ func (l *LocalAPI) Stop() error { return l.a.local.Stop(l.a.ctx) }
 // is expected to fit at the current context size, and a plain recommendation.
 type Computer struct {
 	localai.Hardware
+	Remote  bool                   `json:"remote"`  // models run on another machine; these numbers are this one's
 	Context int                    `json:"context"` // the assistant's context window, tokens
 	Fits    map[string]localai.Fit `json:"fits"`    // by model name: installed and suggested
 	Advice  string                 `json:"advice"`
@@ -47,6 +55,12 @@ type Computer struct {
 func (l *LocalAPI) Computer() Computer {
 	cfg := l.a.config()
 	c := Computer{Hardware: localai.DetectHardware(l.a.ctx), Context: cfg.LocalContext, Fits: map[string]localai.Fit{}}
+	if l.a.local.Remote() {
+		// This computer's hardware says nothing about how the server runs them.
+		c.Remote = true
+		c.Advice = "Models run on your Ollama server at " + ollama.HostOf(cfg.OllamaURL) + ", so speed and fit depend on that machine. Test a model below for its real speed."
+		return c
+	}
 	for _, s := range localai.Catalog {
 		c.Fits[s.Name] = localai.Estimate(c.Hardware, localai.ParseSize(s.Size), c.Context)
 	}
@@ -98,10 +112,66 @@ func (l *LocalAPI) SpeedTest(model string) (localai.Speed, error) {
 type FastStatus struct {
 	StartedByUs bool `json:"startedByUs"`
 	Saved       bool `json:"saved"`
+	Remote      bool `json:"remote"` // the settings apply to an Ollama on this computer only
 }
 
 func (l *LocalAPI) Fast() FastStatus {
-	return FastStatus{StartedByUs: l.a.local.Status(l.a.ctx).StartedByUs, Saved: localai.FastSettingsSaved()}
+	st := l.a.local.Status(l.a.ctx)
+	return FastStatus{StartedByUs: st.StartedByUs, Saved: localai.FastSettingsSaved(), Remote: st.Remote}
+}
+
+// ServerCheck is what CheckServer found at an address.
+type ServerCheck struct {
+	URL       string `json:"url"` // the address as it will be saved
+	Reachable bool   `json:"reachable"`
+	Version   string `json:"version"`
+	Models    int    `json:"models"`
+	Where     string `json:"where"`     // this-computer | local-network | internet
+	Encrypted bool   `json:"encrypted"` // https, or a Tailscale address
+	Error     string `json:"error"`
+}
+
+// CheckServer tries an Ollama address before it's saved, with the stored
+// server key: is something there, which version, how many models.
+func (l *LocalAPI) CheckServer(address string) ServerCheck {
+	url, err := ollama.NormalizeURL(address)
+	if err != nil {
+		return ServerCheck{Error: err.Error()}
+	}
+	c := ServerCheck{URL: url, Where: string(ollama.Locate(url)), Encrypted: ollama.Encrypted(url)}
+	key, _ := l.a.secrets.Get("ollama")
+	ctx, cancel := context.WithTimeout(l.a.ctx, 6*time.Second)
+	defer cancel()
+	var v struct {
+		Version string `json:"version"`
+	}
+	if err := llm.DoJSON(ctx, "ollama", http.MethodGet, url+"/api/version", ollama.AuthHeaders(key), nil, &v); err != nil {
+		c.Error = serverProblem(err, url)
+		return c
+	}
+	c.Reachable, c.Version = true, v.Version
+	p := ollama.New(url, "", false)
+	p.SetToken(key)
+	if models, err := p.Models(ctx); err == nil {
+		c.Models = len(models)
+	}
+	return c
+}
+
+// serverProblem says why an address didn't answer, in terms of what to fix.
+func serverProblem(err error, url string) string {
+	e := llm.AsError("ollama", err)
+	switch {
+	case e.Kind == llm.ErrAuth:
+		return "The server refused the request: it wants a key. Add the key it expects below."
+	case e.Kind == llm.ErrNoModel: // a 404: no /api/version there
+		return "Something answered, but it isn't Ollama. Check the address and port."
+	case strings.HasPrefix(e.Message, "HTTP "):
+		return "The server answered with an error: " + e.Message
+	case ollama.Locate(url) == ollama.ThisComputer:
+		return "Nothing answered. Ollama isn't running on this computer."
+	}
+	return "Nothing answered at " + ollama.HostOf(url) + ". Check that the machine is on and reachable, and that Ollama there was started with OLLAMA_HOST=0.0.0.0 so other devices can connect."
 }
 
 // SaveFast stores the faster settings in the user's environment, for an

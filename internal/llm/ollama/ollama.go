@@ -1,4 +1,5 @@
-// Package ollama talks to a local Ollama server. Nothing leaves the machine.
+// Package ollama talks to an Ollama server: on this computer by default, or
+// on one of the user's own machines (host.go).
 package ollama
 
 import (
@@ -20,7 +21,23 @@ type Provider struct {
 	keepAlive any  // how long Ollama keeps the model loaded after a request
 	think     bool // let reasoning models think before answering (slower)
 	numCtx    int  // context window in tokens; 0 = Ollama's default (4096)
+	token     string
 	sizes     sync.Map
+}
+
+// SetToken sets a key sent as "Authorization: Bearer …", for an Ollama
+// server behind a proxy that asks for one. Ollama itself needs none.
+func (p *Provider) SetToken(token string) { p.token = strings.TrimSpace(token) }
+
+// Headers are what every request to the server carries.
+func (p *Provider) Headers() map[string]string { return AuthHeaders(p.token) }
+
+// AuthHeaders is the header for a server key, or nil without one.
+func AuthHeaders(token string) map[string]string {
+	if token == "" {
+		return nil
+	}
+	return map[string]string{"Authorization": "Bearer " + token}
 }
 
 // SetContext sets the context window (tokens) for chat requests. Ollama's
@@ -45,7 +62,7 @@ func New(baseURL, keepAlive string, think bool) *Provider {
 }
 
 func (p *Provider) Profile() llm.Profile {
-	return llm.Profile{
+	prof := llm.Profile{
 		ID:           "ollama",
 		Name:         "Ollama",
 		Locality:     llm.Local,
@@ -57,7 +74,28 @@ func (p *Provider) Profile() llm.Profile {
 		Pros:         []string{"Fully private", "Works offline", "No quotas"},
 		Cons:         []string{"Needs Ollama installed and a model pulled", "Slower and less capable than large cloud models", "Uses your CPU/GPU and memory"},
 		PolicyURL:    "https://ollama.com",
+		Where:        string(Locate(p.baseURL)),
 	}
+	if prof.Where == string(ThisComputer) {
+		return prof
+	}
+	// The user's own server: private to them, but text does cross a network.
+	host := HostOf(p.baseURL)
+	prof.Summary = "Models running on your own server at " + host + "."
+	prof.DataFlow = "Your notes and messages go to your Ollama server at " + host + ", and nowhere else."
+	prof.Retention = "Whatever that server keeps: Ollama itself stores no prompts, but check any proxy in front of it."
+	prof.Pros = []string{"Private to your own machines", "Use a stronger GPU than this computer has", "No quotas"}
+	prof.Cons = []string{"Needs that machine on and reachable", "Doesn't work offline"}
+	switch {
+	case !Encrypted(p.baseURL) && prof.Where == string(Internet):
+		prof.DataFlow += " The connection isn't encrypted (http), so anyone along the way could read it: use https or a VPN like Tailscale."
+		prof.Cons = append(prof.Cons, "Unencrypted over the internet")
+	case !Encrypted(p.baseURL):
+		prof.DataFlow += " It travels unencrypted over your local network."
+	default:
+		prof.DataFlow += " The connection is encrypted."
+	}
+	return prof
 }
 
 type message struct {
@@ -109,7 +147,7 @@ func (p *Provider) Chat(ctx context.Context, req llm.Request) (llm.Response, err
 		PromptEvalCount int     `json:"prompt_eval_count"`
 		EvalCount       int     `json:"eval_count"`
 	}
-	if err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/chat", nil, body, &out); err != nil {
+	if err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/chat", p.Headers(), body, &out); err != nil {
 		return llm.Response{}, notFoundAsModelHint(err, req.Model)
 	}
 	return response(out.Message, out.PromptEvalCount, out.EvalCount), nil
@@ -123,7 +161,7 @@ func (p *Provider) chatStream(ctx context.Context, req llm.Request, body map[str
 	var full message
 	var content strings.Builder
 	var inTok, outTok int
-	err := llm.PostStream(ctx, "ollama", p.baseURL+"/api/chat", nil, body, func(line []byte) error {
+	err := llm.PostStream(ctx, "ollama", p.baseURL+"/api/chat", p.Headers(), body, func(line []byte) error {
 		var chunk struct {
 			Message         message `json:"message"`
 			Done            bool    `json:"done"`
@@ -187,7 +225,7 @@ func (p *Provider) Models(ctx context.Context) ([]string, error) {
 			Name string `json:"name"`
 		} `json:"models"`
 	}
-	if err := llm.DoJSON(ctx, "ollama", http.MethodGet, p.baseURL+"/api/tags", nil, nil, &out); err != nil {
+	if err := llm.DoJSON(ctx, "ollama", http.MethodGet, p.baseURL+"/api/tags", p.Headers(), nil, &out); err != nil {
 		return nil, err
 	}
 	names := make([]string, len(out.Models))
@@ -201,7 +239,7 @@ func (p *Provider) Embed(ctx context.Context, model string, texts []string) ([][
 	var out struct {
 		Embeddings [][]float32 `json:"embeddings"`
 	}
-	err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/embed", nil, map[string]any{"model": model, "input": texts, "keep_alive": p.keepAlive}, &out)
+	err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/embed", p.Headers(), map[string]any{"model": model, "input": texts, "keep_alive": p.keepAlive}, &out)
 	if err != nil {
 		return nil, notFoundAsModelHint(err, model)
 	}
@@ -239,7 +277,7 @@ func (p *Provider) ParamsB(ctx context.Context, model string) float64 {
 			ParameterSize string `json:"parameter_size"`
 		} `json:"details"`
 	}
-	if err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/show", nil, map[string]any{"model": model}, &out); err != nil {
+	if err := llm.PostJSON(ctx, "ollama", p.baseURL+"/api/show", p.Headers(), map[string]any{"model": model}, &out); err != nil {
 		return 0
 	}
 	s := strings.ToUpper(strings.TrimSpace(out.Details.ParameterSize))
