@@ -38,6 +38,18 @@ type Service struct {
 	db       *sql.DB
 	dayFirst atomic.Bool
 	now      func() time.Time
+	onChange func(id string)
+}
+
+// OnChange registers fn to run after every change to tasks, whoever made
+// it (the task list, the assistant, an undo, a note's checkboxes), with
+// the task's id, or the note's for a note's tasks. Set it once, at startup.
+func (s *Service) OnChange(fn func(id string)) { s.onChange = fn }
+
+func (s *Service) changed(id string) {
+	if s.onChange != nil {
+		s.onChange(id)
+	}
 }
 
 func NewService(db *sql.DB, dayFirst bool) *Service {
@@ -116,7 +128,11 @@ func (s *Service) SyncNote(ctx context.Context, noteID, plain string) error {
 	if _, err := tx.ExecContext(ctx, q, keep...); err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.changed(noteID)
+	return nil
 }
 
 // List returns tasks; open tasks first, soonest due first.
@@ -152,6 +168,7 @@ func (s *Service) SetDone(ctx context.Context, id string, done bool) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errors.New("task not found")
 	}
+	s.changed(id)
 	return nil
 }
 
@@ -199,6 +216,9 @@ func (s *Service) AddSuggested(ctx context.Context, noteID, text, due string) (b
 		return false, err
 	}
 	n, _ := res.RowsAffected()
+	if n > 0 {
+		s.changed(noteID)
+	}
 	return n > 0, nil
 }
 
@@ -206,6 +226,9 @@ func (s *Service) AddSuggested(ctx context.Context, noteID, text, due string) (b
 func (s *Service) Dismiss(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE tasks SET source = ?, updated_at = ? WHERE id = ? AND source = ?`,
 		SourceDismissed, s.now().UnixMilli(), id, SourceSuggested)
+	if err == nil {
+		s.changed(id)
+	}
 	return err
 }
 
@@ -235,11 +258,17 @@ func (s *Service) Add(ctx context.Context, text string, due *When, noteID, sourc
 		`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
 		t.ID, note, t.ID, t.Text, dueAt, t.HasTime, source, now, now)
+	if err == nil {
+		s.changed(t.ID)
+	}
 	return t, err
 }
 
 func (s *Service) Delete(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM tasks WHERE id = ?`, id)
+	if err == nil {
+		s.changed(id)
+	}
 	return err
 }
 
@@ -283,6 +312,7 @@ func (s *Service) Edit(ctx context.Context, id, text string, due *When, clearDue
 	if n, _ := res.RowsAffected(); n == 0 {
 		return errors.New("task not found")
 	}
+	s.changed(id)
 	return nil
 }
 
@@ -302,5 +332,8 @@ func (s *Service) Reinsert(ctx context.Context, t Task) error {
 		`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		t.ID, note, t.ID, t.Text, due, t.HasTime, t.Done, t.Source, now, now)
+	if err == nil {
+		s.changed(t.ID)
+	}
 	return err
 }

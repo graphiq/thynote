@@ -77,10 +77,7 @@ func (a *App) runSmartScan(noteID string) {
 	if err == nil {
 		var res smartResult
 		res, err = a.scan(ctx, p, model, noteID, plain)
-		s.record(cfg.SmartTasks, model, res, err)
-		if res.added > 0 {
-			a.emit("tasks:changed", noteID)
-		}
+		s.record(cfg.SmartTasks, model, res, err) // added tasks announce themselves (tasks.OnChange)
 		return
 	}
 	s.record(cfg.SmartTasks, model, smartResult{}, err)

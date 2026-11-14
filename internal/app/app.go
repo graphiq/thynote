@@ -70,6 +70,9 @@ func New(dbPath string) (*App, error) {
 	a.reports = telemetry.NewReporter(db)
 	a.notes = notes.NewService(db)
 	a.tasks = tasks.NewService(db, cfg.DayFirstDates)
+	// Every change to tasks, whoever makes it (the assistant and its undo
+	// included), refreshes an open task list.
+	a.tasks.OnChange(func(id string) { a.emit("tasks:changed", id) })
 	a.scanner = smarttasks.New(db, a.tasks)
 	a.schedule = schedule.NewService(db)
 	a.setEmbedding(cfg)
@@ -175,9 +178,7 @@ func (a *App) deriveLoop(ctx context.Context) {
 			return
 		case id := <-a.derive:
 			if _, plain, err := a.notes.Plain(ctx, id); err == nil {
-				if a.tasks.SyncNote(ctx, id, plain) == nil {
-					a.emit("tasks:changed", id)
-				}
+				a.tasks.SyncNote(ctx, id, plain) // announces itself (OnChange)
 			}
 		}
 	}

@@ -273,3 +273,35 @@ func TestNothingOverdueSaysSo(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+// The task list refreshes on these: the assistant's changes, and their
+// undo, must announce themselves like any other.
+func TestTaskChangesAndUndoAreAnnounced(t *testing.T) {
+	d, _, ts := fullDeps(t)
+	ctx := context.Background()
+	var changes int
+	ts.OnChange(func(string) { changes++ })
+
+	res, err := addTask(d).Run(ctx, json.RawMessage(`{"text":"call the bank"}`))
+	if err != nil || changes != 1 {
+		t.Fatalf("add: %v, %d changes", err, changes)
+	}
+	if err := res.Undo(ctx); err != nil || changes != 2 {
+		t.Fatalf("undo add: %v, %d changes", err, changes)
+	}
+	milk, _ := ts.Add(ctx, "Buy milk", nil, "", tasks.SourceManual)
+	changes = 0
+	for _, js := range []string{`{"done":true}`, `{"text":"Buy oat milk"}`, `{"delete":true}`} {
+		res, err := updateTask(d).Run(ctx, json.RawMessage(`{"id":"`+milk.ID+`",`+js[1:]))
+		if err != nil {
+			t.Fatal(js, err)
+		}
+		before := changes
+		if err := res.Undo(ctx); err != nil || changes == before {
+			t.Fatalf("%s: undo not announced (%v)", js, err)
+		}
+	}
+	if changes != 6 {
+		t.Fatalf("%d changes, want 6 (3 changes, 3 undos)", changes)
+	}
+}
