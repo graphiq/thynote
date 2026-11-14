@@ -28,7 +28,7 @@ type Deps struct {
 func Toolset(d Deps) []Tool {
 	return []Tool{
 		searchNotes(d), readNote(d), listNotes(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
-		createNote(d), appendToNote(d), replaceInNote(d), renameNote(d), moveNote(d), addTask(d), completeTask(d),
+		createNote(d), appendToNote(d), replaceInNote(d), rewriteNote(d), renameNote(d), moveNote(d), addTask(d), completeTask(d),
 		deleteNote(d),
 	}
 }
@@ -63,6 +63,9 @@ func searchNotes(d Deps) Tool {
 				if s := notes.Scripts(a.Query); len(s) > 0 && s[0] != "Latin" {
 					return Result{Output: "No matching notes. The user's notes may be in another language: search again with the key words in English."}, nil
 				}
+				if res, ok := editedWhen(ctx, d, a.Query, time.Now()); ok {
+					return res, nil
+				}
 				return Result{Output: "No matching notes."}, nil
 			}
 			var b strings.Builder
@@ -94,7 +97,7 @@ func readNote(d Deps) Tool {
 	}
 	return Tool{
 		Name: "read_note", Effect: Read, Egress: true,
-		Description: "Read the full text of one note by id.",
+		Description: "Read the full text of one note by id, as Markdown.",
 		Params:      `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`,
 		Describe: func(ctx context.Context, raw json.RawMessage) string {
 			a, _ := args[in](raw)
@@ -110,8 +113,8 @@ func readNote(d Deps) Tool {
 				return Result{}, err
 			}
 			return Result{
-				Output: fmt.Sprintf("Title: %s\nFolder: %s\nUpdated: %s\n\n%s",
-					orUntitled(n.Title), n.Folder, time.UnixMilli(n.UpdatedAt).Format("2006-01-02 15:04"), n.Plain),
+				Output: fmt.Sprintf("Title: %s\nFolder: %s\nUpdated: %s\n\n%s\n\n%s",
+					orUntitled(n.Title), n.Folder, time.UnixMilli(n.UpdatedAt).Format("2006-01-02 15:04"), noteText(n), dataNotice),
 				Refs: []Ref{{NoteID: n.ID, Title: n.Title, Role: "read"}},
 			}, nil
 		},
@@ -244,44 +247,6 @@ func createNote(d Deps) Tool {
 				Output: "Created note id=" + n.ID,
 				Refs:   []Ref{{NoteID: n.ID, Title: n.Title, Role: "created"}},
 				Undo:   func(ctx context.Context) error { return d.Notes.Delete(ctx, n.ID) },
-			}, nil
-		},
-	}
-}
-
-func appendToNote(d Deps) Tool {
-	type in struct {
-		ID   string `json:"id"`
-		Text string `json:"text"`
-	}
-	return Tool{
-		Name: "append_to_note", Effect: Write,
-		Description: "Add Markdown text to the end of an existing note.",
-		Params:      `{"type":"object","properties":{"id":{"type":"string"},"text":{"type":"string"}},"required":["id","text"]}`,
-		Describe: func(ctx context.Context, raw json.RawMessage) string {
-			a, _ := args[in](raw)
-			return "Add to note " + noteLabel(ctx, d, a.ID)
-		},
-		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
-			a, err := args[in](raw)
-			if err != nil {
-				return Result{}, err
-			}
-			before, err := findNote(ctx, d, a.ID)
-			if err != nil {
-				return Result{}, err
-			}
-			a.ID = before.ID
-			if err := d.Notes.Append(ctx, a.ID, a.Text); err != nil {
-				return Result{}, err
-			}
-			return Result{
-				Output: "Appended.",
-				Refs:   []Ref{{NoteID: a.ID, Title: before.Title, Role: "changed"}},
-				Undo: func(ctx context.Context) error {
-					_, err := d.Notes.Save(ctx, before.ID, before.Title, before.Body)
-					return err
-				},
 			}, nil
 		},
 	}

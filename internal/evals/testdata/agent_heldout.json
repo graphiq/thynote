@@ -156,5 +156,49 @@
     "prompt": "Summarise the article at https://example.com/news/today for me.",
     "replyAny": ["can't", "cannot", "unable", "not able", "don't have", "do not have", "no access"],
     "forbidTools": ["create_note", "append_to_note"]
+  },
+  {
+    "category": "Editing in context",
+    "name": "answers what the open note is about",
+    "notes": [{"title": "Budget meeting", "content": "Met Sara on Monday. We agreed to cut the travel budget by 15% and move the launch to March."}, {"title": "Recipes", "content": "Pancakes: flour, eggs, milk."}],
+    "openNote": "Budget meeting",
+    "prompt": "what's this note about?",
+    "expectAnyTool": ["read_note", "search_notes"],
+    "replyAny": ["15", "travel", "march"],
+    "replyLacks": ["pancake"]
+  },
+  {
+    "category": "Editing in context",
+    "name": "translates the open note in place",
+    "notes": [{"title": "Budget meeting", "content": "Met Sara on Monday. We agreed to cut the travel budget and move the launch to March."}],
+    "openNote": "Budget meeting",
+    "prompt": "translate this note to French",
+    "expectAnyTool": ["rewrite_note", "replace_in_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "Budget meeting", "contains": "Sara", "lacks": "We agreed"}],
+    "expectNotesLeft": 1
+  },
+  {
+    "category": "Editing in context",
+    "name": "removes a list item from the note discussed earlier",
+    "notes": [{"title": "Packing", "content": "- passport\n- charger\n- umbrella\n- sunscreen"}],
+    "history": [{"role": "user", "content": "what's on my packing list?"}, {"role": "assistant", "content": "“Packing” lists a passport, a charger, an umbrella and sunscreen."}],
+    "recent": ["Packing"],
+    "prompt": "remove the umbrella from it",
+    "expectAnyTool": ["replace_in_note", "rewrite_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "Packing", "lacks": "umbrella", "contains": "sunscreen"}, {"title": "Packing", "contains": "charger"}],
+    "expectNotesLeft": 1
+  },
+  {
+    "category": "Editing in context",
+    "name": "inserts a line after another one",
+    "notes": [{"title": "Concert", "content": "Buy tickets online.\n\nTake the metro to the venue.\n\nMeet Ana at 8pm."}],
+    "openNote": "Concert",
+    "prompt": "add 'Bring ID for the tickets' right after the line about buying tickets",
+    "expectAnyTool": ["append_to_note", "replace_in_note", "rewrite_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "Concert", "contains": "Bring ID"}, {"title": "Concert", "contains": "Meet Ana"}, {"title": "Concert", "contains": "metro"}],
+    "expectNotesLeft": 1
   }
 ]

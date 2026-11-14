@@ -56,7 +56,7 @@ var claimed = []*regexp.Regexp{
 }
 
 const claimMessage = "Nothing was changed: no tool ran. If the user asked for this change, make it now with the right tool: " +
-	"replace_in_note to change or remove text (to remove, replace it with an empty string), append_to_note to add text, " +
+	"replace_in_note to change or remove text (to remove, replace it with an empty string), rewrite_note to rewrite the whole note, append_to_note to add text, " +
 	"rename_note, move_note, complete_task or add_task. If they didn't ask, answer again without saying anything changed."
 
 // NotChangedNotice is appended when a reply still claims a change no tool made.

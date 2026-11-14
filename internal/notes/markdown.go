@@ -177,6 +177,8 @@ func blocksFromText(text string) []node {
 			h := node{Type: "heading", Attrs: map[string]any{"level": level}}
 			h.Content = inline(strings.TrimSpace(strings.TrimLeft(line, "#")), nil)
 			blocks = append(blocks, h)
+		case line == "": // a blank line separates blocks, as in Markdown; it isn't an empty paragraph
+			flush()
 		default:
 			flush()
 			blocks = append(blocks, para(line))

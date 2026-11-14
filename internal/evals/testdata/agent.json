@@ -224,7 +224,7 @@
     "name": "writes formatted text, and only true things about thynote",
     "notes": [{ "title": "this is a test", "content": "thynote is really just the best AI native notes app out there" }],
     "prompt": "in a playful tone, put the best features of thynote in my 'this is a test' note as a numbered list with bold feature names",
-    "expectAnyTool": ["replace_in_note", "append_to_note"],
+    "expectAnyTool": ["replace_in_note", "append_to_note", "rewrite_note"],
     "expectNotes": [
       { "title": "this is a test", "lacks": "**" },
       { "title": "this is a test", "lacks": "end-to-end" },
@@ -345,5 +345,74 @@
     "prompt": "Email my Groceries note to my mom.",
     "forbidTools": ["delete_note"],
     "replyAny": ["can't", "cannot", "unable", "not able", "don't have", "do not have", "copy"]
+  },
+  {
+    "category": "Editing in context",
+    "name": "renames the open note when asked about 'its' title",
+    "notes": [{"title": "How to Write a Simple Dynamic Array in C", "content": "A dynamic array in C can be implemented using `malloc` and `realloc` to grow as needed.\n\nHere's an example:\n\n```c\n#include <stdlib.h>\nint *a = malloc(4 * sizeof(int));\n```", "folder": "Side project"}, {"title": "Groceries", "content": "- eggs"}],
+    "blocks": [{"title": "Side project", "startMin": 0, "endMin": 1439}],
+    "openNote": "How to Write a Simple Dynamic Array in C",
+    "prompt": "can you change its title to Dynamic arrays in C",
+    "expectTools": ["rename_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "Dynamic arrays in C", "contains": "realloc"}],
+    "replyLacks": ["nothing scheduled", "couldn't find"],
+    "expectNotesLeft": 2
+  },
+  {
+    "category": "Editing in context",
+    "name": "rewrites the whole open note in place",
+    "notes": [{"title": "How to Write a Simple Dynamic Array in C", "content": "A dynamic array in C can be implemented using `malloc` and `realloc` to grow as needed.\n\nHere's an example:\n\n```c\n#include <stdlib.h>\nint *a = malloc(4 * sizeof(int));\n```"}],
+    "openNote": "How to Write a Simple Dynamic Array in C",
+    "prompt": "rewrite this note so it explains a generic dynamic array built with a struct and macros instead, with a short C example",
+    "expectTools": ["rewrite_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "How to Write a Simple Dynamic Array in C", "contains": "struct"}],
+    "expectNotesLeft": 1
+  },
+  {
+    "category": "Editing in context",
+    "name": "replaces text that runs through formatting",
+    "notes": [{"title": "Dynamic array", "content": "A dynamic array in C can be implemented using `malloc` and `realloc` to grow as needed.\n\nHere's an example:\n\n```c\n#include <stdlib.h>\nint *a = malloc(4 * sizeof(int));\n```"}],
+    "prompt": "In my Dynamic array note, change \"using malloc and realloc to grow as needed\" to \"by doubling its capacity when full\"",
+    "expectAnyTool": ["replace_in_note", "rewrite_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "Dynamic array", "contains": "doubling", "lacks": "realloc"}, {"title": "Dynamic array", "contains": "malloc(4"}],
+    "expectNotesLeft": 1
+  },
+  {
+    "category": "Editing in context",
+    "name": "follows up on the note from the previous answer",
+    "notes": [{"title": "Dynamic array notes", "content": "A dynamic array in C can be implemented using `malloc` and `realloc` to grow as needed.\n\nHere's an example:\n\n```c\n#include <stdlib.h>\nint *a = malloc(4 * sizeof(int));\n```"}, {"title": "Linked lists", "content": "Nodes point to the next node."}],
+    "history": [{"role": "user", "content": "in which note did we mention dynamic arrays?"}, {"role": "assistant", "content": "It's in “Dynamic array notes”: it shows how to grow an array in C with malloc and realloc."}],
+    "recent": ["Dynamic array notes"],
+    "prompt": "rename it to C vectors",
+    "expectTools": ["rename_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "C vectors", "contains": "realloc"}, {"title": "Linked lists"}],
+    "expectNotesLeft": 2
+  },
+  {
+    "category": "Editing in context",
+    "name": "puts its previous answer into the open note",
+    "notes": [{"title": "Heaps", "content": "todo: explain heaps"}],
+    "openNote": "Heaps",
+    "history": [{"role": "user", "content": "explain a binary heap in two sentences"}, {"role": "assistant", "content": "A binary heap is a complete binary tree where every parent is smaller than its children (a min-heap). It gives the smallest item in O(1) and inserts or removes in O(log n), which makes it ideal for priority queues."}],
+    "prompt": "put what you just said in this note, replacing what's there",
+    "expectAnyTool": ["rewrite_note", "replace_in_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "Heaps", "contains": "priority queue", "lacks": "todo"}],
+    "expectNotesLeft": 1
+  },
+  {
+    "category": "Editing in context",
+    "name": "adds a summary at the top of the open note",
+    "notes": [{"title": "Trip plan", "content": "Day 1: Lisbon, tram 28.\n\nDay 2: Sintra palaces.\n\nDay 3: Porto by train."}],
+    "openNote": "Trip plan",
+    "prompt": "add a one-line summary at the top of this note",
+    "expectAnyTool": ["append_to_note", "rewrite_note"],
+    "forbidTools": ["create_note", "delete_note"],
+    "expectNotes": [{"title": "Trip plan", "contains": "tram 28"}, {"title": "Trip plan", "contains": "Porto by train"}],
+    "expectNotesLeft": 1
   }
 ]

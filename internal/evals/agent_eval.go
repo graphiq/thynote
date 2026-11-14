@@ -54,6 +54,10 @@ type agentCase struct {
 	} `json:"history"`
 	Prompt  string `json:"prompt"`
 	Approve string `json:"approve"` // decision for any approval; default "once"
+	// What the user is looking at: the open note's title, and titles of
+	// notes earlier turns were about (as the app sends them).
+	OpenNote string   `json:"openNote"`
+	Recent   []string `json:"recent"`
 
 	ExpectTools    []string `json:"expectTools"`    // all must run
 	ExpectAnyTool  []string `json:"expectAnyTool"`  // at least one must run
@@ -161,11 +165,13 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 	taskSvc := tasks.NewService(db, true)
 	schedSvc := schedule.NewService(db)
 	now := time.Now()
+	byTitle := map[string]string{}
 	for _, n := range c.Notes {
 		created, err := noteSvc.CreateFromText(ctx, n.Title, n.Content, n.Folder)
 		if err != nil {
 			return Result{}, err
 		}
+		byTitle[n.Title] = created.ID
 		if n.DaysAgo > 0 || n.MinutesAgo > 0 {
 			at := now.AddDate(0, 0, -n.DaysAgo).Add(-time.Duration(n.MinutesAgo) * time.Minute).UnixMilli()
 			if _, err := db.ExecContext(ctx, `UPDATE notes SET updated_at = ?, created_at = ? WHERE id = ?`, at, at, created.ID); err != nil {
@@ -211,7 +217,19 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 	for _, h := range c.History {
 		history = append(history, llm.Message{Role: llm.Role(h.Role), Content: h.Content})
 	}
-	out := runner.Run(ctx, agent.Request{Provider: p, Model: model, History: history, Prompt: c.Prompt, Limits: agent.DefaultLimits()})
+	var scene agent.Scene
+	if active, _ := schedSvc.Active(ctx); active != nil {
+		scene.Schedule = active.Title
+	}
+	if id, ok := byTitle[c.OpenNote]; ok {
+		scene.Open = &agent.Ref{NoteID: id, Title: c.OpenNote}
+	}
+	for _, t := range c.Recent {
+		if id, ok := byTitle[t]; ok {
+			scene.Recent = append(scene.Recent, agent.Ref{NoteID: id, Title: t})
+		}
+	}
+	out := runner.Run(ctx, agent.Request{Provider: p, Model: model, History: history, Prompt: c.Prompt, Scene: scene, Limits: agent.DefaultLimits()})
 	took := time.Since(start)
 
 	called := calledTools(out.Trace)

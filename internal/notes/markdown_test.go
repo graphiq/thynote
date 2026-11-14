@@ -56,10 +56,10 @@ func TestBlocksFromText(t *testing.T) {
 	for _, b := range blocks {
 		types = append(types, b.Type)
 	}
-	if got := strings.Join(types, ","); got != "heading,paragraph,orderedList,paragraph,blockquote,horizontalRule,codeBlock" {
+	if got := strings.Join(types, ","); got != "heading,orderedList,blockquote,horizontalRule,codeBlock" {
 		t.Fatalf("blocks: %s", got)
 	}
-	if got := flat(blocks[2].Content); got != "Fast:[bold]  offline[] Private[]" {
+	if got := flat(blocks[1].Content); got != "Fast:[bold]  offline[] Private[]" {
 		t.Fatalf("list: %s", got)
 	}
 }

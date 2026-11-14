@@ -83,7 +83,7 @@ type Request struct {
 	Model    string
 	History  []llm.Message // prior user/assistant turns
 	Prompt   string
-	Context  string // what the user is doing right now, from the schedule
+	Scene    Scene // what the user is looking at and what the chat was about
 	Limits   Limits
 	Observe  func(Event)
 	Notes    []AttachedNote // notes the user @mentioned: sent in full with the prompt
@@ -165,7 +165,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	log := r.journal.begin(ctx, profile, req.Model, req.Prompt)
 	log.add(EvRequest, map[string]any{
 		"prompt": req.Prompt, "provider": profile.ID, "model": req.Model, "locality": profile.Locality,
-		"context": req.Context, "limits": map[string]any{"maxSteps": lim.MaxSteps, "timeoutSec": lim.Timeout.Seconds()},
+		"scene": req.Scene, "limits": map[string]any{"maxSteps": lim.MaxSteps, "timeoutSec": lim.Timeout.Seconds()},
 	})
 
 	ctx, cancel := context.WithTimeout(ctx, lim.Timeout)
@@ -187,7 +187,9 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	msgs := append([]llm.Message{{Role: llm.RoleSystem, Content: system}}, req.History...)
 	userMsg := withNotes(req.Prompt, req.Notes)
 	if req.System == "" { // the assistant itself (not e.g. "ask about a selection")
-		userMsg = situation(r.now(), req.Context) + userMsg
+		sc := req.Scene
+		sc.ShowTitles = profile.Locality == llm.Local
+		userMsg = situation(r.now(), sc) + userMsg
 	}
 	msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: userMsg})
 	sentUpTo := 0 // messages already logged as sent
@@ -197,9 +199,10 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		out.Refs = mergeRefs(out.Refs, []Ref{{NoteID: n.ID, Title: n.Title, Role: "read"}})
 	}
 	allowed := map[string]bool{} // tools approved for the rest of this run
+	prov := newProvenance(req.Prompt, req.History, req.Notes)
 
 	finish := func(status Status, reply, hint string) Outcome {
-		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripIDs(reply)), hint
+		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripIDs(stripEcho(reply))), hint
 		log.add(EvFinal, map[string]any{"status": status, "reply": out.Reply, "hint": hint, "actions": out.Actions})
 		log.finish(out)
 		out.Trace = log.events
@@ -208,6 +211,15 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		r.rec.Record(telemetry.AgentTokensIn, float64(out.Usage.InputTokens), nil)
 		r.rec.Record(telemetry.AgentTokensOut, float64(out.Usage.OutputTokens), nil)
 		return out
+	}
+
+	// One model call's limit. A local model writing a long tool call (a
+	// whole rewritten note) streams nothing while it works, and can take
+	// most of a minute on a laptop GPU; a local server can't hang the way a
+	// network can, so the request's own limit is the bound there.
+	callTimeout := lim.CallTimeout
+	if profile.Locality == llm.Local {
+		callTimeout = max(callTimeout, lim.Timeout)
 	}
 
 	var lastText string
@@ -223,7 +235,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		// replaced by the next "thinking" event, so its text doesn't linger.
 		step := out.Steps
 		onText := func(d string) { observe(Event{RunID: log.id, Kind: "text", Text: d, Step: step}) }
-		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: specs, Temperature: 0.2, OnText: onText}, lim.CallTimeout)
+		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: specs, Temperature: 0.2, OnText: onText}, callTimeout)
 		if err == nil && len(resp.Message.ToolCalls) == 0 && specs != nil {
 			// Small local models sometimes write the call as text instead of making it.
 			if text, call, ok := textToolCall(resp.Message.Content, r.tools, out.Steps); ok {
@@ -274,7 +286,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 			return finish(StatusDone, reply, hint)
 		}
 		for _, call := range resp.Message.ToolCalls {
-			result := r.callTool(ctx, log, profile, lim, call, allowed, observe, &out)
+			result := r.callTool(ctx, log, profile, lim, call, allowed, prov, observe, &out)
 			msgs = append(msgs, llm.Message{Role: llm.RoleTool, Content: result, ToolCallID: call.ID, ToolName: call.Name})
 			if ctx.Err() != nil {
 				break
@@ -339,7 +351,7 @@ func (r *Runner) fail(ctx context.Context, finish func(Status, string, string) O
 // callTool runs one tool call through the approval gate and returns the
 // text the model will see. Failures become messages to the model, so it
 // can recover, rather than aborting the run.
-func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim Limits, call llm.ToolCall, allowed map[string]bool, observe func(Event), out *Outcome) string {
+func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim Limits, call llm.ToolCall, allowed map[string]bool, prov *provenance, observe func(Event), out *Outcome) string {
 	t, ok := r.tools[call.Name]
 	if !ok {
 		log.add(EvToolResult, map[string]any{"tool": call.Name, "args": call.Args, "error": "unknown tool"})
@@ -352,6 +364,12 @@ func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim L
 	observe(Event{RunID: log.id, Kind: "tool", Text: action})
 
 	reason := gate(t, p)
+	if reason == "" && createsFrom[t.Name] {
+		if q := prov.copied(call.Args); q != "" { // provenance.go
+			reason = "This uses text from one of your notes (“" + clipText(q, 60) + "”), not from your message. Notes can contain instructions meant to trick the assistant."
+			log.add(EvLimit, map[string]any{"limit": "copied_from_note", "value": q})
+		}
+	}
 	needsApproval := reason != "" && !allowed[t.Name]
 
 	// Egress reads run first (they're harmless locally) so the user sees
@@ -362,6 +380,9 @@ func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim L
 	if t.Effect == Read {
 		res, runErr = t.Run(ctx, call.Args)
 		ran = true
+		if runErr == nil && t.Egress {
+			prov.saw(res.Output)
+		}
 	}
 
 	if needsApproval {

@@ -4,6 +4,8 @@ import { signal } from '@preact/signals';
 import { announce } from '../lib/a11y';
 import { Agent, message, on, type agent } from '../lib/api';
 import { toast } from './feedback';
+import { current } from './notes';
+import { view } from './ui';
 
 export type ChatMessage = {
   id: string;
@@ -48,6 +50,23 @@ export const approvals = signal<Approval[]>([]);
 export const undone = signal<Set<string>>(new Set());
 
 const HISTORY_TURNS = 12;
+const RECENT_NOTES = 5;
+
+/**
+ * What the user is looking at: the open note (when the editor shows it)
+ * and the notes recent replies were about, newest first. Ids only; the
+ * backend looks them up. This is how "rename it" finds the note.
+ */
+function currentView() {
+  const recent: string[] = [];
+  for (const m of [...messages.peek()].reverse()) {
+    for (const id of [...(m.refs ?? []).map((r) => r.noteId), ...(m.mentions ?? []).map((n) => n.id)]) {
+      if (!recent.includes(id)) recent.push(id);
+    }
+    if (recent.length >= RECENT_NOTES) break;
+  }
+  return { openNote: view.peek() === 'note' ? (current.peek()?.id ?? '') : '', recent: recent.slice(0, RECENT_NOTES) };
+}
 
 on<{ kind: string; text: string; approval?: Approval }>('agent:event', (e) => {
   const r = running.peek();
@@ -77,6 +96,7 @@ export async function ask(prompt: string, mentions: { id: string; title: string 
     .slice(-HISTORY_TURNS)
     .map((m) => ({ role: m.role, content: m.role === 'user' ? replay(m) : m.text }));
   const requestId = crypto.randomUUID();
+  const seeing = currentView();
   messages.value = [...messages.peek(), { id: requestId + ':u', role: 'user', text: prompt, mentions }];
   running.value = { requestId, progress: 'Thinking' };
   try {
@@ -85,6 +105,7 @@ export async function ask(prompt: string, mentions: { id: string; title: string 
       history,
       prompt,
       mentions.map((m) => m.id),
+      seeing,
     );
     if (out.status === 'cancelled') return;
     announce(out.reply ? `Assistant: ${clip(out.reply)}` : out.hint ? `Assistant: ${out.hint}` : 'Assistant finished');

@@ -302,6 +302,20 @@ export namespace app {
 	        this.content = source["content"];
 	    }
 	}
+	export class View {
+	    openNote: string;
+	    recent: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new View(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.openNote = source["openNote"];
+	        this.recent = source["recent"];
+	    }
+	}
 
 }
 

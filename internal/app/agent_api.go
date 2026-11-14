@@ -7,6 +7,7 @@ import (
 	"thynote/internal/agent"
 	"thynote/internal/llm"
 	"thynote/internal/localai"
+	"thynote/internal/notes"
 	"thynote/internal/providers"
 )
 
@@ -19,10 +20,18 @@ type Turn struct {
 	Content string `json:"content"`
 }
 
+// View is what the UI shows when the user asks: the open note (if the
+// editor is showing one) and the notes earlier replies were about, newest
+// first. Ids only; titles come from the database.
+type View struct {
+	OpenNote string   `json:"openNote"`
+	Recent   []string `json:"recent"`
+}
+
 // Ask runs one request. requestID lets the UI cancel it. Progress and
 // approval prompts arrive as "agent:event" events. mentions are ids of
 // notes the user @mentioned; their text goes with the prompt.
-func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string, mentions []string) (agent.Outcome, error) {
+func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string, mentions []string, view View) (agent.Outcome, error) {
 	a := g.a
 	cfg, err := a.settings.Load(a.ctx)
 	if err != nil {
@@ -49,10 +58,7 @@ func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string, mentions
 		a.local.Preload(ctx, cfg.ChatModel, cfg.LocalContext)
 	}
 
-	label := ""
-	if active, _ := a.schedule.Active(ctx); active != nil {
-		label = active.Title
-	}
+	scene := a.scene(ctx, view)
 	msgs := make([]llm.Message, 0, len(history))
 	for _, t := range history {
 		if t.Role == "user" || t.Role == "assistant" {
@@ -64,7 +70,7 @@ func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string, mentions
 	lim.Timeout = time.Duration(cfg.TimeoutSec) * time.Second
 
 	out := a.runner.Run(ctx, agent.Request{
-		Provider: provider, Model: cfg.ChatModel, History: msgs, Prompt: prompt, Context: label, Limits: lim,
+		Provider: provider, Model: cfg.ChatModel, History: msgs, Prompt: prompt, Scene: scene, Limits: lim,
 		Notes:   a.attachNotes(ctx, mentions),
 		Observe: observe,
 	})
@@ -129,6 +135,33 @@ func (g *AgentAPI) AskSelection(requestID, request, selection string) (agent.Out
 	}), nil
 }
 
+// maxRecent caps the notes from earlier turns named in a request.
+const maxRecent = 5
+
+// scene resolves the view's ids to notes that still exist.
+func (a *App) scene(ctx context.Context, v View) agent.Scene {
+	var sc agent.Scene
+	if active, _ := a.schedule.Active(ctx); active != nil {
+		sc.Schedule = active.Title
+	}
+	if v.OpenNote != "" {
+		if n, err := a.notes.Get(ctx, v.OpenNote); err == nil {
+			sc.Open = &agent.Ref{NoteID: n.ID, Title: n.Title}
+		}
+	}
+	seen := map[string]bool{v.OpenNote: true}
+	for _, id := range v.Recent {
+		if seen[id] || len(sc.Recent) == maxRecent {
+			continue
+		}
+		seen[id] = true
+		if n, err := a.notes.Get(ctx, id); err == nil {
+			sc.Recent = append(sc.Recent, agent.Ref{NoteID: n.ID, Title: n.Title})
+		}
+	}
+	return sc
+}
+
 // Limits on what @mentions attach to one message.
 const (
 	maxMentions    = 5
@@ -144,9 +177,14 @@ func (a *App) attachNotes(ctx context.Context, ids []string) []agent.AttachedNot
 			continue
 		}
 		seen[id] = true
-		title, plain, err := a.notes.Plain(ctx, id)
+		n, err := a.notes.Get(ctx, id)
 		if err != nil {
 			continue
+		}
+		// Markdown, as read_note gives it, so edits can quote it exactly.
+		title, plain := n.Title, notes.Markdown(n.Body)
+		if plain == "" {
+			plain = n.Plain
 		}
 		if r := []rune(plain); len(r) > maxMentionText {
 			plain = string(r[:maxMentionText]) + "\n[…the rest of this note was left out]"
