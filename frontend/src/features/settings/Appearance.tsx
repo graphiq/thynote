@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { codeFontPresets, fontPresets, fontStack, isPreset } from '../../lib/fonts';
 import { config, previewSettings, saveSettings, zoomBy } from '../../state/settings';
 import { ZOOM_STEPS } from '../../lib/zoom';
-import { Stepper, Toggle } from '../../ui/Controls';
+import { Choice, Stepper, Toggle } from '../../ui/Controls';
 import { Themes } from './Themes';
 
 export function Appearance() {
@@ -42,6 +42,21 @@ export function Appearance() {
             +
           </button>
         </span>
+      </div>
+      <div class="setting">
+        <div class="setting-text">
+          <span>Scrollbars</span>
+          <span class="muted">A thin bar at the right edge of long pages, to see where you are and drag through them.</span>
+        </div>
+        <Choice
+          value={c.scrollbars || 'scrolling'}
+          options={[
+            { value: 'hidden', label: 'Hidden' },
+            { value: 'scrolling', label: 'While scrolling' },
+            { value: 'always', label: 'Always' },
+          ]}
+          onChange={(v) => void saveSettings({ scrollbars: v })}
+        />
       </div>
       <div class="setting">
         <div class="setting-text">

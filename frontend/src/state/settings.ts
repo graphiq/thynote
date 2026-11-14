@@ -4,6 +4,7 @@ import { applyTheme, isLight, resolveTheme } from '../lib/theme';
 import { hexToRgb } from '../lib/color';
 import { WindowSetBackgroundColour, WindowSetDarkTheme, WindowSetLightTheme } from '../../wailsjs/runtime/runtime';
 import { applyZoom, stepZoom } from '../lib/zoom';
+import { setScrollbarMode, type ScrollbarMode } from '../ui/scrollbars';
 import { dismiss, toast } from './feedback';
 import { Settings, type app, type settings } from '../lib/api';
 
@@ -52,6 +53,7 @@ effect(() => {
   if (!c) return;
   applyTypography(c);
   applyZoom(c.zoom || 1);
+  setScrollbarMode((c.scrollbars || 'scrolling') as ScrollbarMode);
   const theme = resolveTheme(c.theme, c.themes ?? []);
   applyTheme(theme);
   try {

@@ -43,6 +43,7 @@ type Settings struct {
 	NoteSize int    `json:"noteSize"` // px
 
 	Spellcheck bool    `json:"spellcheck"` // underline misspelled words in notes (never in code)
+	Scrollbars string  `json:"scrollbars"` // the app's scrollbar: hidden | scrolling (while scrolling or near the edge) | always
 	Zoom       float64 `json:"zoom"`       // page zoom (Ctrl +/−/0), applied by the frontend
 
 	// Theme is a built-in theme id (frontend/src/lib/theme.ts) or the id of
@@ -90,6 +91,7 @@ func Defaults() Settings {
 		CodeFont:       "cascadia",
 		NoteSize:       15,
 		Spellcheck:     true,
+		Scrollbars:     "scrolling",
 		Zoom:           1,
 		Theme:          "noir-rose",
 	}
@@ -99,6 +101,7 @@ var (
 	keepAlives      = map[string]bool{"1m": true, "5m": true, "30m": true, "forever": true}
 	selectionModels = map[string]bool{"assistant": true, "local": true}
 	smartTaskModes  = map[string]bool{"off": true, "local": true, "assistant": true}
+	scrollbarModes  = map[string]bool{"hidden": true, "scrolling": true, "always": true}
 )
 
 // normalize clamps values into safe ranges so a bad edit can't disable
@@ -125,6 +128,9 @@ func (s Settings) normalize() Settings {
 	}
 	if !smartTaskModes[s.SmartTasks] {
 		s.SmartTasks = d.SmartTasks
+	}
+	if !scrollbarModes[s.Scrollbars] {
+		s.Scrollbars = d.Scrollbars
 	}
 	if s.LocalModel == "" {
 		s.LocalModel = d.LocalModel

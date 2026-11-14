@@ -804,6 +804,7 @@ export namespace settings {
 	    codeFont: string;
 	    noteSize: number;
 	    spellcheck: boolean;
+	    scrollbars: string;
 	    zoom: number;
 	    theme: string;
 	    themes: Theme[];
@@ -836,6 +837,7 @@ export namespace settings {
 	        this.codeFont = source["codeFont"];
 	        this.noteSize = source["noteSize"];
 	        this.spellcheck = source["spellcheck"];
+	        this.scrollbars = source["scrollbars"];
 	        this.zoom = source["zoom"];
 	        this.theme = source["theme"];
 	        this.themes = this.convertValues(source["themes"], Theme);

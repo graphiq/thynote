@@ -28,7 +28,8 @@ body {
   background: var(--selection);
 }
 
-/* No visible scrollbars anywhere; content still scrolls. */
+/* No native scrollbars anywhere; content still scrolls. Long areas get the
+   app's own themed thumb instead (ui/scrollbars.ts), per Settings. */
 * {
   scrollbar-width: none;
 }

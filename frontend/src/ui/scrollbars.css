@@ -1,0 +1,39 @@
+/* The app's scrollbar thumb (scrollbars.ts): a pill in the theme's own text
+   tones, no track, no arrows, no shadow. Thin at rest, wider under the
+   pointer so it's easy to grab. */
+.scroll-thumb {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  width: 6px;
+  border-radius: 999px;
+  background: var(--text-4);
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  transition:
+    opacity 180ms ease,
+    width 120ms ease,
+    background 120ms ease;
+}
+.scroll-thumb[data-state='on'] {
+  opacity: 0.9;
+  pointer-events: auto;
+  cursor: default;
+}
+.scroll-thumb[data-state='off'] {
+  display: none;
+}
+.scroll-thumb[data-state='on']:hover,
+.scroll-thumb[data-drag='true'] {
+  width: 8px;
+  margin-left: -2px; /* grow inwards, from the right edge */
+  background: var(--text-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-thumb {
+    transition: none;
+  }
+}
