@@ -77,8 +77,25 @@ export function attachBody(read: (() => string) | null, replace: ((body: string)
 // typing (then the user's version is saved and wins).
 on<string>('notes:changed', (id) => void followExternal(id));
 
+/**
+ * Notes this window is deleting itself. Their change event arrives while
+ * they're still open, and isn't news: the delete already said so, with Undo.
+ */
+const deletingHere = new Set<string>();
+
+/** Run a delete made here, so followExternal doesn't report it a second time. */
+export async function deleteHere<T>(ids: string[], run: () => Promise<T>): Promise<T> {
+  ids.forEach((id) => deletingHere.add(id));
+  try {
+    return await run();
+  } finally {
+    // The change events land within moments; keep ignoring them a little longer.
+    window.setTimeout(() => ids.forEach((id) => deletingHere.delete(id)), 2000);
+  }
+}
+
 async function followExternal(id: string) {
-  if (current.peek()?.id !== id) return;
+  if (current.peek()?.id !== id || deletingHere.has(id)) return;
   await chain; // let our own in-flight save land first
   let fresh: notes.Note;
   try {
@@ -224,11 +241,13 @@ export async function deleteCurrent() {
   if (!n) return;
   await flush();
   try {
-    await Notes.Delete(n.id);
-    toast(`Deleted “${n.title || 'Untitled'}”`, {
-      action: { label: 'Undo', run: () => void Notes.Restore(n.id).then(() => openNote(n.id)) },
+    await deleteHere([n.id], async () => {
+      await Notes.Delete(n.id);
+      toast(`Deleted “${n.title || 'Untitled'}”`, {
+        action: { label: 'Undo', run: () => void Notes.Restore(n.id).then(() => openNote(n.id)) },
+      });
+      await openLatest();
     });
-    await openLatest();
   } catch (e) {
     toast(message(e));
   }
