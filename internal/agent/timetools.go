@@ -495,8 +495,17 @@ func updateTask(d Deps) Tool {
 				return Result{}, err
 			}
 			t, err := findTask(ctx, d, a.ID)
+			matchedBy := ""
 			if err != nil {
-				return Result{}, err
+				// The user's words ("I emailed the landlord") rather than the
+				// task's: when one task clearly matches them, that's the one. Not for deleting, which shouldn't rest on a guess;
+				// anything else here can be undone, and the reply names it.
+				all, _ := d.Tasks.List(ctx, true)
+				if m, ok := clearMatch(all, a.ID); ok && !a.Delete {
+					t, matchedBy = m, fmt.Sprintf(" (the task that best matches %q)", a.ID)
+				} else {
+					return Result{}, err
+				}
 			}
 			noteID, fp, extracted, _ := d.Tasks.Origin(ctx, t.ID)
 			if extracted && (a.Delete || a.Text != "" || a.Due != "") {
@@ -567,7 +576,7 @@ func updateTask(d Deps) Tool {
 				return Result{Output: fmt.Sprintf("Nothing to change on “%s”: pass done, text, due or delete.", t.Text)}, nil
 			}
 			return Result{
-				Output: fmt.Sprintf("Task “%s”: %s.", t.Text, strings.Join(did, ", ")),
+				Output: fmt.Sprintf("Task “%s”%s: %s.", t.Text, matchedBy, strings.Join(did, ", ")),
 				Undo: func(ctx context.Context) error {
 					for i := len(undos) - 1; i >= 0; i-- {
 						if err := undos[i](ctx); err != nil {

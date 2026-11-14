@@ -38,6 +38,10 @@ func New(id string, s settings.Settings, keys secrets.Store) (llm.Provider, erro
 	return nil, fmt.Errorf("unknown provider %q", id)
 }
 
+// EmbedKeepAlive is how long Ollama keeps the embedding model after its
+// last use.
+const EmbedKeepAlive = "1h"
+
 // Embedding returns the configured embedder, or a zero value when
 // semantic search is off or the provider can't embed.
 func Embedding(s settings.Settings, keys secrets.Store) search.Embedding {
@@ -47,8 +51,11 @@ func Embedding(s settings.Settings, keys secrets.Store) search.Embedding {
 	if s.EmbedProvider == "ollama" {
 		// The embedding model is small (~0.3 GB) and every search needs it.
 		// Loading it cold takes seconds, longer than a search can wait, so
-		// it stays loaded while thynote runs and is unloaded on exit.
-		s.KeepAlive = "forever"
+		// it stays loaded while thynote is in use: every search, index update
+		// and finder open renews the hour, and exit unloads it. Not "forever":
+		// if thynote crashes or is killed, an Ollama it didn't start would
+		// hold the model until restarted; this way it lets go within the hour.
+		s.KeepAlive = EmbedKeepAlive
 	}
 	p, err := New(s.EmbedProvider, s, keys)
 	if err != nil {

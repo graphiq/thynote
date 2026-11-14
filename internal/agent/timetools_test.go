@@ -243,11 +243,23 @@ func TestTaskLookupSuggestsClosest(t *testing.T) {
 	ctx := context.Background()
 	ts.Add(ctx, "Email the landlord about the heater", nil, "", tasks.SourceManual)
 	ts.Add(ctx, "Buy bread", nil, "", tasks.SourceManual)
-	_, err := updateTask(d).Run(ctx, json.RawMessage(`{"id":"I emailed the landlord","done":true}`))
-	if err == nil || !strings.Contains(err.Error(), "Email the landlord about the heater") || strings.Contains(err.Error(), "bread") {
+	ts.Add(ctx, "Email the plumber", nil, "", tasks.SourceManual)
+	// Two tasks share the same words: no guessing, the error lists both.
+	_, err := updateTask(d).Run(ctx, json.RawMessage(`{"id":"I emailed them","done":true}`))
+	if err == nil || !strings.Contains(err.Error(), "Email the landlord about the heater") || !strings.Contains(err.Error(), "plumber") || strings.Contains(err.Error(), "bread") {
 		t.Fatalf("%v", err)
 	}
-	res, _ := listTasks(d).Run(ctx, json.RawMessage(`{"text":"I emailed the landlord"}`))
+	// One task clearly matches (two words, the other only one): it's used,
+	// and the reply says how it was picked.
+	res, err := updateTask(d).Run(ctx, json.RawMessage(`{"id":"I emailed the landlord","done":true}`))
+	if err != nil || !strings.Contains(res.Output, "best matches") || !strings.Contains(res.Output, "heater") {
+		t.Fatalf("%v %s", err, res.Output)
+	}
+	// Never for deleting.
+	if _, err := updateTask(d).Run(ctx, json.RawMessage(`{"id":"buying bread","delete":true}`)); err == nil {
+		t.Fatal("deleted on a guess")
+	}
+	res, _ = listTasks(d).Run(ctx, json.RawMessage(`{"text":"I emailed the landlord"}`))
 	if !strings.Contains(res.Output, "share words") || !strings.Contains(res.Output, "heater") {
 		t.Fatalf("%s", res.Output)
 	}

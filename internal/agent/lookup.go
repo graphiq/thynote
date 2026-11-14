@@ -146,39 +146,63 @@ func passage(text, query string, n int) string {
 	return out
 }
 
-// closestTasks ranks tasks by the words they share with text ("emailed"
-// counts for "email"), best first, open before finished; none share any
-// words → nil.
-func closestTasks(list []tasks.Task, text string, n int) []tasks.Task {
+type scoredTask struct {
+	t      tasks.Task
+	shared int // key words in common
+	score  int
+}
+
+// rankTasks scores tasks by the words they share with text ("emailed"
+// counts for "email"), best first, open before finished. Tasks sharing no
+// words are left out.
+func rankTasks(list []tasks.Task, text string) []scoredTask {
 	want := keyWords(text)
-	type scored struct {
-		t     tasks.Task
-		score int
-	}
-	var out []scored
+	var out []scoredTask
 	for _, t := range list {
-		score := 0
+		shared := 0
 		for _, w := range keyWords(t.Text) {
 			for _, q := range want {
 				if sameWord(w, q) {
-					score += 2
+					shared++
 					break
 				}
 			}
 		}
-		if score > 0 {
+		if shared > 0 {
+			score := 2 * shared
 			if !t.Done {
 				score++
 			}
-			out = append(out, scored{t, score})
+			out = append(out, scoredTask{t, shared, score})
 		}
 	}
-	slices.SortStableFunc(out, func(a, b scored) int { return b.score - a.score })
+	slices.SortStableFunc(out, func(a, b scoredTask) int { return b.score - a.score })
+	return out
+}
+
+// closestTasks is the best n of rankTasks.
+func closestTasks(list []tasks.Task, text string, n int) []tasks.Task {
 	var best []tasks.Task
-	for i := 0; i < len(out) && i < n; i++ {
-		best = append(best, out[i].t)
+	for i, s := range rankTasks(list, text) {
+		if i == n {
+			break
+		}
+		best = append(best, s.t)
 	}
 	return best
+}
+
+// clearMatch is the task text plainly means: the only one sharing words
+// with it, or one sharing two or more words and more than any other.
+func clearMatch(list []tasks.Task, text string) (tasks.Task, bool) {
+	r := rankTasks(list, text)
+	switch {
+	case len(r) == 1:
+		return r[0].t, true
+	case len(r) > 1 && r[0].shared >= 2 && r[0].shared > r[1].shared:
+		return r[0].t, true
+	}
+	return tasks.Task{}, false
 }
 
 var stopWords = map[string]bool{

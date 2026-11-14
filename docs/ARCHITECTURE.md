@@ -94,7 +94,7 @@ Small models are bad at date arithmetic. Given "now" and a list of ISO dates, qw
 
 `update_task` ticks, unticks, rewords, reschedules or deletes a task, and every change can be undone. A task found in a note's text belongs to its line. It can be ticked here, and that ticks the note's checkbox too. Changing or deleting it means editing the note, and the tool says so.
 
-On the time and task evals (9 tuned cases and 6 held-out, two runs each, qwen3:8b), the tuned cases went from 1/9 to 7/9 and 9/9, and the held-out cases from 3/6 to 4/6 and 5/6.
+On the time and task evals (9 tuned cases and 6 held-out, two runs each, qwen3:8b), the tuned cases went from 1/9 to 7/9 and 9/9, and the held-out cases from 3/6 to 4/6 and 5/6. After the clear-match lookup, the task cases passed 2 of 2 runs.
 
 The system prompt lists what the assistant can't do in thynote: restore or empty the trash, rename or delete folders, change settings, or see images. This way it says so instead of improvising.
 
@@ -179,7 +179,7 @@ In the UI, "Why? What was sent?" under each reply renders this log. The same eve
 |---|---|
 | Save fails | Edits stay in memory. Retries with exponential backoff (up to 30 s). The meta line shows "Not saved yet. Retrying". Saves are serialised; no work is dropped. |
 | Embedder down (Ollama off, no key) | Search falls back to word matching silently. The indexer keeps the queue and retries every 30 s. Settings shows "Paused: reason". |
-| Embedding model cold (Ollama unloaded it) | The search answers with words within 2 s. The embedding request keeps running in the background, so the next search matches by meaning too. The model is also loaded at startup and when the finder opens, and kept loaded while thynote runs (it's ~0.3 GB). |
+| Embedding model cold (Ollama unloaded it) | The search answers with words within 2 s. The embedding request keeps running in the background, so the next search matches by meaning too. The model is also loaded at startup and when the finder opens. Each use keeps it loaded for another hour (it's ~0.3 GB), and exit unloads it. The keep-alive is an hour, not forever, so a crash can't leave it held by an Ollama thynote didn't start. |
 | Model rate-limited or 5xx | Up to 2 retries with backoff (respects `Retry-After` ≤ 10 s). Local "unavailable" isn't retried, since a stopped server won't start by itself. |
 | Model auth, bad request, context too long | Run ends `failed`, with a plain hint ("API key missing… update it in Settings"). |
 | Tool error or unknown tool | Returned to the model as text so it can recover. The run continues. |
