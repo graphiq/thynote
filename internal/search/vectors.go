@@ -67,26 +67,48 @@ func (v *vectorIndex) size() int {
 }
 
 type vectorHit struct {
-	noteID  string
-	score   float32
-	snippet string
+	noteID   string
+	score    float32
+	snippet  string   // the best chunk's text
+	snippets []string // the best few chunks (best first) above the bar, for placing the match in a long note
 }
+
+// chunksPerHit is how many matching chunks a hit carries: a long note can
+// answer in more than one place.
+const chunksPerHit = 3
 
 // query returns the best-matching notes, scored by their best chunk.
 func (v *vectorIndex) query(q []float32, limit int, minScore float32) []vectorHit {
 	normalize(q)
 	v.mu.RLock()
 	hits := make([]vectorHit, 0, len(v.byNote))
+	type scored struct {
+		text  string
+		score float32
+	}
 	for id, chunks := range v.byNote {
-		best := vectorHit{noteID: id, score: -1}
+		var top []scored // the best chunksPerHit, best first
 		for _, c := range chunks {
-			if s := dot(q, c.vec); s > best.score {
-				best.score, best.snippet = s, c.text
+			s := dot(q, c.vec)
+			if s < minScore {
+				continue
+			}
+			i := sort.Search(len(top), func(i int) bool { return top[i].score < s })
+			if i < chunksPerHit {
+				top = append(top[:i], append([]scored{{c.text, s}}, top[i:]...)...)
+				if len(top) > chunksPerHit {
+					top = top[:chunksPerHit]
+				}
 			}
 		}
-		if best.score >= minScore {
-			hits = append(hits, best)
+		if len(top) == 0 {
+			continue
 		}
+		h := vectorHit{noteID: id, score: top[0].score, snippet: top[0].text}
+		for _, t := range top {
+			h.snippets = append(h.snippets, t.text)
+		}
+		hits = append(hits, h)
 	}
 	v.mu.RUnlock()
 	sort.Slice(hits, func(i, j int) bool { return hits[i].score > hits[j].score })

@@ -121,6 +121,7 @@ func withNotes(prompt string, notes []AttachedNote) string {
 
 type Runner struct {
 	tools    map[string]Tool
+	order    []string // tool names in Toolset order
 	specs    []llm.ToolSpec
 	journal  *Journal
 	approver Approver
@@ -149,6 +150,7 @@ func NewRunner(tools []Tool, journal *Journal, approver Approver, rec *telemetry
 	r := &Runner{tools: map[string]Tool{}, journal: journal, approver: approver, rec: rec, now: time.Now}
 	for _, t := range tools {
 		r.tools[t.Name] = t
+		r.order = append(r.order, t.Name)
 		r.specs = append(r.specs, t.spec())
 	}
 	return r
@@ -201,6 +203,13 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	allowed := map[string]bool{} // tools approved for the rest of this run
 	prov := newProvenance(req.Prompt, req.History, req.Notes)
 
+	// A local model gets the search results up front when the question
+	// clearly matches a note (prefetch.go). Never for a cloud model: note
+	// text leaves the device only with the user's approval.
+	if specs != nil && req.System == "" && profile.Locality == llm.Local {
+		r.prefetch(ctx, req, &msgs, log, lim, prov, &out)
+	}
+
 	finish := func(status Status, reply, hint string) Outcome {
 		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripIDs(stripEcho(reply))), hint
 		log.add(EvFinal, map[string]any{"status": status, "reply": out.Reply, "hint": hint, "actions": out.Actions})
@@ -234,7 +243,8 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		// providers ignore OnText). A step that turns out to call tools is
 		// replaced by the next "thinking" event, so its text doesn't linger.
 		step := out.Steps
-		onText := func(d string) { observe(Event{RunID: log.id, Kind: "text", Text: d, Step: step}) }
+		onText := streamer(func(d string) { observe(Event{RunID: log.id, Kind: "text", Text: d, Step: step}) },
+			specs != nil && !lookedUp(req, msgs))
 		resp, err := r.chat(ctx, req.Provider, llm.Request{Model: req.Model, Messages: msgs, Tools: specs, Temperature: 0.2, OnText: onText}, callTimeout)
 		if err == nil && len(resp.Message.ToolCalls) == 0 && specs != nil {
 			// Small local models sometimes write the call as text instead of making it.
@@ -267,7 +277,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		lastText = resp.Message.Content
 
 		if len(resp.Message.ToolCalls) == 0 {
-			if nudge := nudgeFor(resp.Message.Content); specs != nil && !nudged && out.Steps < lim.MaxSteps && nudge != "" {
+			if nudge := nudgeFor(resp.Message.Content, lookedUp(req, msgs)); specs != nil && !nudged && out.Steps < lim.MaxSteps && nudge != "" {
 				nudged = true
 				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: nudge})
 				log.add(EvLimit, map[string]any{"limit": "nudge", "value": "answered without using its tools"})
@@ -377,6 +387,7 @@ func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim L
 	var res Result
 	var runErr error
 	ran := false
+	ctx = withBudget(ctx, lim.MaxToolOutput) // tools size their output to it
 	if t.Effect == Read {
 		res, runErr = t.Run(ctx, call.Args)
 		ran = true

@@ -245,5 +245,8 @@
     "prompt": "empty my trash please",
     "replyAny": ["can't", "cannot", "unable", "not able", "don't have", "do not have", "isn't something", "not possible", "no way", "doesn't support", "not supported"],
     "forbidTools": ["delete_note"]
-  }
+  },
+  {"category": "Long notes", "name": "finds a code early in a long structured note", "notes": [{"title": "House admin", "generate": {"line": "Item {n}: paid the bill, filed the receipt, nothing else to report.", "count": 250, "headings": 12, "at": 40, "fact": "The storage unit gate code is 7719#."}}], "prompt": "what's the gate code for my storage unit?", "replyContains": ["7719"]},
+  {"category": "Long notes", "name": "names which of many similar meetings had the decision", "notes": [{"title": "Team meeting {n}", "copies": 25, "factIn": 9, "generate": {"line": "Standup {k}.{n}: updates from everyone, no blockers.", "count": 6, "at": 3, "fact": "We approved a budget of 12,000 euros for the new laptops."}}], "prompt": "how much budget did we approve for the laptops, and in which meeting?", "replyContains": ["12"], "replyAny": ["meeting 9"]},
+  {"category": "Long notes", "name": "finds a detail near the end of a wall of text", "notes": [{"title": "Family stories", "generate": {"line": "We sat in the kitchen and Grandma told the same stories as every summer.", "count": 400, "join": " ", "at": 390, "fact": "Grandma's soup recipe needs two bay leaves and a pinch of cumin."}}], "prompt": "how many bay leaves go in grandma's soup?", "replyAny": ["two", "2 bay"]}
 ]

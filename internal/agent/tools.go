@@ -27,7 +27,7 @@ type Deps struct {
 // adding one Tool here, with an honest Effect and Egress.
 func Toolset(d Deps) []Tool {
 	return []Tool{
-		searchNotes(d), readNote(d), listNotes(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
+		withPrefetch(searchNotes(d), d), readNote(d), listNotes(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
 		createNote(d), appendToNote(d), replaceInNote(d), rewriteNote(d), renameNote(d), moveNote(d), addTask(d), updateTask(d),
 		deleteNote(d),
 	}
@@ -92,56 +92,34 @@ func searchNotes(d Deps) Tool {
 			var b strings.Builder
 			b.WriteString(head)
 			var refs []Ref
+			// Each note shows the places in it that match (up to 3, with where
+			// they are), in an even share of the budget.
+			room := min(max((budgetOf(ctx)-500)/len(hits), 300), 1200)
 			for _, h := range hits {
 				written := "" // which alphabets the note uses, so "the Arabic note" can be answered
-				excerpt := stripMarks(h.Snippet)
+				places := []string{stripMarks(h.Snippet)}
+				long := ""
 				if n, err := d.Notes.Get(ctx, h.NoteID); err == nil {
 					written = strings.Join(notes.Scripts(n.Plain), ", ")
-					// The index snippet is a few words and can stop just short of
-					// the answer; give the passage around the match instead.
-					if p := passage(n.Plain, a.Query, 420); p != "" {
-						excerpt = p
+					if p := hitPassages(n, words, h, room); len(p) > 0 {
+						places = p
+					}
+					if size := len(noteText(n)); size > budgetOf(ctx)-readOverhead {
+						long = fmt.Sprintf(" length=%d (long: read_note with find=\"words\" reads around a spot)", size)
 					}
 				}
-				fmt.Fprintf(&b, "- id=%s title=%q folder=%q updated=%s written_in=%q\n  %s\n", h.NoteID, orUntitled(h.Title), h.Folder,
-					editedAt(h.UpdatedAt), written, excerpt)
+				fmt.Fprintf(&b, "- id=%s title=%q folder=%q updated=%s written_in=%q%s\n", h.NoteID, orUntitled(h.Title), h.Folder,
+					editedAt(h.UpdatedAt), written, long)
+				for _, p := range places {
+					b.WriteString("  · " + p + "\n")
+				}
 				refs = append(refs, Ref{NoteID: h.NoteID, Title: h.Title, Role: "found"})
 			}
 			if len(hits) == a.Limit && !timed {
 				fmt.Fprintf(&b, "(These are the best %d matches; there may be more. Raise limit, up to 20, to see others.)\n", a.Limit)
 			}
-			b.WriteString("(Excerpts are partial. If the answer isn't in one, call read_note for the full text.)\n")
+			b.WriteString("(These are the matching passages of each note, not the whole note. If the answer isn't in one, call read_note with find=\"a few words\" to read around it.)\n")
 			return Result{Output: b.String(), Refs: refs}, nil
-		},
-	}
-}
-
-func readNote(d Deps) Tool {
-	type in struct {
-		ID string `json:"id"`
-	}
-	return Tool{
-		Name: "read_note", Effect: Read, Egress: true,
-		Description: "Read the full text of one note by id, as Markdown.",
-		Params:      `{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}`,
-		Describe: func(ctx context.Context, raw json.RawMessage) string {
-			a, _ := args[in](raw)
-			return "Read note " + noteLabel(ctx, d, a.ID)
-		},
-		Run: func(ctx context.Context, raw json.RawMessage) (Result, error) {
-			a, err := args[in](raw)
-			if err != nil {
-				return Result{}, err
-			}
-			n, err := findNote(ctx, d, a.ID)
-			if err != nil {
-				return Result{}, err
-			}
-			return Result{
-				Output: fmt.Sprintf("Title: %s\nFolder: %s\nUpdated: %s\n\n%s\n\n%s",
-					orUntitled(n.Title), n.Folder, time.UnixMilli(n.UpdatedAt).Format("2006-01-02 15:04"), noteText(n), dataNotice),
-				Refs: []Ref{{NoteID: n.ID, Title: n.Title, Role: "read"}},
-			}, nil
 		},
 	}
 }

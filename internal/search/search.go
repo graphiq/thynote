@@ -24,6 +24,9 @@ type Hit struct {
 	Score     float64 `json:"score"`
 	ByWords   bool    `json:"byWords"`
 	ByMeaning bool    `json:"byMeaning"`
+	// Chunks is where meaning search matched in the note: the text of its
+	// best chunks, best first. A long note can answer in several places.
+	Chunks []string `json:"-"`
 }
 
 // Embedding is the active embedder. ID tags stored vectors ("ollama/nomic-embed-text").
@@ -86,9 +89,10 @@ func (s *Service) Search(ctx context.Context, query string, limit int) ([]Hit, e
 		if h, ok := fused[v.noteID]; ok {
 			h.Score += score
 			h.ByMeaning = true
+			h.Chunks = v.snippets
 			continue
 		}
-		fused[v.noteID] = &Hit{NoteID: v.noteID, Score: score, ByMeaning: true, Snippet: excerpt(v.snippet)}
+		fused[v.noteID] = &Hit{NoteID: v.noteID, Score: score, ByMeaning: true, Snippet: excerpt(v.snippet), Chunks: v.snippets}
 		missing = append(missing, v.noteID)
 	}
 	if err := s.fillMeta(ctx, fused, missing); err != nil {

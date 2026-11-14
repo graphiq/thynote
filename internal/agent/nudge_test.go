@@ -36,7 +36,7 @@ func TestOffersToChangeThingsAreNotNudged(t *testing.T) {
 		"The task “Buy milk” is open. Would you like me to mark it as completed?",
 		"I couldn't find a note about that. Would you like me to create one?",
 	} {
-		if got := nudgeFor(s); got != "" {
+		if got := nudgeFor(s, true); got != "" {
 			t.Errorf("nudged %q", s)
 		}
 	}

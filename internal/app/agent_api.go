@@ -68,6 +68,7 @@ func (g *AgentAPI) Ask(requestID string, history []Turn, prompt string, mentions
 	lim := agent.DefaultLimits()
 	lim.MaxSteps = cfg.MaxSteps
 	lim.Timeout = time.Duration(cfg.TimeoutSec) * time.Second
+	lim.MaxToolOutput = outputBudget(provider.Profile().Locality, cfg.LocalContext)
 
 	out := a.runner.Run(ctx, agent.Request{
 		Provider: provider, Model: cfg.ChatModel, History: msgs, Prompt: prompt, Scene: scene, Limits: lim,
@@ -209,4 +210,24 @@ func (g *AgentAPI) Warm() {
 		a.ensureOllama(ctx)                                   // starts it if thynote manages Ollama; otherwise it may already be running
 		a.local.Preload(ctx, cfg.ChatModel, cfg.LocalContext) // fails quietly if Ollama isn't up
 	}()
+}
+
+// outputBudget is how many characters one tool result may hold, from how
+// much the model can read at once. A local model's context window holds
+// the instructions, the tools, the conversation and the results together,
+// so a result gets about a fifth of it (a token is ~4 characters). Cloud
+// models could read far more, but the free tiers count tokens per minute
+// (Groq's can be a few thousand), so they get a little more than before,
+// not everything.
+func outputBudget(where llm.Locality, localContext int) int {
+	if where != llm.Local {
+		return 8000
+	}
+	switch {
+	case localContext >= 16384:
+		return 12000
+	case localContext >= 8192:
+		return 6000
+	}
+	return 3500
 }

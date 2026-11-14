@@ -32,6 +32,7 @@ Dependencies point one way: `app` → domain packages → `store`/`llm`. Domain 
 | `store` | Open SQLite (WAL, pure Go), run embedded migrations. |
 | `notes` | Notes and nested folders (a folder's identity is its path, `School/Data Structures`, so schedule filing and agent tools need nothing special). Soft delete. Broadcasts `Change` so derived data can follow. TipTap JSON ↔ plain text. |
 | `search` | Hybrid search: FTS5 BM25 for words plus cosine similarity over local embeddings for meaning, merged with reciprocal rank fusion. Background indexer with debounce, content hashing (only changed chunks are re-embedded) and retry. |
+| `textengine` | Lets the assistant work with text larger than it can read at once. Cuts any text into passages at paragraph and sentence ends, finds landmarks (headings, dated or labelled lines), ranks passages for a query, and reads budget-sized windows by part or around words. No state, no model calls. |
 | `tasks` | Deterministic extraction (checkboxes, TODO, "remember to…", due/deadline + a date) with a natural-language date parser. Reconciles per note and keeps done-state. |
 | `schedule` | Weekly blocks plus imported `.ics` calendars (RRULE, EXDATE, overrides, TZID). Resolves "what is the user doing now", which decides where new notes are filed. |
 | `llm` | Provider-neutral types, error kinds with user-facing hints, and the `Profile` that spells out each provider's privacy tradeoffs. |
@@ -99,6 +100,18 @@ On the time and task evals (9 tuned cases and 6 held-out, two runs each, qwen3:8
 The system prompt lists what the assistant can't do in thynote: restore or empty the trash, rename or delete folders, change settings, or see images. This way it says so instead of improvising.
 
 For a local model, one model call may take as long as the whole request (90 s by default). Writing a rewritten note is one long tool call that streams nothing while it runs.
+
+### Long notes and lots of notes
+
+`textengine` has one unit, the **passage**: a few hundred characters cut at a paragraph or sentence end, never mid-word. Each passage has an **address** that says where it is: "under “Nov 4.”, 66% through". The address comes from the nearest heading, else the nearest line starting with a date or a label ("Monday:", "**Budget:**"), else the position alone. Notes without headings and single walls of text work too: they're cut at sentence ends, and their outline falls back to the opening words of each part.
+
+- **Find.** `search_notes` picks the notes as before (words plus meaning, merged). Inside each note, it shows up to 3 matching passages, each with its address. Rare words count more than common ones, and loose word forms match ("appointments" finds "appointment"). Meaning search hands over the note's best few chunks, so a passage that shares no word with the question can still be placed. A long note is flagged with its length.
+- **Read.** `read_note` returns a note whole when it fits. Otherwise it returns one part, a list of all parts, and an outline (part: landmark). `find="words"` reads around where those words are; `part=N` reads a given part. Every partial read says where it is and how to get the rest.
+- **Budget.** What a tool returns is sized to the model: 3,500, 6,000 or 12,000 characters for a local model with a 4K, 8K or 16K context window, and 8,000 for cloud models, to keep within free-tier token quotas. Nothing gets cut off mid-text by the runner any more; the cap there is only a safety net.
+- **Searching before the model answers (local models).** Small models sometimes answer a question about the user's notes without searching, and Ollama can't be told to call a tool. Systems built on retrieval solve this with routing, where code decides up front whether a question needs the user's data. Here the data decides: a search takes milliseconds, so it runs first. When the top note holds at least two thirds of the question's key words, the results go to the model as its own `search_notes` call. It then answers in one model call instead of two, and can't skip looking. When nothing clearly matches ("what's the capital of Japan?"), nothing is added. This never happens for cloud models, because note text leaves the device only with the user's approval (`prefetch.go`).
+- **Looking before giving up.** If the model used no tool and its reply says something is missing ("I don't have information about…", "I couldn't find…"), it is sent back once to search. This is the system prompt's rule, checked in code, whatever the wording. Until something has been looked up, the first 160 characters of a streamed reply are held back and checked, so a give-up that's about to be sent back never flashes on screen. The prefetch makes this rare: once anything has been looked up, nothing is held back.
+
+Before this, `read_note` gave the model only the first 6,000 characters of a note, with no way to ask for the rest. Search showed one spot per note. A test with a 30,000-character journal confirmed both.
 
 ### Links to notes in replies
 

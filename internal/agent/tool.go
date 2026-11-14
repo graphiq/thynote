@@ -37,6 +37,10 @@ type Tool struct {
 	// Describe renders the call for humans: "Read note “Graphs”".
 	Describe func(ctx context.Context, args json.RawMessage) string
 	Run      func(ctx context.Context, args json.RawMessage) (Result, error)
+	// Prefetch, if set, lets a Read tool run before the model is asked, when
+	// the question clearly calls for it (prefetch.go): it returns the
+	// arguments it ran with and the result, or ok=false to stay out.
+	Prefetch func(ctx context.Context, question string) (args json.RawMessage, res Result, ok bool)
 }
 
 type Result struct {

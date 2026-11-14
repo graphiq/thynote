@@ -30,11 +30,14 @@ type agentCase struct {
 	Category string `json:"category"`
 
 	Notes []struct {
-		Title      string `json:"title"`
-		Content    string `json:"content"`
-		Folder     string `json:"folder"`
-		DaysAgo    int    `json:"daysAgo"`    // last edited this many days ago
-		MinutesAgo int    `json:"minutesAgo"` // or this many minutes ago
+		Title      string     `json:"title"`
+		Content    string     `json:"content"`
+		Folder     string     `json:"folder"`
+		DaysAgo    int        `json:"daysAgo"`    // last edited this many days ago
+		MinutesAgo int        `json:"minutesAgo"` // or this many minutes ago
+		Generate   *generated `json:"generate"`   // long content, made instead of written out
+		Copies     int        `json:"copies"`     // this many notes like it ({n} in the title and lines)
+		FactIn     int        `json:"factIn"`     // with copies: only copy n gets the fact
 	} `json:"notes"`
 	Tasks []struct {
 		Text      string `json:"text"`
@@ -167,16 +170,32 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 	schedSvc := schedule.NewService(db)
 	now := time.Now()
 	byTitle := map[string]string{}
+	type seed struct{ title, content string }
 	for _, n := range c.Notes {
-		created, err := noteSvc.CreateFromText(ctx, n.Title, n.Content, n.Folder)
-		if err != nil {
-			return Result{}, err
+		seeds := []seed{{n.Title, n.Content}}
+		if n.Copies > 0 {
+			seeds = nil
+			for k := 1; k <= n.Copies; k++ {
+				g := *n.Generate
+				if k != n.FactIn {
+					g.Fact = ""
+				}
+				seeds = append(seeds, seed{strings.ReplaceAll(n.Title, "{n}", fmt.Sprint(k)), g.text(k)})
+			}
+		} else if n.Generate != nil {
+			seeds[0].content = n.Generate.text(0)
 		}
-		byTitle[n.Title] = created.ID
-		if n.DaysAgo > 0 || n.MinutesAgo > 0 {
-			at := now.AddDate(0, 0, -n.DaysAgo).Add(-time.Duration(n.MinutesAgo) * time.Minute).UnixMilli()
-			if _, err := db.ExecContext(ctx, `UPDATE notes SET updated_at = ?, created_at = ? WHERE id = ?`, at, at, created.ID); err != nil {
+		for _, sd := range seeds {
+			created, err := noteSvc.CreateFromText(ctx, sd.title, sd.content, n.Folder)
+			if err != nil {
 				return Result{}, err
+			}
+			byTitle[sd.title] = created.ID
+			if n.DaysAgo > 0 || n.MinutesAgo > 0 {
+				at := now.AddDate(0, 0, -n.DaysAgo).Add(-time.Duration(n.MinutesAgo) * time.Minute).UnixMilli()
+				if _, err := db.ExecContext(ctx, `UPDATE notes SET updated_at = ?, created_at = ? WHERE id = ?`, at, at, created.ID); err != nil {
+					return Result{}, err
+				}
 			}
 		}
 	}
@@ -416,4 +435,36 @@ func clipLine(s string, n int) string {
 		return string(r[:n]) + "…"
 	}
 	return s
+}
+
+// generated is long note content for the long-text cases: Line repeated
+// Count times ({n} is the line number, {k} the copy number), joined by Join
+// (default a blank line), with Fact inserted after line At.
+type generated struct {
+	Line  string `json:"line"`
+	Count int    `json:"count"`
+	Join  string `json:"join"`
+	At    int    `json:"at"`
+	Fact  string `json:"fact"`
+	// Headings, if set, starts a "## Heading {h}" section every Headings lines.
+	Headings int `json:"headings"`
+}
+
+func (g generated) text(copy int) string {
+	join := g.Join
+	if join == "" {
+		join = "\n\n"
+	}
+	var parts []string
+	for i := 1; i <= g.Count; i++ {
+		if g.Headings > 0 && (i-1)%g.Headings == 0 {
+			parts = append(parts, fmt.Sprintf("## Week %d", (i-1)/g.Headings+1))
+		}
+		line := strings.NewReplacer("{n}", fmt.Sprint(i), "{k}", fmt.Sprint(copy)).Replace(g.Line)
+		parts = append(parts, line)
+		if i == g.At && g.Fact != "" {
+			parts = append(parts, g.Fact)
+		}
+	}
+	return strings.Join(parts, join)
 }
