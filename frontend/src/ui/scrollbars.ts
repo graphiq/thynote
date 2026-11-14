@@ -4,6 +4,7 @@
 // chooses when it shows: never, while scrolling (and when the pointer is
 // near the edge), or always. It's a pointer convenience only: keyboard and
 // screen-reader scrolling are unchanged, so it's hidden from assistive tech.
+import { zoomLevel } from '../lib/zoom';
 import './scrollbars.css';
 
 export type ScrollbarMode = 'hidden' | 'scrolling' | 'always';
@@ -104,8 +105,12 @@ class Bar {
     const track = r.height - INSET * 2;
     const size = Math.max(MIN_THUMB, (track * el.clientHeight) / el.scrollHeight);
     const top = r.top + INSET + ((track - size) * el.scrollTop) / scrollable;
-    thumb.style.transform = `translate(${Math.round(r.right - 10)}px, ${Math.round(top)}px)`;
-    thumb.style.height = `${Math.round(size)}px`;
+    // The rect is in screen pixels, but the page's CSS zoom scales a fixed
+    // element's position and size: divide, or at 110% the thumb lands past
+    // the edge (lib/zoom.ts).
+    const z = zoomLevel();
+    thumb.style.transform = `translate(${((r.right - 10) / z).toFixed(1)}px, ${(top / z).toFixed(1)}px)`;
+    thumb.style.height = `${(size / z).toFixed(1)}px`;
     const visible = mode === 'always' || this.dragging || this.near || this.timer !== 0;
     thumb.dataset.state = visible ? 'on' : 'idle';
   }
