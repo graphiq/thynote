@@ -63,25 +63,11 @@ func prefetchSearch(d Deps, search Tool) func(ctx context.Context, question stri
 		if !timed && len(terms) == 0 {
 			return nil, Result{}, false // "hi", "thanks"
 		}
-		if !timed {
-			hits, err := d.Search.Search(ctx, strings.Join(terms, " "), 1)
-			if err != nil || len(hits) == 0 {
-				return nil, Result{}, false
-			}
-			n, err := d.Notes.Get(ctx, hits[0].NoteID)
-			if err != nil {
-				return nil, Result{}, false
-			}
-			text := textengine.Terms(n.Title + "\n" + noteText(n))
-			held := 0
-			for _, t := range terms {
-				if textengine.Holds(text, t) {
-					held++
-				}
-			}
-			if float64(held) < prefetchCoverage*float64(len(terms)) {
-				return nil, Result{}, false
-			}
+		// A question naming a time with nothing else ("what did I write
+		// today") is about notes by definition. Anything with words left
+		// ("book a table tonight") must match a note like any question.
+		if len(terms) > 0 && !notesMatch(ctx, d, terms) {
+			return nil, Result{}, false
 		}
 		// Search for what the question is about, not its filler ("please",
 		// "can you tell me"): the time, if any, is in words already.
@@ -154,4 +140,33 @@ func (r *Runner) belongsElsewhere(question string) bool {
 		}
 	}
 	return false
+}
+
+// commonAt is how many notes a lone word may appear in before it says
+// nothing about which note a question means ("still", "work").
+const commonAt = 5
+
+// notesMatch reports whether a note clearly matches a question's key words:
+// the best note holds most of them, and a question of one word uses a word
+// few notes use.
+func notesMatch(ctx context.Context, d Deps, terms []string) bool {
+	hits, err := d.Search.Search(ctx, strings.Join(terms, " "), commonAt)
+	if err != nil || len(hits) == 0 {
+		return false
+	}
+	if len(terms) == 1 && len(hits) >= commonAt {
+		return false
+	}
+	n, err := d.Notes.Get(ctx, hits[0].NoteID)
+	if err != nil {
+		return false
+	}
+	text := textengine.Terms(n.Title + "\n" + noteText(n))
+	held := 0
+	for _, t := range terms {
+		if textengine.Holds(text, t) {
+			held++
+		}
+	}
+	return float64(held) >= prefetchCoverage*float64(len(terms))
 }

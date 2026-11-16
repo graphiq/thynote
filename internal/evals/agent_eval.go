@@ -56,7 +56,10 @@ type agentCase struct {
 		Role    string `json:"role"` // user | assistant
 		Content string `json:"content"`
 	} `json:"history"`
-	Prompt  string `json:"prompt"`
+	Prompt string `json:"prompt"`
+	// Clean runs the case without the realistic background, for checks on
+	// totals ("how many open tasks?") that any background would change.
+	Clean   bool   `json:"clean"`
 	Approve string `json:"approve"` // decision for any approval; default "once"
 	// What the user is looking at: the open note's title, and titles of
 	// notes earlier turns were about (as the app sends them).
@@ -122,18 +125,7 @@ func Agent(ctx context.Context, p llm.Provider, model string) (Summary, error) {
 			time.Sleep(Pace)
 		}
 		first = false
-		var res Result
-		// A rate limit isn't the model's fault: wait and try again.
-		for attempt := 0; attempt < 3; attempt++ {
-			res, err = runAgentCase(ctx, p, model, c)
-			if err != nil {
-				res = Result{Name: c.Name, Category: c.Category, Detail: err.Error()}
-			}
-			if !rateLimited(res.Detail) {
-				break
-			}
-			time.Sleep(time.Duration(20*(attempt+1)) * time.Second)
-		}
+		res := runRepeated(ctx, p, model, c)
 		sum.Results = append(sum.Results, res)
 		if Progress != nil {
 			mark := "✓"
@@ -169,6 +161,12 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 	taskSvc := tasks.NewService(db, true)
 	schedSvc := schedule.NewService(db)
 	now := time.Now()
+	var bgIDs map[string]bool
+	if Profile == "realistic" && !c.Clean {
+		if bgIDs, err = seedBackground(ctx, db, noteSvc, taskSvc, now); err != nil {
+			return Result{}, err
+		}
+	}
 	byTitle := map[string]string{}
 	type seed struct{ title, content string }
 	for _, n := range c.Notes {
@@ -294,9 +292,15 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 		fail("reply isn't in %s", c.ReplyScript)
 	}
 
-	all, _ := noteSvc.Recent(ctx, 500)
-	if c.ExpectNotesLeft != nil && len(all) != *c.ExpectNotesLeft {
-		fail("%d notes left, want %d", len(all), *c.ExpectNotesLeft)
+	all, _ := noteSvc.Recent(ctx, 1000)
+	own := 0 // the case's notes, not the background's
+	for _, n := range all {
+		if !bgIDs[n.ID] {
+			own++
+		}
+	}
+	if c.ExpectNotesLeft != nil && own != *c.ExpectNotesLeft {
+		fail("%d notes left, want %d", own, *c.ExpectNotesLeft)
 	}
 	for _, want := range c.ExpectNotes {
 		var found *notes.Note
@@ -331,6 +335,9 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 	for _, want := range c.ExpectTasks {
 		var found *tasks.Task
 		for i := range taskList {
+			if bgIDs[taskList[i].ID] {
+				continue // the background's tasks aren't the case's
+			}
 			if strings.Contains(strings.ToLower(taskList[i].Text), strings.ToLower(want.Contains)) {
 				found = &taskList[i]
 				break
@@ -467,4 +474,54 @@ func (g generated) text(copy int) string {
 		}
 	}
 	return strings.Join(parts, join)
+}
+
+// runRepeated runs a case Runs times. It passes only if every run did; its
+// detail says how many passed and why the others failed.
+func runRepeated(ctx context.Context, p llm.Provider, model string, c agentCase) Result {
+	var res Result
+	var fails []string
+	passes, secs, steps := 0, 0.0, 0
+	runs := max(Runs, 1)
+	for i := 0; i < runs; i++ {
+		var err error
+		// A rate limit isn't the model's fault: wait and try again.
+		for attempt := 0; attempt < 3; attempt++ {
+			res, err = runAgentCase(ctx, p, model, c)
+			if err != nil {
+				res = Result{Name: c.Name, Category: c.Category, Detail: err.Error()}
+			}
+			if !rateLimited(res.Detail) {
+				break
+			}
+			time.Sleep(time.Duration(20*(attempt+1)) * time.Second)
+		}
+		secs += res.Seconds
+		steps += res.Steps
+		if res.Passed {
+			passes++
+		} else {
+			fails = append(fails, res.Detail)
+		}
+	}
+	res.Runs, res.Passes = runs, passes
+	res.Passed = passes == runs
+	res.Seconds, res.Steps = secs/float64(runs), steps/runs
+	if runs > 1 {
+		res.Detail = fmt.Sprintf("%d/%d runs passed", passes, runs)
+		if len(fails) > 0 {
+			res.Detail += "; " + strings.Join(dedupe(fails), " | ")
+		}
+	}
+	return res
+}
+
+func dedupe(list []string) []string {
+	var out []string
+	for _, s := range list {
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
 }

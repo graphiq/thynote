@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -105,5 +106,34 @@ func TestNoPrefetchForAnotherToolsQuestion(t *testing.T) {
 	}
 	if got := ask("when is my dentist appointment"); !strings.Contains(got, "4:30") {
 		t.Fatalf("a question about notes should still prefetch: %q", got)
+	}
+}
+
+// A lone common word, or a time word with words no note matches, isn't a
+// question about notes: nothing is fetched for it.
+func TestNoPrefetchForWeakMatches(t *testing.T) {
+	d, ns, _ := fullDeps(t)
+	ctx := context.Background()
+	for i := 0; i < 8; i++ {
+		ns.CreateFromText(ctx, fmt.Sprintf("Log %d", i), "Still tired, still behind on the reading. The article on compilers was good.", "")
+	}
+	ns.CreateFromText(ctx, "Dentist", "The dentist appointment is on Friday at 4:30 pm.", "")
+	ask := func(q string) string {
+		p := &scripted{locality: llm.Local, replies: []llm.Message{{Role: llm.RoleAssistant, Content: "ok"}}}
+		NewRunner(Toolset(d), nil, ApproverFunc(func(context.Context, ApprovalRequest) (Decision, error) { return AllowOnce, nil }), nil).
+			Run(ctx, Request{Provider: p, Model: "m", Prompt: q, Limits: DefaultLimits()})
+		return sentSearch(p)
+	}
+	for _, q := range []string{
+		"What do I still have to do?",                                     // "still" is in every log
+		"Summarise the article at https://example.com/news/today for me.", // "today" + words no note matches
+		"Book me a table for two at a restaurant tonight.",
+	} {
+		if got := ask(q); got != "" {
+			t.Errorf("prefetched for %q:\n%s", q, got)
+		}
+	}
+	if got := ask("dentist"); !strings.Contains(got, "4:30") {
+		t.Fatalf("a rare lone word should still prefetch: %q", got)
 	}
 }

@@ -89,6 +89,7 @@
     "category": "Tasks",
     "name": "counts open tasks",
     "tasks": [{ "text": "Pay rent" }, { "text": "Email the TA" }, { "text": "Old thing", "done": true }],
+    "clean": true,
     "prompt": "How many things do I still need to do?",
     "replyAny": ["2", "two"]
   },

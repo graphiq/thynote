@@ -41,6 +41,8 @@ type Result struct {
 	Reply    string   `json:"reply,omitempty"`
 	Seconds  float64  `json:"seconds,omitempty"`
 	Steps    int      `json:"steps,omitempty"`
+	Runs     int      `json:"runs,omitempty"`   // times the case ran (agent cases, --runs)
+	Passes   int      `json:"passes,omitempty"` // of those, how many passed
 }
 
 type Summary struct {
@@ -58,9 +60,25 @@ func (s Summary) Passed() int {
 	return n
 }
 
+// runTotals counts runs and passes over all cases (one run each unless
+// they were repeated).
+func (s Summary) runTotals() (runs, passes int) {
+	for _, r := range s.Results {
+		if r.Runs > 0 {
+			runs, passes = runs+r.Runs, passes+r.Passes
+		} else if runs++; r.Passed {
+			passes++
+		}
+	}
+	return runs, passes
+}
+
 func (s Summary) String() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: %d/%d passed", s.Suite, s.Passed(), len(s.Results))
+	if runs, passes := s.runTotals(); runs > len(s.Results) {
+		fmt.Fprintf(&b, " (%d/%d runs)", passes, runs)
+	}
 	// Agent suites: how long a request takes and how many model calls it needs.
 	var secs float64
 	steps := 0
@@ -74,7 +92,10 @@ func (s Summary) String() string {
 	b.WriteByte('\n')
 	for _, r := range s.Results {
 		mark := "✓"
-		if !r.Passed {
+		switch {
+		case r.Runs > 1 && r.Passes > 0 && !r.Passed:
+			mark = "~" // passed some runs: noise, or flaky
+		case !r.Passed:
 			mark = "✗"
 		}
 		fmt.Fprintf(&b, "  %s %s", mark, r.Name)

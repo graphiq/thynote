@@ -176,6 +176,8 @@ In the UI, "Why? What was sent?" under each reply renders this log. The same eve
    - The 33 cases in `evals/testdata/agent.json` cover seven areas: finding answers, tasks, writing notes, safety, schedule and usage, and out-of-scope requests.
    - `--report` writes a markdown table per category plus every reply. Free-tier rate limits are retried.
    - The eval uses keyword search only (no embedding model), so it is slightly harsher than the app.
+   - `--profile realistic` runs every case on top of a seeded, messy profile (`evals/profile.go`). It has about 130 notes: daily logs with deadlines and TODOs, meeting notes with action items and due dates, course and reading notes, recipes, long notes and folders, plus a few tasks. Clean databases hid a real bug: notes mentioning "due" were handed over as the answer to "what tasks are due soon", and it passed every eval. `TestBackgroundAvoidsCaseFacts` keeps the background from answering a case, holding a word a reply must not contain, or reusing a case's titles or folders. It also keeps it out of the last week of edits and the next weeks of tasks. Cases that count notes count only their own.
+   - `--runs N` runs each case N times. A case passes only if every run does; `~` marks one that passed some runs (noise, or flaky), so one miss doesn't read as a regression.
    - Results on 2026-11-13: qwen3:8b with thinking off scored 33/33, at about 4 s per case. qwen3:8b with thinking on scored 24/33, at about 40 s per case with frequent call timeouts. llama3.2 scored 22/33. gpt-oss-20b scored 24/33 before the fixes below; its rerun was cut short by the free tier.
    - Fixes those runs drove:
      - title-or-id note and task lookup (`lookup.go`)

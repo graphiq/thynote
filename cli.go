@@ -80,12 +80,15 @@ func cmdEval(args []string) int {
 	report := fs.String("report", "", "append a markdown report of every agent case (with replies) to this file")
 	think := fs.Bool("think", false, "let local reasoning models (qwen3…) think first")
 	numCtx := fs.Int("ctx", 8192, "context window for local models, in tokens")
+	profile := fs.String("profile", "", "realistic: run every case on top of a seeded, messy notes profile")
+	runs := fs.Int("runs", 1, "run each agent case this many times; a case passes only if every run does")
 	fs.Parse(args)
 	if *trace || *traceAll {
 		evals.TraceTo = os.Stdout
 	}
 	evals.TraceAll = *traceAll
 	evals.Only, evals.Pace, evals.Cases = *only, *pace, *cases+".json"
+	evals.Profile, evals.Runs = *profile, *runs
 	evals.Progress = os.Stderr // live, one line per agent case
 	ctx := context.Background()
 
