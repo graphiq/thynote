@@ -230,16 +230,25 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* ---------- private: one small drawing ---------- */
 
 .priv { padding-block: var(--section); background: linear-gradient(var(--rule), var(--rule)) top / calc(100% - 2 * var(--gutter)) 1px no-repeat; }
-.lock { display: block; width: 100%; max-width: 260px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.lock .body { fill: var(--rose-soft); }
-.lock .hole { fill: var(--ink); stroke: none; }
-.lock .cloud { stroke: var(--rule-strong); stroke-dasharray: 3 4; }
-.shackle { animation: shut 6s var(--ease) infinite; }
-@keyframes shut { 0%, 12% { transform: translateY(-14px); } 28%, 100% { transform: none; } }
-.ping { fill: var(--rose-deep); stroke: none; opacity: 0; animation: ping 6s ease-in infinite; }
-.ping.r { animation-name: ping-r; animation-delay: 0.4s; }
-@keyframes ping { 0%, 30% { opacity: 0; transform: none; } 38% { opacity: 1; } 62% { opacity: 1; transform: translateX(34px); } 72%, 100% { opacity: 0; transform: translateX(34px); } }
-@keyframes ping-r { 0%, 30% { opacity: 0; transform: none; } 38% { opacity: 1; } 62% { opacity: 1; transform: translateX(-34px); } 72%, 100% { opacity: 0; transform: translateX(-34px); } }
+.guard { display: block; width: 100%; max-width: 640px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.guard text { font: 500 14px var(--sans); fill: var(--ink-2); stroke: none; text-anchor: middle; }
+.guard .in { fill: var(--ink); }
+.guard .body { fill: var(--rose-soft); }
+.guard .note { stroke: var(--rule-strong); }
+.guard .chip { fill: var(--paper); stroke-width: 1; }
+.guard .cloud, .guard .link { stroke: var(--rule-strong); stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
+.guard .track { fill: var(--paper); stroke-width: 1.5; animation: power 12s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.guard .knob { fill: var(--ink); stroke: none; animation: slide 12s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.guard .flow { stroke: var(--rose-deep); stroke-dasharray: 3 5; opacity: 0; animation: march 0.9s linear infinite, stream 12s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.guard .cloud { fill: rgb(243 223 228 / 0); animation: reach 12s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.guard .chip { animation: local 12s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+/* off by default: the local model works and nothing moves. Then the switch is flipped: the link comes alive and text streams to the cloud. Then it is switched back off */
+@keyframes slide { 0%, 38% { transform: none; fill: var(--ink); } 46%, 80% { transform: translateX(20px); fill: var(--paper); animation-timing-function: cubic-bezier(0.34, 1.32, 0.64, 1); } 88%, 100% { transform: none; fill: var(--ink); } }
+@keyframes power { 0%, 38% { fill: var(--paper); stroke: var(--ink); } 46%, 80% { fill: var(--rose-deep); stroke: var(--rose-deep); } 88%, 100% { fill: var(--paper); stroke: var(--ink); } }
+@keyframes march { to { stroke-dashoffset: -8; } }
+@keyframes stream { 0%, 46% { opacity: 0; } 54%, 80% { opacity: 1; } 88%, 100% { opacity: 0; } }
+@keyframes reach { 0%, 52% { stroke: var(--rule-strong); fill: rgb(243 223 228 / 0); } 62%, 80% { stroke: var(--rose-deep); fill: var(--rose-soft); } 92%, 100% { stroke: var(--rule-strong); fill: rgb(243 223 228 / 0); } }
+@keyframes local { 0%, 8% { stroke: var(--ink); } 14%, 26% { stroke: var(--rose-deep); } 32%, 100% { stroke: var(--ink); } }
 
 /* ---------- shortcuts: one big combo, cycling ---------- */
 

@@ -87,14 +87,19 @@
 </section>
 
 <section class="wrap priv" id="private">
-  <svg class="lock fig" viewBox="0 0 260 200" role="img" aria-label="A closed padlock. Requests from the cloud stop before they reach it.">
-    <path class="cloud" d="M14 66a9 9 0 0 1 1-18a12 12 0 0 1 23-2a9 9 0 0 1 1 20Z"/>
-    <path class="cloud" d="M221 66a9 9 0 0 1 1-18a12 12 0 0 1 23-2a9 9 0 0 1 1 20Z"/>
-    <circle class="ping" cx="52" cy="58" r="4"/>
-    <circle class="ping r" cx="208" cy="58" r="4"/>
-    <g class="shackle"><path d="M98 96V72a32 32 0 0 1 64 0V96"/></g>
-    <rect class="body" x="80" y="96" width="100" height="84" rx="14"/>
-    <circle class="hole" cx="130" cy="130" r="7"/><path d="M130 136v16"/>
+  <svg class="guard fig" viewBox="0 0 440 170" role="img" aria-label="Your computer runs a local model. A switch decides whether anything goes to cloud models. It is off by default; switched on, your text flows to the cloud model you chose.">
+    <rect class="body" x="8" y="26" width="150" height="104" rx="14"/>
+    <path class="note" d="M26 50h70M26 66h104"/>
+    <rect class="chip" x="24" y="88" width="118" height="28" rx="8"/>
+    <text class="in" x="83" y="107">Local model</text>
+    <text x="83" y="158">Your computer</text>
+    <path class="link" d="M158 100H300"/>
+    <path class="flow" d="M158 100H300"/>
+    <path class="cloud" transform="translate(285 -72) scale(3)" d="M14 66a9 9 0 0 1 1-18a12 12 0 0 1 23-2a9 9 0 0 1 1 20Z"/>
+    <text x="365" y="158">Cloud models</text>
+    <text x="228" y="72">You decide</text>
+    <rect class="track" x="206" y="88" width="44" height="24" rx="12"/>
+    <circle class="knob" cx="218" cy="100" r="8"/>
   </svg>
   <h2 class="cap">Nothing leaves unless you let it.</h2>
 </section>
