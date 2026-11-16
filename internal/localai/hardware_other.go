@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !darwin
 
 package localai
 
@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Elsewhere only NVIDIA GPUs (via nvidia-smi) are detected for now.
+// On Linux, only NVIDIA GPUs (via nvidia-smi) are detected for now.
 func osGPU() (string, int64) { return "", 0 }
 
 // osMemory reads /proc/meminfo (Linux); 0 where that doesn't exist.

@@ -1,7 +1,10 @@
-# Builds thynote for Windows, macOS and Linux on every push and pull request,
-# so a change that breaks one platform shows up straight away. Pushing a tag
-# like v0.1.0 also publishes a GitHub Release with one download per platform,
-# under fixed names the website links to:
+# Builds thynote for Windows, macOS and Linux, only when asked: pushing a
+# version tag (git tag v0.1.0 && git push origin v0.1.0) builds and publishes a
+# GitHub Release; "Run workflow" on the Actions tab builds without releasing,
+# to check all three platforms before tagging. Ordinary commits run nothing.
+#
+# A release has one download per platform, under fixed names the website
+# links to:
 #
 #   thynote-windows-amd64.exe     the app, one exe, nothing to install
 #   thynote-macos-universal.zip   thynote.app, Apple Silicon and Intel
@@ -14,9 +17,7 @@ name: build
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
