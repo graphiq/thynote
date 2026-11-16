@@ -5,7 +5,7 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 40;
+  z-index: 16; /* above the sidebar overlay (15), below popovers and menus; hidden where they cover it (scrollbars.ts) */
   width: 6px;
   border-radius: 999px;
   background: var(--text-4);

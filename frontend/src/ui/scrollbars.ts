@@ -41,12 +41,15 @@ export function installScrollbars() {
     });
   };
   let queued = false;
+  // Any change to the page (a menu opening, a view switching) can cover or
+  // uncover an area, so every thumb rechecks.
   new MutationObserver(() => {
     if (queued) return;
     queued = true;
     requestAnimationFrame(() => {
       queued = false;
       scan();
+      bars.forEach((b) => b.refresh());
     });
   }).observe(document.body, { childList: true, subtree: true });
   window.addEventListener('resize', () => bars.forEach((b) => b.refresh()));
@@ -111,8 +114,26 @@ class Bar {
     const z = zoomLevel();
     thumb.style.transform = `translate(${((r.right - 10) / z).toFixed(1)}px, ${(top / z).toFixed(1)}px)`;
     thumb.style.height = `${(size / z).toFixed(1)}px`;
+    if (!this.dragging && [top + 2, top + size / 2, top + size - 2].some((y) => this.covered(r.right - 7, y))) {
+      thumb.dataset.state = 'off'; // a menu, popover or overlay is over this spot
+      return;
+    }
     const visible = mode === 'always' || this.dragging || this.near || this.timer !== 0;
     thumb.dataset.state = visible ? 'on' : 'idle';
+  }
+
+  /**
+   * Whether something other than the area itself is on top at this point
+   * (a context menu, a popover, the finder, the sidebar overlaid on a narrow
+   * window): the thumb belongs to the area, not above what covers it.
+   */
+  private covered(x: number, y: number): boolean {
+    // Same coordinate space as getBoundingClientRect and pointer events.
+    for (const hit of document.elementsFromPoint(x, y)) {
+      if (hit === this.thumb || hit.classList.contains('scroll-thumb')) continue;
+      return !(hit === this.el || this.el.contains(hit));
+    }
+    return false;
   }
 
   /** Keep it visible (hover, drag), or let it fade after a moment. */
