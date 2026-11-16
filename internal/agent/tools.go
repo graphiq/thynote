@@ -168,7 +168,7 @@ func createNote(d Deps) Tool {
 			if len(choices) > 1 {
 				return Result{Output: ambiguousFolder(a.Folder, choices, "created")}, nil
 			}
-			n, err := d.Notes.CreateFromText(ctx, a.Title, a.Content, folder)
+			n, err := d.Notes.CreateFromText(ctx, a.Title, withoutNotice(a.Content), folder)
 			if err != nil {
 				return Result{}, err
 			}

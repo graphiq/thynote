@@ -1,0 +1,119 @@
+# Builds thynote for Windows, macOS and Linux on every push and pull request,
+# so a change that breaks one platform shows up straight away. Pushing a tag
+# like v0.1.0 also publishes a GitHub Release with one download per platform,
+# under fixed names the website links to:
+#
+#   thynote-windows-amd64.exe     the app, one exe, nothing to install
+#   thynote-macos-universal.zip   thynote.app, Apple Silicon and Intel
+#   thynote-linux-amd64.tar.gz    thynote binary (needs WebKitGTK 4.1)
+#
+# The macOS app isn't signed or notarized (that needs a paid Apple developer
+# account), so the first launch is right-click › Open.
+
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WAILS_VERSION: v2.13.0 # keep in step with go.mod
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+          - name: macos
+            os: macos-latest
+          - name: linux
+            os: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install the Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+
+      - name: Install Linux build dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      # The app itself embeds frontend/dist, which exists only after a build,
+      # so tests cover the packages under internal/ (where all the logic is).
+      - name: Go tests
+        run: go test ./internal/...
+
+      - name: Build (Windows)
+        if: matrix.name == 'windows'
+        shell: bash
+        run: |
+          wails build -clean -platform windows/amd64 -trimpath
+          mkdir -p dist
+          cp build/bin/thynote.exe dist/thynote-windows-amd64.exe
+
+      - name: Build (macOS)
+        if: matrix.name == 'macos'
+        run: |
+          wails build -clean -platform darwin/universal -trimpath
+          mkdir -p dist
+          ditto -c -k --keepParent build/bin/thynote.app dist/thynote-macos-universal.zip
+
+      - name: Build (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          wails build -clean -platform linux/amd64 -tags webkit2_41 -trimpath
+          mkdir -p dist
+          tar -czf dist/thynote-linux-amd64.tar.gz -C build/bin thynote
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thynote-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          gh release create "${{ github.ref_name }}" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "thynote ${{ github.ref_name }}" \
+            --generate-notes

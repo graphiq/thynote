@@ -211,7 +211,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	}
 
 	finish := func(status Status, reply, hint string) Outcome {
-		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripIDs(stripEcho(reply))), hint
+		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripIDs(stripEcho(withoutNotice(reply)))), hint
 		log.add(EvFinal, map[string]any{"status": status, "reply": out.Reply, "hint": hint, "actions": out.Actions})
 		log.finish(out)
 		out.Trace = log.events
