@@ -124,6 +124,7 @@ func TestGiveUpWithoutLookingIsNudged(t *testing.T) {
 		"I don't know when your appointment is.",
 		"There's no information about a passport in what I have.",
 		"I don't have access to the wifi password at the cabin.",
+		"I can't directly unmark tasks without seeing the specific task details. Could you provide more information about the task?",
 	}
 	for _, r := range missing {
 		if nudgeFor(r, false) == "" {
@@ -133,11 +134,22 @@ func TestGiveUpWithoutLookingIsNudged(t *testing.T) {
 			t.Errorf("nudged after looking: %q", r)
 		}
 	}
+	// Announcing an action instead of taking it is sent back either way.
+	for _, promise := range []string{
+		"I'll mark the task as done. Let me know if there's anything else.",
+		"I'll mark the task as done. Let me know if you'd like to add any additional details.",
+	} {
+		if nudgeFor(promise, false) == "" || nudgeFor(promise, true) == "" {
+			t.Errorf("a promised action wasn't nudged: %q", promise)
+		}
+	}
 	for _, r := range []string{
 		"The capital of Japan is Tokyo.",
 		"I can't set alarms, but I can add a task with a due time.",
 		"Newton's second law says force equals mass times acceleration.",
 		"I don't have access to real-time weather information.",
+		"I'll add it to your tasks if you want.",
+		"Would you like me to create a note for this?",
 	} {
 		if nudgeFor(r, false) != "" {
 			t.Errorf("nudged a fine answer: %q", r)

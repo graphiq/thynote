@@ -130,6 +130,7 @@ func usageReport(d Deps) Tool {
 	}
 	return Tool{
 		Name: "usage_report", Effect: Read, Egress: true,
+		Covers:      []string{"usage", "tokens", "statistics", "stats"},
 		Description: "Get the user's local usage and performance statistics (notes, tasks, search, assistant, latency).",
 		Params:      `{"type":"object","properties":{"days":{"type":"integer","description":"period, default 30"}}}`,
 		Describe:    func(context.Context, json.RawMessage) string { return "Build a usage report" },
@@ -244,6 +245,7 @@ func moveNote(d Deps) Tool {
 func listFolders(d Deps) Tool {
 	return Tool{
 		Name: "list_folders", Effect: Read, // folder names only, no note content
+		Covers:      []string{"folder", "folders"},
 		Description: "List the user's folders (full paths, nested with slashes) and how many notes each holds. Use before filing or creating notes.",
 		Params:      `{"type":"object","properties":{}}`,
 		Describe:    func(context.Context, json.RawMessage) string { return "List folders" },

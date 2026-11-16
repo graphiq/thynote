@@ -44,7 +44,22 @@ var claimsMissing = regexp.MustCompile(`\b(?:` +
 	// "I don't have access to the wifi password": the thing itself, not a
 	// capability ("access to real-time weather" names no such thing).
 	`(?:don't|do not)\s+have\s+access\s+to\s+(?:the|your|that|this|those|any)\s|` +
-	`(?:check|look at|look in|refer to)\s+your\s+(?:notes|calendar|schedule|records|files))`)
+	`(?:check|look at|look in|refer to)\s+your\s+(?:notes|calendar|schedule|records|files)|` +
+	// Asking the user for what a tool would show: "I can't unmark it without
+	// seeing the task details. Could you provide more information?"
+	`without\s+(?:seeing|looking at|knowing|access to)|` +
+	`(?:could|can|would)\s+you\s+(?:please\s+)?(?:provide|tell me|give me|share|specify|clarify|let me know)\s+(?:more|the|which|what|exactly))`)
+
+// promised is a reply that announces an action instead of taking it ("I'll
+// mark the task as done.") with no tool call: the user asked, so the model
+// should act. Offers ("I'll add it if you want") are left alone: pushing
+// those made the model change things nobody asked for.
+var (
+	promised = regexp.MustCompile(`\bi(?:'ll| will|'m going to| am going to)\s+(?:now\s+)?(?:mark|tick|check off|add|create|update|move|rename|change|delete|remove|set|file|unmark|reopen)\b`)
+	offered  = regexp.MustCompile(`\b(?:if you(?:'d)? (?:like|want)|would you like|do you want|should i|shall i)\b`)
+	// sentenceBreak splits a reply into sentences for promisedAction.
+	sentenceBreak = regexp.MustCompile(`[.!?\n]+`)
+)
 
 // Offers to change something ("Would you like me to mark it as done / create
 // a note?") are deliberately not nudged: pushing the model there made it
@@ -62,6 +77,9 @@ func nudgeFor(reply string, looked bool) string {
 		}
 	}
 	if !looked && claimsMissing.MatchString(r) {
+		return nudgeMessage
+	}
+	if promisedAction(r) {
 		return nudgeMessage
 	}
 	return ""
@@ -136,4 +154,16 @@ func streamer(emit func(string), hold bool) func(string) {
 		}
 		emit(d)
 	}
+}
+
+// promisedAction: a sentence announces an action and doesn't make it an
+// offer. Only that sentence counts: "I'll mark it done. Let me know if you'd
+// like anything else" is a promise; "I'll add it if you want" is an offer.
+func promisedAction(reply string) bool {
+	for _, sentence := range sentenceBreak.Split(reply, -1) {
+		if promised.MatchString(sentence) && !offered.MatchString(sentence) {
+			return true
+		}
+	}
+	return false
 }

@@ -305,3 +305,16 @@ func TestTaskChangesAndUndoAreAnnounced(t *testing.T) {
 		t.Fatalf("%d changes, want 6 (3 changes, 3 undos)", changes)
 	}
 }
+
+// Empty answers still point at what exists: all tasks when words match
+// nothing, and the finished ones when only those are left.
+func TestTaskReportEmptyAnswersPointSomewhere(t *testing.T) {
+	all := []tasks.Task{task("Email the landlord", time.Time{}, false, false), task("Buy bread", time.Time{}, false, false)}
+	if out := taskReport(all, Span{}, "check that off", false, 30, spanNow); !strings.Contains(out, "All the user's tasks") || !strings.Contains(out, "landlord") || !strings.Contains(out, "bread") {
+		t.Fatal(out)
+	}
+	finished := []tasks.Task{task("Buy milk", time.Time{}, false, true)}
+	if out := taskReport(finished, Span{}, "", false, 30, spanNow); !strings.Contains(out, "Finished tasks (normally hidden):\n- \"Buy milk\"") || !strings.Contains(out, "id=Buy milk") {
+		t.Fatal(out)
+	}
+}

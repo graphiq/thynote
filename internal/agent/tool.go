@@ -41,6 +41,10 @@ type Tool struct {
 	// the question clearly calls for it (prefetch.go): it returns the
 	// arguments it ran with and the result, or ok=false to stay out.
 	Prefetch func(ctx context.Context, question string) (args json.RawMessage, res Result, ok bool)
+	// Covers are words naming what this tool is the one for ("task", "due",
+	// "calendar"). A question using them is left to the model to route, and
+	// no other tool's Prefetch answers it in advance.
+	Covers []string
 }
 
 type Result struct {

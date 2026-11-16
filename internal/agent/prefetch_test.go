@@ -84,3 +84,26 @@ func TestTimeQuestionWithFillerListsTheTime(t *testing.T) {
 		}
 	}
 }
+
+// "What tasks are due soon?" is list_tasks' question. Notes that mention
+// tasks and due dates must not be offered as the answer first.
+func TestNoPrefetchForAnotherToolsQuestion(t *testing.T) {
+	d, ns, _ := fullDeps(t)
+	ctx := context.Background()
+	ns.CreateFromText(ctx, "Roadmap", "Ship the task view soon. Essay due 3 December. Release due early next year.", "")
+	ns.CreateFromText(ctx, "Dentist", "The dentist appointment is on Friday at 4:30 pm.", "")
+	ask := func(q string) string {
+		p := &scripted{locality: llm.Local, replies: []llm.Message{{Role: llm.RoleAssistant, Content: "ok"}}}
+		NewRunner(Toolset(d), nil, ApproverFunc(func(context.Context, ApprovalRequest) (Decision, error) { return AllowOnce, nil }), nil).
+			Run(ctx, Request{Provider: p, Model: "m", Prompt: q, Limits: DefaultLimits()})
+		return sentSearch(p)
+	}
+	for _, q := range []string{"What tasks are due soon?", "anything overdue?", "what's on my calendar tomorrow", "which folders do I have"} {
+		if got := ask(q); got != "" {
+			t.Errorf("prefetched notes for %q:\n%s", q, got)
+		}
+	}
+	if got := ask("when is my dentist appointment"); !strings.Contains(got, "4:30") {
+		t.Fatalf("a question about notes should still prefetch: %q", got)
+	}
+}

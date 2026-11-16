@@ -27,6 +27,7 @@ func listTasks(d Deps) Tool {
 	}
 	return Tool{
 		Name: "list_tasks", Effect: Read, Egress: true,
+		Covers: []string{"task", "tasks", "todo", "todos", "to-do", "due", "overdue", "deadline", "deadlines", "reminder", "reminders", "remind"},
 		Description: "List the user's tasks grouped by when they're due (overdue, today, tomorrow, this week, next week, later, no date), each with its due date already worked out. " +
 			`'when' narrows it to a time: "overdue", "soon" or ` + spanHint + ".",
 		Params: `{"type":"object","properties":{` +
@@ -124,6 +125,19 @@ func taskReport(all []tasks.Task, span Span, text string, includeDone bool, limi
 			}
 			return b.String()
 		}
+		// Words that match nothing at all ("check that off"): the tasks
+		// themselves are the useful answer, so the model can pick one.
+		if span.Open() {
+			fmt.Fprintf(&b, "No task matches %q. All the user's tasks:\n", text)
+			for i, t := range all {
+				if i == limit {
+					fmt.Fprintf(&b, "…and %d more.\n", len(all)-limit)
+					break
+				}
+				b.WriteString(taskLine(t, now) + "\n")
+			}
+			return b.String()
+		}
 	}
 	if len(picked) == 0 {
 		fmt.Fprintf(&b, "No %s. ", strings.ToLower(scope[:1])+scope[1:])
@@ -132,6 +146,19 @@ func taskReport(all []tasks.Task, span Span, text string, includeDone bool, limi
 			fmt.Fprintf(&b, "; the next one due is %q, %s", next.Text, dueText(*next, now))
 		}
 		b.WriteString(".\n")
+		// Show the finished ones that fit, or "unmark the milk task" finds
+		// nothing: small models don't follow a hint to call again.
+		if !includeDone && done > 0 {
+			var finished []string
+			for _, t := range all {
+				if len(finished) < limit && t.Done && (text == "" || hasWords(t.Text, text)) && (span.Open() || t.DueAt != nil && span.Contains(time.UnixMilli(*t.DueAt))) {
+					finished = append(finished, taskLine(t, now))
+				}
+			}
+			if len(finished) > 0 {
+				b.WriteString("\nFinished tasks (normally hidden):\n" + strings.Join(finished, "\n") + "\n")
+			}
+		}
 		return b.String()
 	}
 	fmt.Fprintf(&b, "%s: %d of %d open task(s).\n", scope, countOpen(picked), open)
@@ -297,6 +324,7 @@ func getSchedule(d Deps) Tool {
 	}
 	return Tool{
 		Name: "get_schedule", Effect: Read, Egress: true,
+		Covers: []string{"schedule", "calendar", "agenda", "timetable"},
 		Description: "Get the user's calendar events, weekly routine and tasks due for a time (default: the next 7 days), grouped by day. " +
 			"'when' is " + spanHint + ".",
 		Params:   `{"type":"object","properties":{"when":{"type":"string","description":"the time to show, in words (e.g. \"today\", \"tomorrow\", \"Friday\", \"next week\"); default the next 7 days"}}}`,

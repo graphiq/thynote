@@ -103,6 +103,9 @@ func prefetchSearch(d Deps, search Tool) func(ctx context.Context, question stri
 // its result.
 func (r *Runner) prefetch(ctx context.Context, req Request, msgs *[]llm.Message, log *runLog, lim Limits, prov *provenance, out *Outcome) {
 	ctx = withBudget(ctx, lim.MaxToolOutput)
+	if r.belongsElsewhere(req.Prompt) {
+		return
+	}
 	for _, name := range r.order {
 		t := r.tools[name]
 		if t.Prefetch == nil {
@@ -130,4 +133,25 @@ func (r *Runner) prefetch(ctx context.Context, req Request, msgs *[]llm.Message,
 func withPrefetch(search Tool, d Deps) Tool {
 	search.Prefetch = prefetchSearch(d, search)
 	return search
+}
+
+// belongsElsewhere reports whether a question names what a tool without a
+// Prefetch is for ("what tasks are due soon": list_tasks). Notes found up
+// front would then be the wrong answer offered first: notes mentioning
+// "due" made small models answer with dates from notes instead of tasks.
+// Such questions are left to the model, as they were before prefetching.
+func (r *Runner) belongsElsewhere(question string) bool {
+	terms := textengine.Terms(question)
+	for _, name := range r.order {
+		t := r.tools[name]
+		if t.Prefetch != nil {
+			continue
+		}
+		for _, w := range t.Covers {
+			if textengine.Holds(terms, w) {
+				return true
+			}
+		}
+	}
+	return false
 }
