@@ -22,7 +22,7 @@
     "@tiptap/pm": "^3.33.1",
     "@tiptap/starter-kit": "^3.33.1",
     "@tiptap/suggestion": "^3.33.1",
-    "katex": "^0.16.47",
+    "katex": "^0.19.1",
     "lowlight": "^3.3.0",
     "markdown-it": "^14.3.3",
     "preact": "^10.24.0"
