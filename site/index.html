@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>thynote: the note app that happens to be intelligent</title>
+<meta name="description" content="A fast desktop note app that files notes by what you're doing, pulls tasks out of what you write, and searches by meaning. Private by default.">
+<meta name="theme-color" content="#fcfaf2">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/funnel-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/constable-cloud-study.webp" as="image" type="image/webp">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+
+<header class="nav wrap">
+  <a class="brand" href="#top" aria-label="thynote, top of page">
+    <img src="logo.svg" width="28" height="28" alt="">
+    <span>thynote</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#easy">Intuitive</a>
+    <a href="#light">Light</a>
+    <a href="#private">Private</a>
+    <a href="#questions">Questions</a>
+  </nav>
+  <a class="btn btn-sm" href="https://github.com/graphiq/thynote/releases/latest">Download</a>
+</header>
+
+<main id="top">
+
+<section class="hero wrap">
+  <h1>The note app that <span class="sel">happens to be intelligent.</span></h1>
+  <div class="cta">
+    <a class="btn" href="https://github.com/graphiq/thynote/releases/latest">
+      <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9M4 7.5 8 11.5 12 7.5M3 14h10"/></svg>
+      Download thynote
+    </a>
+    <a class="link" href="https://github.com/graphiq/thynote">Read the source</a>
+  </div>
+</section>
+
+<section class="wrap try" id="easy">
+  <div class="app stage fig" aria-hidden="true">
+    <div class="week">
+      <span class="blk">09:00<b>Linear Algebra</b></span>
+      <span class="blk now">11:00<b>Data Structures</b></span>
+      <span class="blk">14:00<b>Studio</b></span>
+    </div>
+    <div class="panes">
+      <ul class="tree">
+        <li class="fold" style="--tint:#8ea8dc">Linear Algebra</li>
+        <li class="leaf">Eigenvalues</li>
+        <li class="fold" style="--tint:#8fc29d">Studio</li>
+        <li class="leaf">Crit notes</li>
+        <li class="fold" style="--tint:#d6b07a">Data Structures</li>
+        <li class="leaf">Lecture 7</li>
+        <li class="leaf">Lab 3</li>
+        <li class="leaf new">Week 6</li>
+      </ul>
+      <div class="note">
+        <p class="title">Week 6</p>
+        <p class="ln t1">remember to <span class="found">email Okafor the draft friday 5pm</span></p>
+        <p class="ln t2"><i class="box"><svg viewBox="0 0 12 12"><path d="m2.5 6.5 2.5 2.5 4.5-5.5"/></svg></i>book the seminar room</p>
+        <p class="ln t3">todo: read chapter 4 tomorrow</p>
+        <p class="toast">Filed in Data Structures <u>Undo</u></p>
+      </div>
+      <div class="tasks">
+        <p class="k k1"><i class="box"></i>Email Okafor the draft<em class="tag tag-m">Fri 17:00</em></p>
+        <p class="k k2"><i class="box"><svg viewBox="0 0 12 12"><path d="m2.5 6.5 2.5 2.5 4.5-5.5"/></svg></i>Book the seminar room</p>
+        <p class="k k3"><i class="box"></i>Read chapter 4<em class="tag tag-m">Tomorrow</em></p>
+      </div>
+    </div>
+  </div>
+  <h2 class="cap">You write. It sorts itself out.</h2>
+</section>
+
+<section class="wrap light" id="light">
+  <ul class="less fig" aria-label="What thynote does without">
+    <li><s>An account</s></li>
+    <li><s>A server</s></li>
+    <li><s>Tracking</s></li>
+    <li><span class="sel">One file on your disk.</span></li>
+  </ul>
+  <h2 class="cap">Almost nothing to it.</h2>
+</section>
+
+<section class="wrap priv" id="private">
+  <svg class="guard fig" viewBox="0 0 440 170" role="img" aria-label="Your computer runs a local model. A switch decides whether anything goes to cloud models. It is off by default; switched on, your text flows to the cloud model you chose.">
+    <rect class="body" x="8" y="26" width="150" height="104" rx="14"/>
+    <path class="note" d="M26 50h70M26 66h104"/>
+    <rect class="chip" x="24" y="88" width="118" height="28" rx="8"/>
+    <text class="in" x="83" y="107">Local model</text>
+    <text x="83" y="158">Your computer</text>
+    <path class="link" d="M158 100H300"/>
+    <path class="flow" d="M158 100H300"/>
+    <path class="cloud" transform="translate(285 -72) scale(3)" d="M14 66a9 9 0 0 1 1-18a12 12 0 0 1 23-2a9 9 0 0 1 1 20Z"/>
+    <text x="365" y="158">Cloud models</text>
+    <text x="228" y="72">You decide</text>
+    <rect class="track" x="206" y="88" width="44" height="24" rx="12"/>
+    <circle class="knob" cx="218" cy="100" r="8"/>
+  </svg>
+  <h2 class="cap">Nothing leaves unless you let it.</h2>
+</section>
+
+<section class="wrap keys" id="keys">
+  <div class="combo fig" aria-hidden="true">
+    <kbd class="ctrl">Ctrl</kbd>
+    <span class="cycle"><kbd>K</kbd><kbd>N</kbd><kbd>J</kbd><kbd>F</kbd></span>
+    <span class="cycle says"><b>Find anything</b><b>New note</b><b>Assistant</b><b>Find in note</b></span>
+  </div>
+  <h2 class="cap">Everything is one shortcut away.</h2>
+  <p class="sr-only">Ctrl K finds anything, Ctrl N starts a note, Ctrl J opens the assistant, Ctrl F finds in the open note.</p>
+</section>
+
+<section class="wrap faq" id="questions">
+  <h2>Questions.</h2>
+  <div class="qa">
+    <details>
+      <summary>Does it work with no AI at all?</summary>
+      <p>Yes. Notes, folders, word search, tasks and due dates need no model.</p>
+    </details>
+    <details>
+      <summary>Which models can it use?</summary>
+      <p>Local ones through Ollama, or Gemini and Groq with your own key.</p>
+    </details>
+    <details>
+      <summary>Is there sync?</summary>
+      <p>Not yet. Encrypted backup and sync are planned.</p>
+    </details>
+  </div>
+</section>
+
+<section class="close">
+  <div class="wrap">
+    <h2 class="fig">Write it down.<br><span class="sel sel-ink">It knows where it goes.</span></h2>
+    <div class="cta">
+      <a class="btn" href="https://github.com/graphiq/thynote/releases/latest">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v9M4 7.5 8 11.5 12 7.5M3 14h10"/></svg>
+        Download thynote
+      </a>
+      <a class="link" href="https://github.com/graphiq/thynote">Read the source</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <a class="brand" href="#top"><img src="logo.svg" width="22" height="22" alt=""><span>thynote</span></a>
+  <a href="https://github.com/graphiq/thynote">GitHub</a>
+  <a href="https://github.com/graphiq/thynote/blob/main/docs/ARCHITECTURE.md">Architecture</a>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>
