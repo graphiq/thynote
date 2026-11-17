@@ -130,5 +130,49 @@
         "due": "2026-12-31"
       }
     ]
+  },
+  {
+    "name": "weekday of next week, possessive",
+    "now": "2026-11-17T21:00:00",
+    "text": "Remember to email that guy by next week's friday.",
+    "expect": [
+      {
+        "text": "Email that guy",
+        "due": "2026-11-27"
+      }
+    ]
+  },
+  {
+    "name": "weekday then next week",
+    "now": "2026-11-17T21:00:00",
+    "text": "[ ] submit the form friday next week",
+    "expect": [
+      {
+        "text": "Submit the form",
+        "due": "2026-11-27"
+      }
+    ]
+  },
+  {
+    "name": "next week on a short weekday",
+    "now": "2026-11-17T21:00:00",
+    "text": "[ ] book the room next week on tue",
+    "expect": [
+      {
+        "text": "Book the room",
+        "due": "2026-11-24"
+      }
+    ]
+  },
+  {
+    "name": "next week alone is still monday",
+    "now": "2026-11-17T21:00:00",
+    "text": "Remember to call the bank next week",
+    "expect": [
+      {
+        "text": "Call the bank",
+        "due": "2026-11-23"
+      }
+    ]
   }
 ]

@@ -79,7 +79,7 @@
     notes: ['Go backend', 'internal/notes', 'Notes and nested folders. A folder is its path, like School/Data Structures, so filing and the assistant need nothing special. Deleting is soft.',
       ['Announces every change, so search and tasks follow', 'The trash keeps a note for 30 days', 'The assistant reads notes as Markdown and writes them back exactly']],
     tasks: ['Go backend', 'internal/tasks', 'Finds tasks in what you write without any model: checkboxes, TODO, “remember to…”, and due dates written in words.',
-      ['Reads dates like “friday 3pm” or “end of next month”', 'Re-reads one note at a time and keeps what you ticked', 'Passes 13 of 13 extraction checks']],
+      ['Reads dates like “friday 3pm” or “end of next month”', 'Re-reads one note at a time and keeps what you ticked', 'Passes 17 of 17 extraction checks']],
     schedule: ['Go backend', 'internal/schedule', 'Weekly blocks plus imported calendars. Works out what you are doing right now, which decides where new notes are filed.',
       ['Handles repeats, excluded dates, moved events and time zones', 'Passes 5 of 5 calendar checks']],
     search: ['Go backend', 'internal/search', 'Hybrid search: words ranked by full-text search, meaning ranked by local embeddings, merged into one list.',

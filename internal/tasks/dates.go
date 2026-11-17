@@ -24,6 +24,10 @@ var (
 	reNumeric  = regexp.MustCompile(`\b(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b`)
 	reDayMonth = regexp.MustCompile(`\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\b`)
 	reMonthDay = regexp.MustCompile(`\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b`)
+	// A weekday tied to next week: "next week's friday", "friday next week",
+	// "next week on fri". Checked before reRelative, whose "next week" alone
+	// means Monday and would leave "'s friday" behind in the task.
+	reWeekOf   = regexp.MustCompile(`\b(?:next week(?:'s|’s|s)?\s+(?:on\s+)?(` + weekdayNames + `)|(` + weekdayNames + `)\s+(?:of\s+)?next week)\b`)
 	reRelative = regexp.MustCompile(`\b(day after tomorrow|tomorrow|tmrw|today|tonight|end of next week|end of next month|next week|end of (?:the |this )?week|end of (?:the |this )?month)\b`)
 	reInN      = regexp.MustCompile(`\bin (\d+|a|an|one|two|three|four|five) (day|days|week|weeks)\b`)
 	reWeekday  = regexp.MustCompile(`\b(?:(next|this)\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b`)
@@ -36,6 +40,9 @@ var (
 	// Words left dangling once the date is cut out: "essay is due ⟨date⟩" → "essay".
 	reConnector = regexp.MustCompile(`(?i)\s*\b(?:(?:is|are|was|were)\s+)?(?:by|on|due|until|before|at)\s*$`)
 )
+
+// weekdayNames: full names first, so "friday" isn't matched as "fri".
+const weekdayNames = `monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues|tue|wed|thurs|thur|thu|fri|sat|sun`
 
 var months = map[string]time.Month{
 	"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7,
@@ -87,6 +94,17 @@ func (p DateParser) findDay(s string, now time.Time, spans *[][2]int) (time.Time
 		d, _ := strconv.Atoi(s[m[6]:m[7]])
 		*spans = append(*spans, [2]int{m[0], m[1]})
 		return time.Date(y, time.Month(mo), d, 0, 0, 0, 0, loc), true
+	}
+	if m := reWeekOf.FindStringSubmatchIndex(s); m != nil {
+		name := ""
+		if m[2] >= 0 {
+			name = s[m[2]:m[3]]
+		} else {
+			name = s[m[4]:m[5]]
+		}
+		*spans = append(*spans, [2]int{m[0], m[1]})
+		monday := nextWeekday(today, time.Monday, false) // next week starts here
+		return monday.AddDate(0, 0, (int(weekdays[name])+6)%7), true
 	}
 	if m := reRelative.FindStringSubmatchIndex(s); m != nil {
 		*spans = append(*spans, [2]int{m[0], m[1]})
