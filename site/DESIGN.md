@@ -254,3 +254,12 @@ Rules:
 - Don't name engines, file formats or algorithms in headings or figure labels; that belongs in the docs.
 - Don't add demos, toggles or inputs. If it needs operating, it is not for this page.
 - Don't add a paragraph under a figure. If the figure needs explaining, redraw the figure.
+
+## Architecture page (`architecture.html`)
+
+The one page meant to be operated rather than watched. The landing page's "no demos, toggles or inputs" rule doesn't apply here; everything else does (paper and ink, rose as a fill, noir only for the app, no third-party anything). Styles in `arch.css`, figures drawn by `arch.js` from data at the top of each block. Every fact comes from `docs/ARCHITECTURE.md`; change both together.
+
+- **The map.** One SVG: the interface row in noir (it *is* the app), Go packages on paper, storage on `paper-2`, cloud on `rose-soft`, and a dashed `rule-strong` boundary for "Your computer". Wires are 1px orthogonal paths through the gaps between columns, so none crosses a card. Clicking a part fills it with rose, darkens its wires, and opens a noir drawer (bottom sheet under 860px) with what it does, its path, a few facts, and buttons for what it talks to. Esc closes it.
+- **Flows.** Six buttons, one at a time. A rose packet travels the wires edge by edge, the live wire marches in `rose-deep`, and visited parts stay lit. One plain sentence per step in the narration line. Esc or Stop ends it.
+- **Figures below**, each with one short heading under it: the assistant's loop (stepper, auto-advances while on screen), the approval gate (Local / Cloud switch), passages in a long journal (three questions), search fusion (two lists merging), the model lease (a timeline), and the measured numbers (before in `rule-strong`, after in ink, every chart also as a table).
+- With reduced motion, nothing travels or auto-advances; every figure shows its finished state and still responds to clicks.

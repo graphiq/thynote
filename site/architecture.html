@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How thynote works</title>
+<meta name="description" content="An interactive map of thynote's architecture: the interface, the Go backend, search, the assistant's tool loop, the approval gate, and where your notes go.">
+<meta name="theme-color" content="#fcfaf2">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/funnel-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="arch.css">
+</head>
+<body class="arch">
+
+<header class="nav wrap">
+  <a class="brand" href="index.html" aria-label="thynote home">
+    <img src="logo.svg" width="28" height="28" alt="">
+    <span>thynote</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#map">Map</a>
+    <a href="#loop">Assistant</a>
+    <a href="#gate">Approval</a>
+    <a href="#text">Long notes</a>
+    <a href="#numbers">Measured</a>
+  </nav>
+  <a class="btn btn-sm" data-download href="https://github.com/graphiq/thynote/releases/latest">Download</a>
+</header>
+
+<main id="top">
+
+<section class="wrap a-hero">
+  <h1>How thynote <span class="sel">works.</span></h1>
+  <p class="lede">One program on your computer: an interface, a Go backend that owns every note, and models you choose. Click any part of the map to see what it does and what it talks to. Play a flow to watch a request travel.</p>
+</section>
+
+<!-- ============ the map ============ -->
+<section class="wrap" id="map">
+  <div class="flows" role="toolbar" aria-label="Play a flow through the map">
+    <span class="flows-label">Play a flow</span>
+    <button type="button" data-flow="save">Saving a note</button>
+    <button type="button" data-flow="ask">Asking the assistant</button>
+    <button type="button" data-flow="find">Finding with Ctrl K</button>
+    <button type="button" data-flow="cloud">A cloud model asks first</button>
+    <button type="button" data-flow="file">Filing by schedule</button>
+    <button type="button" data-flow="lease">Keeping a model loaded</button>
+  </div>
+
+  <figure class="mapfig">
+    <div class="mapscroll">
+      <svg id="map-svg" viewBox="0 0 1190 760" role="group" aria-label="Architecture map. Each part is a button that opens its details."></svg>
+    </div>
+    <div class="narrate" aria-live="polite" hidden>
+      <span class="n-step"></span>
+      <p class="n-text"></p>
+      <button type="button" class="n-stop">Stop</button>
+    </div>
+    <aside class="drawer" id="drawer" aria-labelledby="d-title" hidden>
+      <button type="button" class="d-close" aria-label="Close details">
+        <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      </button>
+      <p class="d-kind"></p>
+      <h3 id="d-title"></h3>
+      <p class="d-path"></p>
+      <p class="d-what"></p>
+      <ul class="d-facts"></ul>
+      <p class="d-sub">Talks to</p>
+      <ul class="d-links"></ul>
+    </aside>
+    <p class="swipe">Scroll the map sideways to see all of it.</p>
+    <figcaption class="legend">
+      <span><i class="k k-ui"></i>The interface</span>
+      <span><i class="k k-go"></i>Go backend</span>
+      <span><i class="k k-out"></i>Leaves this computer</span>
+      <span><i class="k k-bound"></i>Your computer</span>
+    </figcaption>
+  </figure>
+  <h2 class="cap">Everything lives in one file on your disk.</h2>
+</section>
+
+<!-- ============ the assistant loop ============ -->
+<section class="wrap band" id="loop">
+  <div class="split">
+    <div class="loopfig fig">
+      <svg id="loop-svg" viewBox="0 0 560 400" role="img" aria-label="The assistant's loop: your message and the moment go to the model. If it asks for tools, the gate decides whether you approve, the tool runs and keeps an undo, and the result goes back to the model. If not, the reply is checked and shown. Every step goes to the journal."></svg>
+    </div>
+    <div class="loopside">
+      <ol class="stages" id="stages"></ol>
+      <p class="stage-text" id="stage-text" aria-live="polite"></p>
+    </div>
+  </div>
+  <h2 class="cap">The assistant is a loop with a leash.</h2>
+</section>
+
+<!-- ============ the gate ============ -->
+<section class="wrap band" id="gate">
+  <div class="gatefig">
+    <div class="seg" role="radiogroup" aria-label="Which model">
+      <button type="button" role="radio" aria-checked="true" data-where="local">Local model</button>
+      <button type="button" role="radio" aria-checked="false" data-where="cloud">Cloud model</button>
+    </div>
+    <table class="gate">
+      <thead><tr><th scope="col">What a tool does</th><th scope="col">What happens</th></tr></thead>
+      <tbody>
+        <tr data-local="runs" data-cloud="runs"><th scope="row">Reads, returns nothing from notes</th><td></td></tr>
+        <tr data-local="runs" data-cloud="ask" data-why="You see the exact text that would be sent before anything leaves."><th scope="row">Reads note text</th><td></td></tr>
+        <tr data-local="undo" data-cloud="undo"><th scope="row">Changes something</th><td></td></tr>
+        <tr data-local="ask" data-cloud="ask"><th scope="row">Can't be undone</th><td></td></tr>
+        <tr data-local="ask" data-cloud="ask" data-why="Text copied from a note into a new task or note asks first, so a note can't trick the assistant silently."><th scope="row">Creates from text a note wrote</th><td></td></tr>
+      </tbody>
+    </table>
+    <p class="gate-why" aria-live="polite"></p>
+  </div>
+  <h2 class="cap">Nothing leaves unless you see it first.</h2>
+</section>
+
+<!-- ============ long notes ============ -->
+<section class="wrap band" id="text">
+  <div class="textfig fig">
+    <div class="q-row" role="radiogroup" aria-label="Ask about a 30,000-character journal">
+      <span class="flows-label">Ask a long journal</span>
+      <button type="button" role="radio" aria-checked="true" data-q="0">when is the dentist?</button>
+      <button type="button" role="radio" aria-checked="false" data-q="1">what did we decide on the budget?</button>
+      <button type="button" role="radio" aria-checked="false" data-q="2">where did I park?</button>
+    </div>
+    <svg id="text-svg" viewBox="0 0 1100 230" role="img" aria-label="A 30,000-character journal cut into passages at sentence ends. The passages that match the question light up, each with an address that says where it is."></svg>
+    <div class="budget">
+      <p class="flows-label">How much a tool hands the model, by context window</p>
+      <div class="bars" id="budget"></div>
+    </div>
+  </div>
+  <h2 class="cap">A long note is read like a book, not swallowed whole.</h2>
+</section>
+
+<!-- ============ search ============ -->
+<section class="wrap band" id="search">
+  <div class="fusefig fig">
+    <div class="fcol"><p class="flows-label">By words</p><ol id="f-words"></ol></div>
+    <div class="fcol"><p class="flows-label">By meaning</p><ol id="f-meaning"></ol></div>
+    <div class="fcol merged"><p class="flows-label">What you see</p><ol id="f-merged"></ol></div>
+  </div>
+  <p class="note">Each list gives a note <code>1 / (60 + rank)</code>. A note both lists like rises to the top, so “dentist” finds the appointment written as “teeth cleaning Thursday”.</p>
+  <h2 class="cap">Search by what you meant, not just what you typed.</h2>
+</section>
+
+<!-- ============ lease ============ -->
+<section class="wrap band" id="lease">
+  <div class="leasefig fig">
+    <svg id="lease-svg" viewBox="0 0 1000 200" role="img" aria-label="A timeline. While thynote runs, it renews a 30-minute lease on the model every 10 minutes. When thynote crashes at minute 60, the renewals stop and Ollama frees the model at minute 80, within 30 minutes."></svg>
+  </div>
+  <h2 class="cap">A crash can't hold 5 GB of memory hostage.</h2>
+</section>
+
+<!-- ============ numbers ============ -->
+<section class="wrap band" id="numbers">
+  <div class="charts">
+    <figure class="chart">
+      <figcaption><b>Speed on a 6 GB laptop GPU</b><span class="legend-inline"><i class="k k-before"></i>Before <i class="k k-after"></i>After</span></figcaption>
+      <div class="rows" id="c-speed"></div>
+    </figure>
+    <figure class="chart">
+      <figcaption><b>Eval cases the fixes turned around</b><span class="legend-inline"><i class="k k-before"></i>Before <i class="k k-after"></i>After</span></figcaption>
+      <div class="rows" id="c-fixes"></div>
+    </figure>
+    <figure class="chart">
+      <figcaption><b>Models on the 33 agent evals</b></figcaption>
+      <div class="rows" id="c-models"></div>
+    </figure>
+  </div>
+  <details class="tables">
+    <summary>Show these as tables</summary>
+    <div id="tables"></div>
+  </details>
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+  <h2 class="cap">Every rule here was measured first.</h2>
+</section>
+
+<section class="close">
+  <div class="wrap">
+    <h2 class="fig">Read the rest in the source.<br><span class="sel sel-ink">It's all there.</span></h2>
+    <div class="cta">
+      <a class="btn" href="https://github.com/graphiq/thynote/blob/main/docs/ARCHITECTURE.md">Architecture notes</a>
+      <a class="link" href="https://github.com/graphiq/thynote">The repository</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap foot">
+  <a class="brand" href="index.html"><img src="logo.svg" width="22" height="22" alt=""><span>thynote</span></a>
+  <a href="https://github.com/graphiq/thynote">GitHub</a>
+  <a href="index.html">Home</a>
+</footer>
+
+<script src="site.js" defer></script>
+<script src="arch.js" defer></script>
+</body>
+</html>
