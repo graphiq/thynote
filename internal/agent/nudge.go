@@ -167,3 +167,35 @@ func promisedAction(reply string) bool {
 	}
 	return false
 }
+
+// A nudged reply is never shown, so a limit it stated ("I can't empty the
+// trash. Would you like me to list it?") must survive the retry: after
+// doing the lookup the model tends to answer only that, and the user never
+// hears the request itself can't be done. keepLimit carries the sentence
+// over when the final reply drops it.
+var (
+	statesLimit = regexp.MustCompile(`^\s*i\s+(?:can't|cannot|can not|am unable to|'m unable to|am not able to|'m not able to)\s+\S`)
+	saysLimit   = regexp.MustCompile(`(?i)\b(?:can't|cannot|can not|unable|not able|isn't possible|not possible)\b`)
+	sentence    = regexp.MustCompile(`[^.!?\n]+[.!?]?`)
+)
+
+// limitSentence returns the reply's first sentence saying what the
+// assistant can't do, or "". Not "I can't find / access your notes": those
+// are what the nudge exists to correct.
+func limitSentence(reply string) string {
+	for _, s := range sentence.FindAllString(reply, -1) {
+		r := strings.ToLower(strings.NewReplacer("’", "'", "‘", "'").Replace(s))
+		if !statesLimit.MatchString(r) || claimsMissing.MatchString(r) || slices.ContainsFunc(gaveUp, func(re *regexp.Regexp) bool { return re.MatchString(r) }) {
+			continue
+		}
+		return strings.TrimSpace(s)
+	}
+	return ""
+}
+
+func keepLimit(limit, reply string) string {
+	if limit == "" || saysLimit.MatchString(strings.NewReplacer("’", "'").Replace(reply)) {
+		return reply
+	}
+	return limit + " " + strings.TrimSpace(reply)
+}

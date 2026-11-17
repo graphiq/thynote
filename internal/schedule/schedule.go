@@ -71,6 +71,11 @@ type Service struct {
 
 func NewService(db *sql.DB) *Service { return &Service{db: db, now: time.Now} }
 
+// SetClock replaces the service's clock, for tests that import a calendar
+// with fixed dates: the import keeps only events from a day ago onward, so
+// against the real clock those tests break as their dates pass.
+func (s *Service) SetClock(now func() time.Time) { s.now = now }
+
 func (s *Service) List(ctx context.Context) ([]Block, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, title, weekday, start_min, end_min, folder, valid_from, valid_until

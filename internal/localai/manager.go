@@ -360,6 +360,28 @@ func (m *Manager) Preload(ctx context.Context, model string, numCtx int) (loaded
 	return true, llm.PostJSON(ctx, "ollama", m.url("/api/generate"), m.headers(), body, nil)
 }
 
+// KeepLoaded renews the keep-alive of each of these models that is loaded
+// right now (one not loaded stays unloaded: the user may have freed it).
+// numCtx must match the chat requests', or Ollama reloads the model.
+func (m *Manager) KeepLoaded(ctx context.Context, models []string, lease string, numCtx int) {
+	running, err := m.Running(ctx)
+	if err != nil {
+		return
+	}
+	for _, r := range running {
+		for _, name := range models {
+			if !sameModel(r.Name, name) {
+				continue
+			}
+			body := map[string]any{"model": r.Name, "keep_alive": lease}
+			if numCtx > 0 {
+				body["options"] = map[string]any{"num_ctx": numCtx}
+			}
+			llm.PostJSON(ctx, "ollama", m.url("/api/generate"), m.headers(), body, nil)
+		}
+	}
+}
+
 // Unload frees a model's memory now instead of waiting for keep-alive.
 func (m *Manager) Unload(ctx context.Context, name string) error {
 	return llm.PostJSON(ctx, "ollama", m.url("/api/generate"), m.headers(), map[string]any{"model": name, "keep_alive": 0}, nil)

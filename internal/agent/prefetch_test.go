@@ -137,3 +137,17 @@ func TestNoPrefetchForWeakMatches(t *testing.T) {
 		t.Fatalf("a rare lone word should still prefetch: %q", got)
 	}
 }
+
+// Questions about the trash belong to restore_note: notes that happen to
+// share a word with them ("right now") must not be offered as the trash.
+func TestNoPrefetchForTrashQuestions(t *testing.T) {
+	d, ns, _ := fullDeps(t)
+	ctx := context.Background()
+	ns.CreateFromText(ctx, "Journal", "Right now I'm reading, and right now it's raining.", "")
+	p := &scripted{locality: llm.Local, replies: []llm.Message{{Role: llm.RoleAssistant, Content: "ok"}}}
+	NewRunner(Toolset(d), nil, ApproverFunc(func(context.Context, ApprovalRequest) (Decision, error) { return AllowOnce, nil }), nil).
+		Run(ctx, Request{Provider: p, Model: "m", Prompt: "what's in my trash right now?", Limits: DefaultLimits()})
+	if got := sentSearch(p); got != "" {
+		t.Fatalf("prefetched notes for a trash question:\n%s", got)
+	}
+}

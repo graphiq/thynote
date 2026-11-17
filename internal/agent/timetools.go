@@ -503,8 +503,9 @@ func updateTask(d Deps) Tool {
 			`"due":{"type":"string","description":"new due date"},"delete":{"type":"boolean"}},"required":["id"]}`,
 		Describe: func(ctx context.Context, raw json.RawMessage) string {
 			a, _ := args[in](raw)
+			named(&a.ID, &a.Text)
 			label := "a task"
-			if t, err := findTask(ctx, d, a.ID); err == nil {
+			if t, _, err := taskToUpdate(ctx, d, a.ID, a.Delete); err == nil {
 				label = "“" + t.Text + "”"
 			}
 			switch {
@@ -522,18 +523,10 @@ func updateTask(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			t, err := findTask(ctx, d, a.ID)
-			matchedBy := ""
+			named(&a.ID, &a.Text)
+			t, matchedBy, err := taskToUpdate(ctx, d, a.ID, a.Delete)
 			if err != nil {
-				// The user's words ("I emailed the landlord") rather than the
-				// task's: when one task clearly matches them, that's the one. Not for deleting, which shouldn't rest on a guess;
-				// anything else here can be undone, and the reply names it.
-				all, _ := d.Tasks.List(ctx, true)
-				if m, ok := clearMatch(all, a.ID); ok && !a.Delete {
-					t, matchedBy = m, fmt.Sprintf(" (the task that best matches %q)", a.ID)
-				} else {
-					return Result{}, err
-				}
+				return Result{}, err
 			}
 			noteID, fp, extracted, _ := d.Tasks.Origin(ctx, t.ID)
 			if extracted && (a.Delete || a.Text != "" || a.Due != "") {
@@ -629,4 +622,36 @@ func setDone(ctx context.Context, d Deps, id, noteID, fp string, extracted, done
 		return err
 	}
 	return nil
+}
+
+// named repairs an update_task call with no id: models put the task's
+// description in "text" ({"text":"I emailed the landlord","done":true}).
+// Without an id nothing can be reworded, so the text names the task.
+func named(id, text *string) {
+	if strings.TrimSpace(*id) == "" && *text != "" {
+		*id, *text = *text, ""
+	}
+}
+
+// taskToUpdate is the task an update_task call means. Its id or exact
+// words first; else the task that clearly matches the model's words ("I
+// emailed the landlord"); else, when those share no word with any task
+// ("unmark"), the one that clearly matches the user's own message. Never a
+// guess for deleting: everything else can be undone, and the reply names
+// the task (matchedBy).
+func taskToUpdate(ctx context.Context, d Deps, ref string, deleting bool) (tasks.Task, string, error) {
+	t, err := findTask(ctx, d, ref)
+	if err == nil || deleting {
+		return t, "", err
+	}
+	all, _ := d.Tasks.List(ctx, true)
+	if m, ok := clearMatch(all, ref); ok {
+		return m, fmt.Sprintf(" (the task that best matches %q)", ref), nil
+	}
+	if rankTasks(all, ref) == nil {
+		if m, ok := clearMatch(all, userPrompt(ctx)); ok {
+			return m, " (the task that best matches the user's message)", nil
+		}
+	}
+	return tasks.Task{}, "", err
 }

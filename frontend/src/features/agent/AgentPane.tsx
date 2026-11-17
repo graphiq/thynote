@@ -94,7 +94,7 @@ function ModelBadge() {
   return (
     <div class="persona" ref={box}>
       <button class="persona-name" aria-expanded={open} aria-haspopup="dialog" title={`${ASSISTANT}'s brain`} onClick={() => setOpen(!open)}>
-        <Icon name="assistant" size={17} />
+        {/* No icon: the top bar's toggle, right beside it, already shows the assistant's. */}
         {ASSISTANT}
         <span class="persona-where">
           <Icon name={place === 'device' ? 'lock' : place === 'server' ? 'server' : 'cloud'} size={13} />

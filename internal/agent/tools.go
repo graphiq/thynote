@@ -28,7 +28,7 @@ type Deps struct {
 func Toolset(d Deps) []Tool {
 	return []Tool{
 		withPrefetch(searchNotes(d), d), readNote(d), listNotes(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
-		createNote(d), appendToNote(d), replaceInNote(d), rewriteNote(d), renameNote(d), moveNote(d), addTask(d), updateTask(d),
+		createNote(d), appendToNote(d), replaceInNote(d), rewriteNote(d), renameNote(d), moveNote(d), manageFolder(d), restoreNote(d), addTask(d), updateTask(d),
 		deleteNote(d),
 	}
 }
@@ -95,12 +95,15 @@ func searchNotes(d Deps) Tool {
 			// Each note shows the places in it that match (up to 3, with where
 			// they are), in an even share of the budget.
 			room := min(max((budgetOf(ctx)-500)/len(hits), 300), 1200)
+			var resultScripts []string // every script the found notes use
 			for _, h := range hits {
 				written := "" // which alphabets the note uses, so "the Arabic note" can be answered
 				places := []string{stripMarks(h.Snippet)}
 				long := ""
 				if n, err := d.Notes.Get(ctx, h.NoteID); err == nil {
-					written = strings.Join(notes.Scripts(n.Plain), ", ")
+					sc := notes.Scripts(n.Plain)
+					written = strings.Join(sc, ", ")
+					resultScripts = append(resultScripts, sc...)
 					if p := hitPassages(n, words, h, room); len(p) > 0 {
 						places = p
 					}
@@ -119,6 +122,7 @@ func searchNotes(d Deps) Tool {
 				fmt.Fprintf(&b, "(These are the best %d matches; there may be more. Raise limit, up to 20, to see others.)\n", a.Limit)
 			}
 			b.WriteString("(These are the matching passages of each note, not the whole note. If the answer isn't in one, call read_note with find=\"a few words\" to read around it.)\n")
+			b.WriteString(languageHint(ctx, resultScripts))
 			return Result{Output: b.String(), Refs: refs}, nil
 		},
 	}

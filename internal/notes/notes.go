@@ -55,6 +55,23 @@ type Service struct {
 
 	mu        sync.RWMutex
 	listeners []func(Change)
+	folderFns []func()
+}
+
+// OnFolders registers a listener for changes to folders themselves (made,
+// renamed, deleted), which change no note. The file tree follows them.
+func (s *Service) OnFolders(fn func()) {
+	s.mu.Lock()
+	s.folderFns = append(s.folderFns, fn)
+	s.mu.Unlock()
+}
+
+func (s *Service) foldersChanged() {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, fn := range s.folderFns {
+		fn()
+	}
 }
 
 func NewService(db *sql.DB) *Service {

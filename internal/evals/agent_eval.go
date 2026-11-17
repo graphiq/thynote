@@ -38,6 +38,7 @@ type agentCase struct {
 		Generate   *generated `json:"generate"`   // long content, made instead of written out
 		Copies     int        `json:"copies"`     // this many notes like it ({n} in the title and lines)
 		FactIn     int        `json:"factIn"`     // with copies: only copy n gets the fact
+		Deleted    bool       `json:"deleted"`    // in the trash
 	} `json:"notes"`
 	Tasks []struct {
 		Text      string `json:"text"`
@@ -189,6 +190,11 @@ func runAgentCase(ctx context.Context, p llm.Provider, model string, c agentCase
 				return Result{}, err
 			}
 			byTitle[sd.title] = created.ID
+			if n.Deleted {
+				if err := noteSvc.Delete(ctx, created.ID); err != nil {
+					return Result{}, err
+				}
+			}
 			if n.DaysAgo > 0 || n.MinutesAgo > 0 {
 				at := now.AddDate(0, 0, -n.DaysAgo).Add(-time.Duration(n.MinutesAgo) * time.Minute).UnixMilli()
 				if _, err := db.ExecContext(ctx, `UPDATE notes SET updated_at = ?, created_at = ? WHERE id = ?`, at, at, created.ID); err != nil {

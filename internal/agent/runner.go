@@ -172,6 +172,10 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 
 	ctx, cancel := context.WithTimeout(ctx, lim.Timeout)
 	defer cancel()
+	// Tools see which script the user wrote in, so results in another one
+	// can say which language to answer in (language.go).
+	ctx = withUserScript(ctx, mainScript(req.Prompt))
+	ctx = withUserPrompt(ctx, req.Prompt)
 
 	system := req.System
 	if system == "" {
@@ -211,7 +215,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	}
 
 	finish := func(status Status, reply, hint string) Outcome {
-		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripIDs(stripEcho(withoutNotice(reply)))), hint
+		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripCloser(stripIDs(stripEcho(withoutNotice(reply))))), hint
 		log.add(EvFinal, map[string]any{"status": status, "reply": out.Reply, "hint": hint, "actions": out.Actions})
 		log.finish(out)
 		out.Trace = log.events
@@ -233,7 +237,9 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 
 	var lastText string
 	nudged := false      // sent back once for answering without looking (nudge.go)
+	heldLimit := ""      // a limit the nudged reply stated, kept for the final one
 	claimNudged := false // sent back once for claiming a change no tool made
+	langNudged := false  // sent back once for answering in another language (language.go)
 	for out.Steps < lim.MaxSteps {
 		out.Steps++
 		observe(Event{RunID: log.id, Kind: "thinking", Text: "Thinking"})
@@ -279,6 +285,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		if len(resp.Message.ToolCalls) == 0 {
 			if nudge := nudgeFor(resp.Message.Content, lookedUp(req, msgs)); specs != nil && !nudged && out.Steps < lim.MaxSteps && nudge != "" {
 				nudged = true
+				heldLimit = limitSentence(resp.Message.Content)
 				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: nudge})
 				log.add(EvLimit, map[string]any{"limit": "nudge", "value": "answered without using its tools"})
 				continue
@@ -292,6 +299,13 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 					continue
 				}
 				reply += NotChangedNotice // never let a false "done" stand unmarked
+			}
+			reply = keepLimit(heldLimit, reply)
+			if script, wrong := wrongLanguage(req.Prompt, reply); wrong && !langNudged && out.Steps < lim.MaxSteps {
+				langNudged = true
+				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: languageMessage(script)})
+				log.add(EvLimit, map[string]any{"limit": "nudge", "value": "answered in another language than " + script})
+				continue
 			}
 			return finish(StatusDone, reply, hint)
 		}

@@ -34,9 +34,10 @@ import file from '@phosphor-icons/core/duotone/file-duotone.svg?raw';
 import smiley from '@phosphor-icons/core/duotone/smiley-duotone.svg?raw';
 import palette from '@phosphor-icons/core/duotone/palette-duotone.svg?raw';
 import eye from '@phosphor-icons/core/duotone/eye-duotone.svg?raw';
-import folder from '@phosphor-icons/core/duotone/folder-simple-duotone.svg?raw';
-import folderOpen from '@phosphor-icons/core/duotone/folder-open-duotone.svg?raw';
-import folderPlus from '@phosphor-icons/core/duotone/folder-plus-duotone.svg?raw';
+// Folders are our own, rounder than Phosphor's (ui/icons), in the same duotone style.
+import folder from './icons/folder-round.svg?raw';
+import folderOpen from './icons/folder-open-round.svg?raw';
+import folderPlus from './icons/folder-plus-round.svg?raw';
 import gear from '@phosphor-icons/core/duotone/gear-six-duotone.svg?raw';
 import lock from '@phosphor-icons/core/duotone/lock-simple-duotone.svg?raw';
 import note from '@phosphor-icons/core/duotone/note-duotone.svg?raw';

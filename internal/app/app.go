@@ -14,6 +14,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"thynote/internal/agent"
+	"thynote/internal/llm/ollama"
 	"thynote/internal/localai"
 	"thynote/internal/media"
 	"thynote/internal/notes"
@@ -91,6 +92,8 @@ func New(dbPath string) (*App, error) {
 	}), a.journal, a.approver, a.rec)
 
 	// Derived data follows note changes without the notes package knowing.
+	// Folder changes touch no note, but the file tree must follow them.
+	a.notes.OnFolders(func() { a.emit("notes:changed", "") })
 	a.notes.OnChange(func(c notes.Change) {
 		a.emit("notes:changed", c.NoteID) // the file tree follows edits made anywhere, the agent included
 		a.indexer.Enqueue(c.NoteID)
@@ -127,6 +130,37 @@ func (a *App) Startup(ctx context.Context) {
 		}
 		a.search.Warm() // first search of the session shouldn't wait on a cold model
 	}()
+	go a.keepModelsLoaded(ctx)
+}
+
+// keepModelsLoaded renews "until I quit" while thynote runs: the models it
+// uses get a short lease (ollama.ForeverLease) renewed every 10 minutes, so
+// they stay loaded for the session, and if thynote crashes they're freed
+// within the lease instead of held until Ollama restarts.
+func (a *App) keepModelsLoaded(ctx context.Context) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		cfg := a.config()
+		if cfg.KeepAlive != "forever" {
+			continue
+		}
+		var models []string
+		if cfg.ChatProvider == "ollama" {
+			models = append(models, cfg.ChatModel)
+		}
+		if cfg.SmartTasks == "local" || cfg.SelectionModel == "local" {
+			models = append(models, cfg.LocalModel)
+		}
+		if len(models) > 0 {
+			a.local.KeepLoaded(ctx, models, ollama.ForeverLease, cfg.LocalContext)
+		}
+	}
 }
 
 // Shutdown frees local model memory and stops anything thynote started,

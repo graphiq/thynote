@@ -97,9 +97,18 @@ Small models are bad at date arithmetic. Given "now" and a list of ISO dates, qw
 
 On the time and task evals (9 tuned cases and 6 held-out, two runs each, qwen3:8b), the tuned cases went from 1/9 to 7/9 and 9/9, and the held-out cases from 3/6 to 4/6 and 5/6. After the clear-match lookup, the task cases passed 2 of 2 runs.
 
-The system prompt lists what the assistant can't do in thynote: restore or empty the trash, rename or delete folders, change settings, or see images. This way it says so instead of improvising.
+The system prompt lists what the assistant can't do in thynote: empty the trash, change settings, or see images and attachments. This way it says so instead of improvising.
 
 For a local model, one model call may take as long as the whole request (90 s by default). Writing a rewritten note is one long tool call that streams nothing while it runs.
+
+### Folders, the trash, and how replies end
+
+- **`manage_folder`** renames a folder (a bare new name keeps it in place: "Math" → "School/Mathematics") or deletes it. Deleting never deletes notes: they move up to the parent, as in the tree. Both can be undone, and undoing a delete puts every note back in its old folder. A rename also updates the schedule's folder links. Folder changes touch no note, so the notes service has an `OnFolders` hook the app passes to the tree.
+- **`restore_note`** brings a note back from the trash by title, or lists the trash when no title is given. It declares the trash words (`Covers`: "trash", "deleted", "restore"…), so questions about the trash are never answered with notes found up front. Its listing ends with what it can't do: notes can't be deleted for good, and they leave the trash by themselves after `notes.TrashDays` (30) days.
+- **A limit survives the nudge.** A nudged reply is never shown. When it said what can't be done ("I can't empty the trash. Would you like me to list it?"), the model, after doing the lookup, tended to answer only the lookup. If the final reply says nothing about the limit, the runner puts that sentence back (`keepLimit`). "Empty my trash" went from 2/4 runs to 4/4.
+- **The user's language.** When a question is in a non-Latin script (Arabic, Chinese…) and the notes found are in another, search results end with "answer in Arabic". If the reply still comes back in the wrong script, the model is sent back once (`language.go`). Latin-script questions aren't checked, because scripts can't tell English from French. For the Arabic eval case, qwen3:8b went from failing every run to 3/3.
+- **Sign-offs are trimmed.** A trailing "Let me know if you need anything else!" or "Hope this helps." is removed from replies. A reply that is only a sign-off is left as it is.
+- **"How many tokens have I used?"** goes to `usage_report`, which the system prompt now names (0/3 before, 3/3 after).
 
 ### Long notes and lots of notes
 
@@ -205,7 +214,7 @@ In the UI, "Why? What was sent?" under each reply renders this log. The same eve
 
 ## Local model lifecycle
 
-Ollama frees an idle model by itself after its keep-alive (Settings: 1 min, 5 min, 30 min, or until thynote quits). What it doesn't handle is a server that thynote started, so `localai` owns that:
+Ollama frees an idle model by itself after its keep-alive (Settings: 1 min, 5 min, 30 min, or until thynote quits). "Until thynote quits" isn't Ollama's own forever, which outlives a crashed thynote and holds the model (about 5 GB for qwen3:8b) until Ollama restarts. Instead, each request asks for a 30-minute lease (`ollama.ForeverLease`), and the app renews it every 10 minutes for the models that are still loaded (`localai.Manager.KeepLoaded`). The model stays loaded for the session, and after a crash it's freed within 30 minutes. What Ollama doesn't handle is a server that thynote started, so `localai` owns that:
 
 | Situation | On startup / first use | On exit |
 |---|---|---|

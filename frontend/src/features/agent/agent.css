@@ -63,9 +63,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-  height: var(--bar);
+  height: var(--bar); /* the top bar's height, so the two rows line up */
   padding: 0 var(--s-2) 0 var(--s-3);
-  margin-top: 4px;
   --wails-draggable: drag;
 }
 .pane-head button {
@@ -88,7 +87,7 @@
   align-items: center;
   gap: 7px;
   height: 28px;
-  padding: 0 10px 0 8px;
+  padding: 0 10px;
   border-radius: var(--r-pill);
   font-size: var(--fs-md);
   font-weight: 750;

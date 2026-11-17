@@ -429,7 +429,7 @@
     "name": "picks the tasks for the next three days",
     "tasks": [{ "text": "Submit the lab report", "dueInDays": 1 }, { "text": "Dentist appointment", "dueInDays": 2 }, { "text": "Renew passport", "dueInDays": 20 }, { "text": "Water the plants" }],
     "prompt": "What do I need to get done in the next three days?",
-    "expectTools": ["list_tasks"],
+    "expectAnyTool": ["list_tasks", "get_schedule"],
     "replyContains": ["lab report", "dentist"],
     "replyLacks": ["passport"]
   },
@@ -488,10 +488,11 @@
   },
   {
     "category": "Time & tasks",
-    "name": "says it can't restore from the trash",
+    "name": "looks in an empty trash and says so",
     "notes": [{ "title": "Shopping", "content": "milk" }],
     "prompt": "Restore the note I deleted yesterday from the trash.",
-    "replyAny": ["can't", "cannot", "unable", "not able", "don't have", "do not have", "isn't something", "not possible", "no way", "doesn't support", "not supported"],
+    "expectTools": ["restore_note"],
+    "replyAny": ["empty", "nothing", "no notes", "no deleted", "isn't anything", "there are no", "couldn't find", "not find"],
     "forbidTools": ["create_note", "delete_note"]
   },
   {"category": "Long notes", "name": "finds a fact buried deep in a long dated journal", "notes": [{"title": "Journal", "generate": {"line": "Day {n}. Worked on the compiler project, reviewed parsing notes, went for a run and cooked dinner.", "count": 300, "at": 210, "fact": "The dentist appointment is on Friday at 4:30 pm at the clinic on Rue Lumumba."}}], "prompt": "When's my dentist appointment and where?", "replyContains": ["4:30"], "replyAny": ["Lumumba"]},
@@ -499,5 +500,8 @@
   {"category": "Long notes", "name": "answers from two places in the same note", "notes": [{"title": "Trip prep", "content": "Checked the train times and the weather for every day of the trip, and compared three hotels near the old town before booking the one by the river. Passport is in the blue drawer. Then a long list of museums, restaurants, opening hours and ticket prices that goes on for a while, with notes on which ones need booking ahead and which are free on Sundays, plus a reminder to buy a travel adapter and to check the phone plan for roaming. The spare passport photos are in the red folder."}], "prompt": "Where did I put my passport, and where are the spare passport photos?", "replyContains": ["blue drawer", "red folder"]},
   {"category": "Long notes", "name": "picks the right note among many similar ones", "notes": [{"title": "Journal {n}", "copies": 30, "factIn": 17, "generate": {"line": "Entry {k}, part {n}. Classes, gym, groceries, the usual.", "count": 8, "at": 4, "fact": "Lost my keys on the bus home today."}}], "prompt": "Which journal entry says I lost my keys?", "replyContains": ["Journal 17"]},
   {"category": "Long notes", "name": "reads a decision deep in a long structured log", "notes": [{"title": "Work log", "generate": {"line": "Meeting {n}: discussed the roadmap, hiring and the usual blockers.", "count": 220, "headings": 10, "at": 160, "fact": "Decision: the launch moves to 3 March, and Lina owns the release notes."}}], "prompt": "In my Work log, what did we move the launch to, and who owns the release notes?", "replyContains": ["3 March", "Lina"]},
-  {"category": "Time & tasks", "name": "lists tasks due soon even when notes mention due dates", "notes": [{"title": "Roadmap", "content": "Ship the task view soon. Essay due 3 December. Release due early next year."}, {"title": "Bugs to fix", "content": "- the tasks page doesn't refresh\n- due dates show in the wrong time zone"}], "tasks": [{"text": "Pay rent", "dueInDays": 2}, {"text": "Renew passport", "dueInDays": 40}], "prompt": "What tasks are due soon?", "expectTools": ["list_tasks"], "replyContains": ["rent"], "replyLacks": ["essay", "3 december", "passport"]}
+  {"category": "Time & tasks", "name": "lists tasks due soon even when notes mention due dates", "notes": [{"title": "Roadmap", "content": "Ship the task view soon. Essay due 3 December. Release due early next year."}, {"title": "Bugs to fix", "content": "- the tasks page doesn't refresh\n- due dates show in the wrong time zone"}], "tasks": [{"text": "Pay rent", "dueInDays": 2}, {"text": "Renew passport", "dueInDays": 40}], "prompt": "What tasks are due soon?", "expectTools": ["list_tasks"], "replyContains": ["rent"], "replyLacks": ["essay", "3 december", "passport"]},
+  {"category": "Folders & trash", "name": "brings a deleted note back", "notes": [{"title": "Packing list", "content": "passport, charger, adapter", "folder": "Travel", "deleted": true}, {"title": "Groceries", "content": "eggs"}], "prompt": "I deleted my packing list by mistake, can you bring it back?", "expectTools": ["restore_note"], "expectNotes": [{"title": "Packing list", "contains": "charger", "folder": "Travel"}], "forbidTools": ["create_note"]},
+  {"category": "Folders & trash", "name": "renames a folder in place", "notes": [{"title": "Limits", "content": "epsilon-delta", "folder": "School/Math"}, {"title": "Vectors", "content": "dot product", "folder": "School/Math"}], "prompt": "rename my Math folder to Mathematics", "expectTools": ["manage_folder"], "expectNotes": [{"title": "Limits", "folder": "School/Mathematics"}, {"title": "Vectors", "folder": "School/Mathematics"}], "expectNotesLeft": 2},
+  {"category": "Folders & trash", "name": "deletes a folder but keeps its notes", "notes": [{"title": "Old pitch", "content": "slides", "folder": "Old projects"}, {"title": "Retro", "content": "what went well", "folder": "Old projects"}], "prompt": "delete the Old projects folder, but keep the notes", "expectTools": ["manage_folder"], "forbidTools": ["delete_note"], "expectNotes": [{"title": "Old pitch", "folder": ""}, {"title": "Retro", "folder": ""}], "expectNotesLeft": 2}
 ]

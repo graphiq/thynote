@@ -56,10 +56,17 @@ func New(baseURL, keepAlive string, think bool) *Provider {
 	case "":
 		p.keepAlive = "5m"
 	case "forever":
-		p.keepAlive = -1
+		// "Until I quit" is a lease thynote keeps renewing while it runs
+		// (localai.Manager.KeepLoaded), not Ollama's own "forever": that one
+		// outlives a crashed thynote and holds the model until Ollama restarts.
+		p.keepAlive = ForeverLease
 	}
 	return p
 }
+
+// ForeverLease is how long each renewal of "until I quit" keeps a model
+// loaded; a crashed thynote frees it within this long.
+const ForeverLease = "30m"
 
 func (p *Provider) Profile() llm.Profile {
 	prof := llm.Profile{

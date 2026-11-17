@@ -205,6 +205,9 @@ func CalendarContext(ctx context.Context) (Summary, error) {
 	}
 	defer cleanup()
 	svc := schedule.NewService(db)
+	// The sample calendar has fixed dates: import it as of the weekend
+	// before them, so the cases don't expire as the real date moves on.
+	svc.SetClock(func() time.Time { return time.Date(2026, 11, 15, 12, 0, 0, 0, time.Local) })
 	if _, err := svc.ImportICS(ctx, strings.NewReader(sampleICS), "uni.ics"); err != nil {
 		return Summary{}, err
 	}

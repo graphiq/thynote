@@ -104,6 +104,9 @@ func (s *Service) CreateFolder(ctx context.Context, path string) error {
 		return errors.New("folder name can't be empty")
 	}
 	_, err := ensureFolder(ctx, s.db, s.now(), path)
+	if err == nil {
+		s.foldersChanged()
+	}
 	return err
 }
 
@@ -168,7 +171,11 @@ func (s *Service) RenameFolder(ctx context.Context, from, to string) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.foldersChanged()
+	return nil
 }
 
 // DeleteFolder removes a folder and its subfolders. Notes are never
@@ -191,7 +198,11 @@ func (s *Service) DeleteFolder(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.foldersChanged()
+	return nil
 }
 
 // SetFolderColor overrides a folder's automatic colour ("" goes back to automatic).

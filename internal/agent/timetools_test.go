@@ -318,3 +318,42 @@ func TestTaskReportEmptyAnswersPointSomewhere(t *testing.T) {
 		t.Fatal(out)
 	}
 }
+
+// {"text": ..., "done": true} with no id names the task; it doesn't reword it.
+func TestUpdateTaskTextWithoutID(t *testing.T) {
+	d, _, ts := fullDeps(t)
+	ctx := context.Background()
+	ts.Add(ctx, "Buy bread", nil, "", tasks.SourceManual)
+	ll, _ := ts.Add(ctx, "Email the landlord about the heater", nil, "", tasks.SourceManual)
+	if _, err := updateTask(d).Run(ctx, json.RawMessage(`{"text":"I emailed the landlord","done":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := findTask(ctx, d, ll.ID)
+	if !got.Done || got.Text != "Email the landlord about the heater" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// A reference that matches nothing ("unmark") falls back to the user's own
+// words, when one task plainly matches them.
+func TestUpdateTaskFallsBackToTheUsersWords(t *testing.T) {
+	d, _, ts := fullDeps(t)
+	ctx := withUserPrompt(context.Background(), "actually I didn't buy the milk yet, unmark it")
+	ts.Add(ctx, "Buy bread rolls", nil, "", tasks.SourceManual)
+	milk, _ := ts.Add(ctx, "Buy milk", nil, "", tasks.SourceManual)
+	ts.SetDone(ctx, milk.ID, true)
+	res, err := updateTask(d).Run(ctx, json.RawMessage(`{"id":"unmark","done":false}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := findTask(ctx, d, milk.ID); got.Done {
+		t.Fatalf("not reopened: %s", res.Output)
+	}
+	if !strings.Contains(res.Output, "best matches") {
+		t.Errorf("reply doesn't say it picked by the user's words: %s", res.Output)
+	}
+	// Never for deleting.
+	if _, err := updateTask(d).Run(ctx, json.RawMessage(`{"id":"zap","delete":true}`)); err == nil {
+		t.Fatal("deleted on a guess")
+	}
+}

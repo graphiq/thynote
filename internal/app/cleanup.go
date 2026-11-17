@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log"
+	"thynote/internal/notes"
 	"time"
 
 	"thynote/internal/media"
@@ -12,7 +13,7 @@ import (
 // Housekeeping policy. Deleted notes stay restorable for trashDays; logs
 // are kept long enough to explain any recent decision or trend.
 const (
-	trashDays      = 30
+	trashDays      = notes.TrashDays
 	logDays        = 180
 	mediaGrace     = time.Hour        // files this fresh are never swept
 	cleanupDelay   = 15 * time.Second // let startup work (indexer, Ollama) go first
