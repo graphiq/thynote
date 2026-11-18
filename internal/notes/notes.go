@@ -47,6 +47,10 @@ type Folder struct {
 type Change struct {
 	NoteID  string
 	Deleted bool
+	// Imported notes are new to thynote but not newly written: work meant
+	// for fresh writing (smarter task extraction, which may use a cloud
+	// model) skips them.
+	Imported bool
 }
 
 type Service struct {
@@ -117,6 +121,10 @@ func (s *Service) CreateFromText(ctx context.Context, title, text, folder string
 }
 
 func (s *Service) insert(ctx context.Context, title, body, folder, contextLabel string) (Note, error) {
+	return s.insertAs(ctx, title, body, folder, contextLabel, false)
+}
+
+func (s *Service) insertAs(ctx context.Context, title, body, folder, contextLabel string, imported bool) (Note, error) {
 	folderID, err := ensureFolder(ctx, s.db, s.now(), folder)
 	if err != nil {
 		return Note{}, err
@@ -129,7 +137,7 @@ func (s *Service) insert(ctx context.Context, title, body, folder, contextLabel 
 	if err != nil {
 		return Note{}, err
 	}
-	s.emit(Change{NoteID: id})
+	s.emit(Change{NoteID: id, Imported: imported})
 	return s.Get(ctx, id)
 }
 
@@ -140,6 +148,21 @@ func (s *Service) Get(ctx context.Context, id string) (Note, error) {
 // Save persists the editor state. It is a no-op when nothing changed so
 // redundant autosaves never touch the index.
 func (s *Service) Save(ctx context.Context, id, title, body string) (int64, error) {
+	return s.save(ctx, id, title, body, true)
+}
+
+// save writes the note; with version, the previous state is kept first
+// when it's due (versions.go).
+func (s *Service) save(ctx context.Context, id, title, body string, version bool) (int64, error) {
+	if version {
+		reason := reasonOf(ctx)
+		if reason == "" {
+			reason = ReasonEdit
+		}
+		if err := s.keepVersion(ctx, id, title, body, reason); err != nil {
+			return 0, err
+		}
+	}
 	now := s.now().UnixMilli()
 	res, err := s.db.ExecContext(ctx,
 		`UPDATE notes SET title = ?, body = ?, plain = ?, updated_at = ?

@@ -1,0 +1,90 @@
+.dialog.history {
+  width: min(860px, calc(100vw - 32px));
+  max-width: none;
+  padding: var(--s-5);
+}
+.history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--s-3);
+}
+.history-head h3 {
+  margin: 0;
+}
+.history-none {
+  margin: var(--s-4) 0 var(--s-2);
+}
+
+/* Versions on the left, the chosen one's text on the right. */
+.history-body {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--s-4);
+  height: min(60vh, 520px);
+}
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+}
+.history-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-md);
+  text-align: start;
+  transition: background var(--t-fast);
+}
+.history-item:hover {
+  background: var(--surface-1);
+}
+.history-item[aria-selected='true'] {
+  background: var(--surface-2);
+}
+.history-when {
+  color: var(--text);
+}
+.history-why {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.history-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.history-title {
+  margin: 0 0 var(--s-2);
+  font-weight: 650;
+}
+.history-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+@media (max-width: 700px) {
+  .history-body {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .history-list {
+    max-height: 30vh;
+  }
+  .history-text {
+    max-height: 40vh;
+  }
+}

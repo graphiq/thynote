@@ -714,3 +714,35 @@
 .find-btn:disabled {
   opacity: 0.35;
 }
+
+/* "Mentioned in": a quiet line under the note, only when something links here. */
+.backlinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-2);
+  margin: var(--s-6) 0 var(--s-5);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--fs-sm);
+  animation: fade var(--t-med) var(--ease);
+}
+.backlinks-label {
+  margin-inline-end: var(--s-1);
+  color: var(--text-4);
+}
+.backlink {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px var(--s-2);
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  transition: color var(--t-fast), background var(--t-fast);
+}
+.backlink:hover,
+.backlink:focus-visible {
+  color: var(--text);
+  background: var(--surface-1);
+}

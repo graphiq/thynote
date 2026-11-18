@@ -24,6 +24,7 @@ import (
 	"github.com/google/uuid"
 
 	"thynote/internal/llm"
+	"thynote/internal/notes"
 	"thynote/internal/telemetry"
 )
 
@@ -402,6 +403,9 @@ func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim L
 	var runErr error
 	ran := false
 	ctx = withBudget(ctx, lim.MaxToolOutput) // tools size their output to it
+	if t.Effect != Read {
+		ctx = notes.ByAssistant(ctx) // a note it changes is versioned first, so the edit can be undone later too
+	}
 	if t.Effect == Read {
 		res, runErr = t.Run(ctx, call.Args)
 		ran = true

@@ -214,6 +214,20 @@ export namespace app {
 		    return a;
 		}
 	}
+	export class DataStatus {
+	    restored: boolean;
+	    pending: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DataStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.restored = source["restored"];
+	        this.pending = source["pending"];
+	    }
+	}
 	export class FastStatus {
 	    startedByUs: boolean;
 	    saved: boolean;
@@ -540,6 +554,20 @@ export namespace notes {
 	        this.color = source["color"];
 	    }
 	}
+	export class Link {
+	    id: string;
+	    title: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Link(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	    }
+	}
 	export class Note {
 	    id: string;
 	    title: string;
@@ -604,6 +632,26 @@ export namespace notes {
 	        this.title = source["title"];
 	        this.folder = source["folder"];
 	        this.deletedAt = source["deletedAt"];
+	    }
+	}
+	export class Version {
+	    id: string;
+	    title: string;
+	    chars: number;
+	    reason: string;
+	    createdAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Version(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.chars = source["chars"];
+	        this.reason = source["reason"];
+	        this.createdAt = source["createdAt"];
 	    }
 	}
 
@@ -1147,6 +1195,45 @@ export namespace telemetry {
 	}
 	
 	
+
+}
+
+export namespace transfer {
+	
+	export class Exported {
+	    dir: string;
+	    notes: number;
+	    files: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Exported(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.notes = source["notes"];
+	        this.files = source["files"];
+	    }
+	}
+	export class Imported {
+	    folder: string;
+	    notes: number;
+	    files: number;
+	    skipped: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Imported(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.folder = source["folder"];
+	        this.notes = source["notes"];
+	        this.files = source["files"];
+	        this.skipped = source["skipped"];
+	    }
+	}
 
 }
 

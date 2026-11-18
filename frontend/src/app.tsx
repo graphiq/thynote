@@ -15,6 +15,7 @@ import { ScheduleView } from './features/schedule/ScheduleView';
 import { SettingsView } from './features/settings/SettingsView';
 import { TasksView } from './features/tasks/TasksView';
 import { TrashView } from './features/trash/TrashView';
+import { HistoryDialog } from './features/editor/History';
 import { TopBar } from './features/shell/TopBar';
 import { Sidebar } from './features/tree/Sidebar';
 import { ConfirmDialog, Toasts } from './ui/Feedback';
@@ -72,6 +73,7 @@ export function App() {
       {finderOpen.value && <Finder />}
       <Toasts />
       <ConfirmDialog />
+      <HistoryDialog />
       <MenuLayer />
       <PickerLayer />
     </div>

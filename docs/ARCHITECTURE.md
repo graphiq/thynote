@@ -38,6 +38,7 @@ Dependencies point one way: `app` → domain packages → `store`/`llm`. Domain 
 | `llm` | Provider-neutral types, error kinds with user-facing hints, and the `Profile` that spells out each provider's privacy tradeoffs. |
 | `agent` | The bounded tool loop: tools, approval gate, limits, undo, decision log. |
 | `media` | Files in notes. Stored content-addressed (sha256) in `media/` next to the database and served at `/media/<hash>.<ext>` by asset-server middleware, so uploads stream over HTTP instead of the JSON bridge, and video can seek. Names are validated, so a URL can't reach outside that folder. |
+| `transfer` | The user's data in and out: backups (one .zip, restorable), Markdown export, and import of Markdown folders such as an Obsidian vault. |
 | `localai` | Manages the Ollama runtime (on this computer, or reached on another one): start on demand, download with progress, show what's loaded in memory, unload, delete, and shut down cleanly. |
 | `telemetry` | Local-only metrics recorder (async, batched) and the usage/performance `Report`. |
 | `evals` | Deterministic and agent evals (see below). |
@@ -257,6 +258,28 @@ Each is optional and states its cost and data flow in Settings › Smart feature
 | Ask about a selection | `AgentAPI.AskSelection`: one `Runner.Run` with `NoTools` and a dedicated system prompt, so it's logged like any run. | assistant's model or the local one; about selection + 150 tokens per click | only the selection and the request |
 | Smarter task extraction | `smarttasks.Scanner`: 10 s after the last edit, sends only lines it has never read (hashes in `task_scans`) that the rules didn't already catch, capped at 40 lines / 6,000 chars. JSON answer, parsed into `suggested` tasks (dismissible; dismissed ones never return). The model names the line each task came from, and its hash is kept (`tasks.source_line`). When that line leaves the note, an open suggestion goes too, as the rules' tasks do; ticked ones stay. | off / local / assistant's model; per check usage recorded as `smarttasks.*` metrics and shown on the Usage screen | new lines of edited notes; cloud only if chosen, with a warning |
 
+## Your data
+
+Settings › Your data has four actions, each starting from a native file dialog (`DataAPI`, `internal/transfer`).
+
+- **Back up** writes one `.zip`: a consistent copy of the database made with `VACUUM INTO` (safe while the app runs), every media file, and a small manifest.
+- **Restore** checks that the file is a thynote backup, then unpacks it next to the database. A database in use can't be swapped safely, so the switch happens at the next launch (`ApplyPendingRestore`, before the database opens), and the app offers to restart. The replaced database is kept as `thynote.db.before-restore-<time>`, and media files are merged (they're content-addressed). Only the database and validly named media files are ever written from a backup.
+- **Export as Markdown** writes every note as a `.md` file in the same folders. The files a note shows are copied into `attachments/` and linked relatively, so the export opens as-is in Obsidian, VS Code or GitHub.
+- **Import Markdown** reads `.md`, `.markdown` and `.txt` files under a folder into a new top-level folder named after it, with the same subfolders. A leading `# heading` becomes the title. Images shown from disk (`![](pic.png)`, Obsidian's `![[pic.png]]`) are stored like dropped files. Hidden folders are skipped, nothing outside the chosen folder is read, and files over 5 MB are skipped. Imported notes skip smarter task extraction (`Change.Imported`), so an import never sends a vault to a model.
+
+### Version history
+
+Every write goes through `notes.Save`, so versions are kept there (`notes/versions.go`). Saves happen every 600 ms while typing, so a version isn't a save:
+- Before the first change after a 10-minute pause, the note as it was is kept (`ReasonEdit`).
+- Before every assistant edit, always (the runner marks write tools' context with `notes.ByAssistant`). Several edits in one request keep one version.
+- Before a restore, so a restore can be undone the same way.
+
+Each note keeps its newest 20 versions, deflate-compressed, and they're deleted with the note. Images aren't copied: a version holds only references to files in `media/`, so a version costs a few KB. The media sweep reads versions too (`EachBody`), so restoring an old version never shows a broken image. The ⋯ menu's "Version history" lists versions with why each was kept; picking one shows its text, and restoring flushes unsaved typing first.
+
+### Backlinks
+
+A note that @mentions another stores the target's id in a mention node. `notes.Backlinks` finds the live notes whose body holds that id, and the note page shows them as a quiet "Mentioned in" line under the note, only when there are any. It refreshes after a pause when other notes change.
+
 ## Housekeeping
 
 Once per launch, `app/cleanup.go` tidies up in the background. It never delays startup: the only work done right away is two quick queries, and the rest waits 15 s so the indexer and Ollama start first. It's capped at 2 minutes.
@@ -267,6 +290,7 @@ Once per launch, `app/cleanup.go` tidies up in the background. It never delays s
 | Media files | Removed when no note references them, deleted notes included. |
 | Unfinished uploads | Leftovers from a crash mid-upload are removed. |
 | Decision log, metrics | Kept for 180 days. |
+| Note versions | The newest 20 per note; deleted with the note. |
 
 Media safety:
 - **What counts as "in use" is decided at startup**, before you can edit anything. A file you remove during a session stays until the next launch, so undo always works.

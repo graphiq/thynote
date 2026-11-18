@@ -10,9 +10,8 @@ import (
 )
 
 // AssistantName is what the assistant is called (the frontend's
-// lib/assistant.ts uses the same). "Fluke": sometimes it nails it,
-// sometimes it's a fluke.
-const AssistantName = "Fluke"
+// lib/assistant.ts uses the same). "Decim": from the Latin for ten.
+const AssistantName = "Decim"
 
 // systemPrompt never changes between requests (no clock in it): models
 // reuse the work for an unchanged start of a prompt, and the tool

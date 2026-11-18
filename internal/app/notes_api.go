@@ -125,3 +125,25 @@ func (n *NotesAPI) SetIcon(id, icon string) error { return n.a.notes.SetIcon(n.a
 func (n *NotesAPI) SetFolderColor(path, color string) error {
 	return n.a.notes.SetFolderColor(n.a.ctx, path, color)
 }
+
+// Versions lists a note's kept versions, newest first.
+func (n *NotesAPI) Versions(id string) ([]notes.Version, error) {
+	return n.a.notes.Versions(n.a.ctx, id)
+}
+
+// VersionText is a version's text, for its read-only preview.
+func (n *NotesAPI) VersionText(id, versionID string) (string, error) {
+	v, err := n.a.notes.GetVersion(n.a.ctx, id, versionID)
+	return notes.PlainText(v.Body), err
+}
+
+// RestoreVersion puts a version back; the current state becomes a version
+// itself, so this can be undone the same way.
+func (n *NotesAPI) RestoreVersion(id, versionID string) error {
+	return n.a.notes.RestoreVersion(n.a.ctx, id, versionID)
+}
+
+// Backlinks lists the notes that @mention this one.
+func (n *NotesAPI) Backlinks(id string) ([]notes.Link, error) {
+	return n.a.notes.Backlinks(n.a.ctx, id)
+}

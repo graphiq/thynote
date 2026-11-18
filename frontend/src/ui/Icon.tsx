@@ -47,7 +47,7 @@ import server from '@phosphor-icons/core/duotone/hard-drives-duotone.svg?raw';
 import sidebar from '@phosphor-icons/core/duotone/sidebar-simple-duotone.svg?raw';
 import sliders from '@phosphor-icons/core/duotone/sliders-horizontal-duotone.svg?raw';
 import spark from '@phosphor-icons/core/duotone/sparkle-duotone.svg?raw';
-import assistant from '@phosphor-icons/core/duotone/chat-circle-dots-duotone.svg?raw'; // Fluke, the assistant
+import assistant from '@phosphor-icons/core/duotone/chat-circle-dots-duotone.svg?raw'; // Decim, the assistant
 import stop from '@phosphor-icons/core/duotone/stop-duotone.svg?raw';
 import trash from '@phosphor-icons/core/duotone/trash-duotone.svg?raw';
 import tray from '@phosphor-icons/core/duotone/tray-duotone.svg?raw';

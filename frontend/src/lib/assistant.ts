@@ -1,4 +1,4 @@
 // The assistant's name, in one place. (Its instructions use the same name:
 // internal/agent/prompt.go, AssistantName.)
-// "Fluke": sometimes it nails it, sometimes it's a fluke.
-export const ASSISTANT = 'Fluke';
+// "Decim": from the Latin for ten.
+export const ASSISTANT = 'Decim';

@@ -92,7 +92,7 @@ func TestStripEcho(t *testing.T) {
 }
 
 // The demo caught qwen keeping read_note's closing notice as the last line
-// of a note it rewrote. Nothing Fluke writes keeps it.
+// of a note it rewrote. Nothing the assistant writes keeps it.
 func TestNoticeNeverEndsUpInANote(t *testing.T) {
 	d, ns := folderDeps(t)
 	ctx := context.Background()

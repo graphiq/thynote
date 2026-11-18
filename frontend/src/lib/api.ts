@@ -9,9 +9,10 @@ import * as Settings from '../../wailsjs/go/app/SettingsAPI';
 import * as Insights from '../../wailsjs/go/app/InsightsAPI';
 import * as Local from '../../wailsjs/go/app/LocalAPI';
 import * as MediaFiles from '../../wailsjs/go/app/MediaAPI';
+import * as Data from '../../wailsjs/go/app/DataAPI';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 
-export { Notes, Search, Tasks, Schedule, Agent, Settings, Insights, Local, MediaFiles };
+export { Notes, Search, Tasks, Schedule, Agent, Settings, Insights, Local, MediaFiles, Data };
 export type {
   agent,
   app,

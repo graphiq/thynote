@@ -73,4 +73,5 @@ thynote eval [--provider ollama] [--model m] [--trace]  # deterministic evals, +
 | 4. Intelligence | Provider abstraction (Ollama, Gemini, Groq), agent loop, approval gate, limits, undo, decision log | done |
 | 5. Semantic search | Local embeddings, background indexer, hybrid ranking | done |
 | 6. Observability | Local metrics, report (UI, export, CLI), evals harness | done |
-| 7. Next | Streaming replies; calendar subscriptions by URL (auto-refresh); LLM-assisted task extraction as an opt-in agent tool; in-process embeddings (no Ollama needed); note links and backlinks; encrypted backup/sync | planned |
+| 7. Your data | Backup and restore, Markdown export and import, version history, backlinks, trash page | done |
+| 8. Next | Calendar subscriptions by URL (auto-refresh); in-process embeddings (no Ollama needed); encrypted sync | planned |

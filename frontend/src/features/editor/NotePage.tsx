@@ -5,6 +5,7 @@ import { NoteIcon } from '../../ui/NoteIcon';
 import { openIconPicker } from '../../ui/Pickers';
 import { Editor, editorInstance, focusBody } from './Editor';
 import { FindBar } from './FindBar';
+import { Backlinks } from './Backlinks';
 
 export function NotePage() {
   return (
@@ -13,6 +14,7 @@ export function NotePage() {
       <article class="note-column">
         <NoteHead />
         <Editor />
+        <Backlinks />
       </article>
     </div>
   );

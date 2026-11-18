@@ -8,6 +8,7 @@ import { agentOpen, finderOpen, go, view, type View } from '../../state/ui';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Ring } from '../../ui/Ring';
 import { NoteCrumbs } from './NoteCrumbs';
+import { historyOpen } from '../editor/History';
 import './shell.css';
 import { ASSISTANT } from '../../lib/assistant';
 
@@ -118,6 +119,7 @@ function More() {
           {item('calendar', 'Schedule & calendars', () => go('schedule'))}
           {item('cpu', 'Local models', () => go('models'))}
           {item('chart', 'Usage & performance', () => go('insights'))}
+          {view.value === 'note' && current.value && item('clock', 'Version history', () => (historyOpen.value = true))}
           {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteCurrent())}
         </div>
       )}

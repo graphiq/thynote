@@ -27,6 +27,7 @@ import (
 	"thynote/internal/store"
 	"thynote/internal/tasks"
 	"thynote/internal/telemetry"
+	"thynote/internal/transfer"
 )
 
 type App struct {
@@ -53,14 +54,21 @@ type App struct {
 	embedding atomic.Pointer[search.Embedding]
 	derive    chan string // note ids whose tasks need re-extraction
 	runs      sync.Map    // agent request id → context.CancelFunc
+	dbPath    string
+	restored  bool // a staged backup was swapped in at this launch
 }
 
 func New(dbPath string) (*App, error) {
+	// A restore staged last session takes over before the database opens.
+	restored, err := transfer.ApplyPendingRestore(dbPath)
+	if err != nil {
+		return nil, err
+	}
 	db, err := store.Open(dbPath)
 	if err != nil {
 		return nil, err
 	}
-	a := &App{db: db, secrets: secrets.Keyring{}, derive: make(chan string, 256)}
+	a := &App{db: db, secrets: secrets.Keyring{}, derive: make(chan string, 256), dbPath: dbPath, restored: restored}
 	if a.media, err = media.New(filepath.Join(filepath.Dir(dbPath), "media")); err != nil {
 		return nil, err
 	}
@@ -97,7 +105,7 @@ func New(dbPath string) (*App, error) {
 	a.notes.OnChange(func(c notes.Change) {
 		a.emit("notes:changed", c.NoteID) // the file tree follows edits made anywhere, the agent included
 		a.indexer.Enqueue(c.NoteID)
-		if !c.Deleted {
+		if !c.Deleted && !c.Imported {
 			a.queueSmartScan(c.NoteID) // waits for a pause; no-op when the feature is off
 		}
 		select {
@@ -201,7 +209,7 @@ func (a *App) config() settings.Settings {
 func (a *App) Bindings() []any {
 	return []any{
 		&NotesAPI{a}, &SearchAPI{a}, &TasksAPI{a}, &ScheduleAPI{a},
-		&AgentAPI{a}, &SettingsAPI{a}, &InsightsAPI{a}, &LocalAPI{a}, &MediaAPI{a},
+		&AgentAPI{a}, &SettingsAPI{a}, &InsightsAPI{a}, &LocalAPI{a}, &MediaAPI{a}, &DataAPI{a},
 	}
 }
 

@@ -20,9 +20,16 @@ func (s *Service) PurgeDeleted(ctx context.Context, before time.Time) (int64, er
 	return res.RowsAffected()
 }
 
-// EachBody streams every note body, deleted ones included (they can still
-// be restored, so whatever they reference must be kept).
+// EachBody streams every note body, deleted ones and kept versions included
+// (they can still be restored, so whatever they reference must be kept).
 func (s *Service) EachBody(ctx context.Context, fn func(body string)) error {
+	if err := s.eachNoteBody(ctx, fn); err != nil {
+		return err
+	}
+	return s.eachVersionBody(ctx, fn)
+}
+
+func (s *Service) eachNoteBody(ctx context.Context, fn func(body string)) error {
 	rows, err := s.db.QueryContext(ctx, `SELECT body FROM notes`)
 	if err != nil {
 		return err
