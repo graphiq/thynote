@@ -18,6 +18,29 @@
   color: var(--text);
 }
 
+.task-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 32px;
+  margin-top: var(--s-3);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-md);
+  color: var(--text-4);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.task-filter:focus-within,
+.task-filter:hover {
+  background: var(--surface-1);
+  color: var(--text-3);
+}
+.task-filter input {
+  flex: 1;
+  height: 100%;
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
 .tasks-empty {
   margin-top: var(--s-6);
 }

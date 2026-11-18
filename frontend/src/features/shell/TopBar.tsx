@@ -17,6 +17,7 @@ const viewNames: Partial<Record<View, string>> = {
   settings: 'Settings',
   insights: 'Usage',
   models: 'Local models',
+  trash: 'Trash',
 };
 
 /** Where you are on the left; what's happening and what you can do on the right. */

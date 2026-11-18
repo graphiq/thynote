@@ -1,6 +1,8 @@
 package app
 
 import (
+	"errors"
+
 	"thynote/internal/tasks"
 )
 
@@ -30,7 +32,20 @@ func (t *TasksAPI) Add(text string) (tasks.Task, error) {
 	return t.a.tasks.Add(t.a.ctx, text, nil, "", tasks.SourceManual)
 }
 
-func (t *TasksAPI) Delete(id string) error { return t.a.tasks.Delete(t.a.ctx, id) }
+// Delete removes a task you added (or a suggestion). A task found in a
+// note belongs to its line, and the next save would bring it back, so
+// those are refused: edit the note instead.
+func (t *TasksAPI) Delete(id string) error {
+	if _, _, extracted, err := t.a.tasks.Origin(t.a.ctx, id); err != nil {
+		return err
+	} else if extracted {
+		return errors.New("this task comes from a line in a note: remove the line to delete it")
+	}
+	return t.a.tasks.Delete(t.a.ctx, id)
+}
+
+// Reinsert puts back a task removed with Delete (the toast's Undo).
+func (t *TasksAPI) Reinsert(task tasks.Task) error { return t.a.tasks.Reinsert(t.a.ctx, task) }
 
 // Dismiss hides a task suggested by smarter extraction, for good.
 func (t *TasksAPI) Dismiss(id string) error {

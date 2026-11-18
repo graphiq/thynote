@@ -13,6 +13,10 @@ export function Delete(arg1:string):Promise<void>;
 
 export function DeleteFolder(arg1:string):Promise<void>;
 
+export function DeleteForever(arg1:string):Promise<void>;
+
+export function EmptyTrash():Promise<number>;
+
 export function Folders():Promise<Array<notes.Folder>>;
 
 export function Get(arg1:string):Promise<notes.Note>;
@@ -32,3 +36,9 @@ export function Save(arg1:string,arg2:string,arg3:string):Promise<number>;
 export function SetFolderColor(arg1:string,arg2:string):Promise<void>;
 
 export function SetIcon(arg1:string,arg2:string):Promise<void>;
+
+export function Trash():Promise<Array<notes.Trashed>>;
+
+export function TrashDays():Promise<number>;
+
+export function TrashedText(arg1:string):Promise<string>;

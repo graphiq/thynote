@@ -69,6 +69,26 @@ func (n *NotesAPI) Recent(limit int) ([]notes.Summary, error) {
 func (n *NotesAPI) Delete(id string) error  { return n.a.notes.Delete(n.a.ctx, id) }
 func (n *NotesAPI) Restore(id string) error { return n.a.notes.Restore(n.a.ctx, id) }
 
+// Trash lists deleted notes, most recently deleted first. They're removed
+// for good TrashDays after deletion.
+func (n *NotesAPI) Trash() ([]notes.Trashed, error) { return n.a.notes.Trash(n.a.ctx, 1000) }
+
+// TrashDays is how many days a deleted note stays in the trash.
+func (n *NotesAPI) TrashDays() int { return notes.TrashDays }
+
+// TrashedText is a deleted note's text, shown read-only so it can be
+// checked before it's restored.
+func (n *NotesAPI) TrashedText(id string) (string, error) {
+	note, err := n.a.notes.GetTrashed(n.a.ctx, id)
+	return note.Plain, err
+}
+
+// DeleteForever removes one note from the trash; it can't be undone.
+func (n *NotesAPI) DeleteForever(id string) error { return n.a.notes.DeleteForever(n.a.ctx, id) }
+
+// EmptyTrash removes every deleted note for good.
+func (n *NotesAPI) EmptyTrash() (int, error) { return n.a.notes.EmptyTrash(n.a.ctx) }
+
 func (n *NotesAPI) Move(id, folder string) error {
 	return n.a.notes.Move(n.a.ctx, id, folder)
 }

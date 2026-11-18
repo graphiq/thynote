@@ -159,7 +159,7 @@ func restoreNote(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
-			limits := fmt.Sprintf("(You can restore notes from the trash, but not delete them for good: notes leave the trash by themselves %d days after they were deleted.)\n", notes.TrashDays)
+			limits := fmt.Sprintf("(You can restore notes from the trash, but not delete them for good. The user can do that on the Trash page, at the bottom of the sidebar; otherwise notes leave the trash by themselves %d days after they were deleted.)\n", notes.TrashDays)
 			if len(trash) == 0 {
 				return Result{Output: "The trash is empty.\n" + limits}, nil
 			}

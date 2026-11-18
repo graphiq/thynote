@@ -71,3 +71,47 @@ func TestScanSendsOnlyNewLooseLinesAndRespectsDismissal(t *testing.T) {
 		t.Fatalf("dismissed task came back: %+v", list)
 	}
 }
+
+// A suggestion belongs to its line: deleting the line removes it, unless
+// it was already ticked off.
+func TestSuggestionLeavesWithItsLine(t *testing.T) {
+	db, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	ns, ts := notes.NewService(db), tasks.NewService(db, true)
+	n, _ := ns.CreateFromText(ctx, "Week", "", "")
+	s := New(db, ts)
+	p := &fake{reply: `{"tasks":[{"line":1,"text":"Call the plumber","due":""},{"line":2,"text":"Pay the rent","due":""}]}`}
+	plain := "gotta call the plumber before the weekend\nhave to pay the rent soon, it's overdue"
+	if res, err := s.Scan(ctx, p, "m", n.ID, plain); err != nil || res.Added != 2 {
+		t.Fatalf("scan: %+v %v", res, err)
+	}
+	list, _ := ts.List(ctx, true)
+	for _, x := range list {
+		if x.Text == "Pay the rent" {
+			ts.SetDone(ctx, x.ID, true)
+		}
+	}
+	// Both lines deleted: the open suggestion goes, the ticked one stays.
+	if err := ts.SyncNote(ctx, n.ID, "nothing here any more"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = ts.List(ctx, true)
+	if len(list) != 1 || list[0].Text != "Pay the rent" || !list[0].Done {
+		t.Fatalf("after deleting the lines: %+v", list)
+	}
+}
+
+// When the model doesn't say which line, the closest sent line is used.
+func TestSourceLineFallsBackToClosestLine(t *testing.T) {
+	lines := []string{"great lecture on heaps", "should email the lab about the RA position"}
+	if got := sourceLine(found{Text: "Email the lab about the RA job"}, lines); got != lines[1] {
+		t.Fatalf("%q", got)
+	}
+	if got := sourceLine(found{Line: 1, Text: "anything"}, lines); got != lines[0] {
+		t.Fatalf("%q", got)
+	}
+}

@@ -14,6 +14,7 @@ import { ModelsView } from './features/models/ModelsView';
 import { ScheduleView } from './features/schedule/ScheduleView';
 import { SettingsView } from './features/settings/SettingsView';
 import { TasksView } from './features/tasks/TasksView';
+import { TrashView } from './features/trash/TrashView';
 import { TopBar } from './features/shell/TopBar';
 import { Sidebar } from './features/tree/Sidebar';
 import { ConfirmDialog, Toasts } from './ui/Feedback';
@@ -91,6 +92,7 @@ function Stage() {
       {v === 'settings' && <SettingsView />}
       {v === 'insights' && <InsightsView />}
       {v === 'models' && <ModelsView />}
+      {v === 'trash' && <TrashView />}
     </>
   );
 }

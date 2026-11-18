@@ -128,6 +128,9 @@ func (s *Service) SyncNote(ctx context.Context, noteID, plain string) error {
 	if _, err := tx.ExecContext(ctx, q, keep...); err != nil {
 		return err
 	}
+	if _, err := s.dropOrphanedSuggestions(ctx, tx, noteID, plain); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
@@ -195,8 +198,10 @@ func (s *Service) Explicit(line string) bool {
 // AddSuggested stores a task proposed by smarter extraction. due is the
 // date phrase the model quoted ("next friday"), parsed like any other.
 // It never duplicates a task already in that note, and never brings back
-// one the user dismissed. It reports whether a task was added.
-func (s *Service) AddSuggested(ctx context.Context, noteID, text, due string) (bool, error) {
+// one the user dismissed. line is the note line it came from ("" if
+// unknown); the suggestion is removed when that line leaves the note.
+// It reports whether a task was added.
+func (s *Service) AddSuggested(ctx context.Context, noteID, text, due, line string) (bool, error) {
 	text = tidy(text)
 	if text == "" {
 		return false, nil
@@ -207,11 +212,15 @@ func (s *Service) AddSuggested(ctx context.Context, noteID, text, due string) (b
 	if w, _, found := s.extractor().Dates.Find(due, now); found && strings.TrimSpace(due) != "" {
 		dueAt, hasTime = w.At.UnixMilli(), w.HasTime
 	}
+	var source any
+	if strings.TrimSpace(line) != "" {
+		source = LineHash(line)
+	}
 	ms := now.UnixMilli()
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?) ON CONFLICT(note_id, fingerprint) DO NOTHING`,
-		uuid.Must(uuid.NewV7()).String(), noteID, fingerprint(text), text, dueAt, hasTime, SourceSuggested, ms, ms)
+		`INSERT INTO tasks (id, note_id, fingerprint, text, due_at, has_time, done, source, source_line, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?) ON CONFLICT(note_id, fingerprint) DO NOTHING`,
+		uuid.Must(uuid.NewV7()).String(), noteID, fingerprint(text), text, dueAt, hasTime, SourceSuggested, source, ms, ms)
 	if err != nil {
 		return false, err
 	}

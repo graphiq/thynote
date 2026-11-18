@@ -1,0 +1,75 @@
+.trash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.trash-none {
+  margin-top: var(--s-6);
+}
+
+.trash-list {
+  list-style: none;
+  margin: var(--s-5) 0 0;
+  padding: 0;
+}
+
+/* Title and where it was · Restore · delete forever. The note's text opens underneath. */
+.trash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px var(--s-2);
+  margin: 0 calc(-1 * var(--s-2));
+  border-radius: var(--r-md);
+  transition: background var(--t-fast);
+}
+.trash-row:hover,
+.trash-row[data-open='true'] {
+  background: var(--surface-1);
+}
+
+.trash-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 6px 0;
+  text-align: start;
+}
+.trash-title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.trash-meta {
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+
+.trash-danger {
+  color: var(--text-3);
+}
+.trash-danger:hover {
+  color: var(--danger);
+}
+
+.trash-preview {
+  grid-column: 1 / -1;
+  max-height: 320px;
+  overflow: auto;
+  margin: var(--s-1) 0 var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  animation: fade var(--t-med) var(--ease);
+}

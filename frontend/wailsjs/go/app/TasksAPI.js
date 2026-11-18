@@ -18,6 +18,10 @@ export function List(arg1) {
   return window['go']['app']['TasksAPI']['List'](arg1);
 }
 
+export function Reinsert(arg1) {
+  return window['go']['app']['TasksAPI']['Reinsert'](arg1);
+}
+
 export function SetDone(arg1, arg2) {
   return window['go']['app']['TasksAPI']['SetDone'](arg1, arg2);
 }

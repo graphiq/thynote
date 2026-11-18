@@ -208,6 +208,11 @@
   border-radius: var(--r-sm);
   color: var(--text-3);
 }
+.sidebar-foot .foot-count {
+  margin-inline-start: auto;
+  font-size: var(--fs-sm);
+  color: var(--text-4);
+}
 .sidebar-foot .quiet-btn:hover,
 .sidebar-foot .quiet-btn[aria-pressed='true'] {
   color: var(--text);

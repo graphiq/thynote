@@ -35,6 +35,7 @@ export function TasksView() {
   const [list, setList] = useState<tasks.Task[] | null>(null);
   const [showDone, setShowDone] = useState(false);
   const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState('');
 
   const load = () => Tasks.List(showDone).then((l) => setList(l ?? []));
   useEffect(() => {
@@ -42,8 +43,31 @@ export function TasksView() {
     return on('tasks:changed', () => void load());
   }, [showDone]);
 
-  const groups = useMemo(() => group(list ?? []), [list]);
-  const done = useMemo(() => (list ?? []).filter((t) => t.done), [list]);
+  // The filter narrows what's on screen: a task's text or its note's title.
+  const q = query.trim().toLowerCase();
+  const shown = useMemo(
+    () => (q ? (list ?? []).filter((t) => t.text.toLowerCase().includes(q) || (t.noteTitle ?? '').toLowerCase().includes(q)) : list ?? []),
+    [list, q],
+  );
+  const groups = useMemo(() => group(shown), [shown]);
+  const done = useMemo(() => shown.filter((t) => t.done), [shown]);
+
+  const remove = async (t: tasks.Task) => {
+    if (t.source === 'extracted') {
+      // It belongs to its line; deleting it here would only last until the next save.
+      void openNote(t.noteId);
+      toast('This task comes from a line in this note. Remove the line to delete it.');
+      return;
+    }
+    setList((l) => l!.filter((x) => x.id !== t.id)); // optimistic
+    try {
+      await Tasks.Delete(t.id);
+      toast(`Deleted “${t.text}”`, { action: { label: 'Undo', run: () => void Tasks.Reinsert(t).then(load).catch((e) => toast(message(e))) } });
+    } catch (e) {
+      toast(message(e));
+      void load();
+    }
+  };
 
   const toggle = async (t: tasks.Task) => {
     setList((l) => l!.map((x) => (x.id === t.id ? ({ ...x, done: !x.done } as tasks.Task) : x))); // optimistic
@@ -85,7 +109,26 @@ export function TasksView() {
           />
         </div>
 
-        {list && groups.length === 0 && !showDone && <p class="muted tasks-empty">Nothing to do. Nice.</p>}
+        {(list?.length ?? 0) > 0 && (
+          <label class="task-filter">
+            <Icon name="search" size={14} />
+            <input
+              placeholder="Filter tasks"
+              aria-label="Filter tasks by text or note"
+              dir="auto"
+              value={query}
+              onInput={(e) => setQuery(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query) {
+                  e.stopPropagation();
+                  setQuery('');
+                }
+              }}
+            />
+          </label>
+        )}
+
+        {list && groups.length === 0 && !showDone && <p class="muted tasks-empty">{q ? 'No tasks match.' : 'Nothing to do. Nice.'}</p>}
 
         {groups.map((g) => (
           <section key={g.name} class="task-group">
@@ -94,7 +137,7 @@ export function TasksView() {
             </h2>
             <ul class="task-list stagger">
               {g.items.map((t) => (
-                <TaskRow key={t.id} task={t} onToggle={toggle} urgent={g.name === 'Overdue'} />
+                <TaskRow key={t.id} task={t} onToggle={toggle} onRemove={remove} urgent={g.name === 'Overdue'} />
               ))}
             </ul>
           </section>
@@ -106,7 +149,7 @@ export function TasksView() {
         {showDone && done.length > 0 && (
           <ul class="task-list">
             {done.map((t) => (
-              <TaskRow key={t.id} task={t} onToggle={toggle} />
+              <TaskRow key={t.id} task={t} onToggle={toggle} onRemove={remove} />
             ))}
           </ul>
         )}
@@ -115,7 +158,9 @@ export function TasksView() {
   );
 }
 
-function TaskRow({ task: t, onToggle, urgent }: { task: tasks.Task; onToggle: (t: tasks.Task) => void; urgent?: boolean }) {
+type RowProps = { task: tasks.Task; onToggle: (t: tasks.Task) => void; onRemove: (t: tasks.Task) => void; urgent?: boolean };
+
+function TaskRow({ task: t, onToggle, onRemove, urgent }: RowProps) {
   return (
     <li class="task" data-done={t.done}>
       <button class="task-check" role="checkbox" aria-checked={t.done} onClick={() => onToggle(t)}>
@@ -135,9 +180,19 @@ function TaskRow({ task: t, onToggle, urgent }: { task: tasks.Task; onToggle: (t
           </button>
         )}
       </span>
-      {t.source === 'suggested' && !t.done && (
+      {/* One action per row: suggestions are dismissed (never suggested again), the rest deleted. */}
+      {t.source === 'suggested' && !t.done ? (
         <button class="task-dismiss" title="Not a task: dismiss" onClick={() => void dismiss(t)}>
           <Icon name="close" size={13} />
+        </button>
+      ) : (
+        <button
+          class="task-dismiss"
+          title={t.source === 'extracted' ? 'Comes from a line in a note: open it to remove the line' : 'Delete task'}
+          aria-label={`Delete “${t.text}”`}
+          onClick={() => onRemove(t)}
+        >
+          <Icon name="trash" size={13} />
         </button>
       )}
       {t.dueAt != null && (

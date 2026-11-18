@@ -588,6 +588,24 @@ export namespace notes {
 	        this.updatedAt = source["updatedAt"];
 	    }
 	}
+	export class Trashed {
+	    id: string;
+	    title: string;
+	    folder: string;
+	    deletedAt: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Trashed(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.folder = source["folder"];
+	        this.deletedAt = source["deletedAt"];
+	    }
+	}
 
 }
 

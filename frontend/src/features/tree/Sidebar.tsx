@@ -3,6 +3,7 @@ import { current, newNote } from '../../state/notes';
 import { collapseAll, reloadTree, sidebarOpen, tree, type FolderNode } from '../../state/tree';
 import { askAbout, clearSelection, selected } from '../../state/selection';
 import { go, view } from '../../state/ui';
+import { trash } from '../../state/trash';
 import { onEscape } from '../../lib/keys';
 import { usePresence } from '../../lib/presence';
 import { Icon } from '../../ui/Icon';
@@ -94,6 +95,14 @@ function Panel({ leaving }: { leaving: boolean }) {
       )}
 
       <div class="sidebar-foot">
+        {/* Only there when something is in it: an empty trash is nothing to visit. */}
+        {trash.value.length > 0 && (
+          <button class="quiet-btn" aria-pressed={view.value === 'trash'} onClick={() => go(view.value === 'trash' ? 'note' : 'trash')}>
+            <Icon name="trash" size={16} />
+            Trash
+            <span class="foot-count">{trash.value.length}</span>
+          </button>
+        )}
         <button class="quiet-btn" aria-pressed={view.value === 'settings'} onClick={() => go(view.value === 'settings' ? 'note' : 'settings')}>
           <Icon name="gear" size={16} />
           Settings

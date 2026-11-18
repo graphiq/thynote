@@ -11,6 +11,8 @@ export function Dismiss(arg1:string):Promise<void>;
 
 export function List(arg1:boolean):Promise<Array<tasks.Task>>;
 
+export function Reinsert(arg1:tasks.Task):Promise<void>;
+
 export function SetDone(arg1:string,arg2:boolean):Promise<void>;
 
 export function SmartStatus():Promise<app.SmartStatus>;

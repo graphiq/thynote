@@ -22,6 +22,14 @@ export function DeleteFolder(arg1) {
   return window['go']['app']['NotesAPI']['DeleteFolder'](arg1);
 }
 
+export function DeleteForever(arg1) {
+  return window['go']['app']['NotesAPI']['DeleteForever'](arg1);
+}
+
+export function EmptyTrash() {
+  return window['go']['app']['NotesAPI']['EmptyTrash']();
+}
+
 export function Folders() {
   return window['go']['app']['NotesAPI']['Folders']();
 }
@@ -60,4 +68,16 @@ export function SetFolderColor(arg1, arg2) {
 
 export function SetIcon(arg1, arg2) {
   return window['go']['app']['NotesAPI']['SetIcon'](arg1, arg2);
+}
+
+export function Trash() {
+  return window['go']['app']['NotesAPI']['Trash']();
+}
+
+export function TrashDays() {
+  return window['go']['app']['NotesAPI']['TrashDays']();
+}
+
+export function TrashedText(arg1) {
+  return window['go']['app']['NotesAPI']['TrashedText'](arg1);
 }
