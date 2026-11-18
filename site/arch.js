@@ -115,7 +115,7 @@
       ['Write-ahead logging, pure Go, no server', 'Migrations ship inside the app', 'Saving an unchanged note writes nothing']],
     keychain: ['On this computer', 'Windows Credential Manager, macOS Keychain, Secret Service', 'API keys and the optional server key live in the operating system\'s credential store, never in the database.', []],
     ollama: ['On this computer', null, 'Runs the models: qwen3:8b for the assistant, a small model for embeddings. Private by default: nothing leaves.',
-      ['qwen3:8b passed all 92 agent cases in its latest run', 'A 30-minute lease, renewed while thynote runs', 'The embedding model (about 0.3 GB) stays an hour after each use']],
+      ['qwen3:8b passed all 95 agent cases in its latest run', 'A 30-minute lease, renewed while thynote runs', 'The embedding model (about 0.3 GB) stays an hour after each use']],
     remote: ['Your other computer', null, 'Ollama on a machine you own: an IP, a name like my-pc, or an https address. Notes go to that machine only.',
       ['An optional server key is sent as a bearer token', 'Plain http over the internet gets a warning', 'Counts as local for approvals: you chose that machine']],
     cloud: ['Leaves this computer', null, 'Gemini, Groq, or any OpenAI-compatible provider, with your own key. Each one is opt-in.',

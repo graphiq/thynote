@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -450,6 +451,9 @@ func addTask(d Deps) Tool {
 	}
 	return Tool{
 		Name: "add_task", Effect: Write,
+		// The wording here is measured: small models are sensitive to the tool
+		// list (a clearer description cost the translate eval every run). What
+		// add_task can't do is said when it's misused, in Run.
 		Description: `Add a task. 'due' is optional: a date (2026-11-20, 2026-11-20T15:00) or words ("tomorrow", "friday 3pm", "in 3 days").`,
 		Params:      `{"type":"object","properties":{"text":{"type":"string"},"due":{"type":"string"},"note_id":{"type":"string"}},"required":["text"]}`,
 		Describe: func(_ context.Context, raw json.RawMessage) string {
@@ -464,6 +468,9 @@ func addTask(d Deps) Tool {
 			if err != nil {
 				return Result{}, err
 			}
+			if asksForNote(requestText(ctx)) {
+				return Result{}, errors.New(`no task was added: the user asked for this in the note. Call append_to_note with one line per item, like "- [ ] Cook the rice today"; those lines show on the Tasks page by themselves`)
+			}
 			due, err := parseDue(d, a.Due)
 			if err != nil {
 				return Result{}, err
@@ -477,7 +484,7 @@ func addTask(d Deps) Tool {
 				w = &tasks.When{At: time.UnixMilli(*t.DueAt), HasTime: t.HasTime}
 			}
 			return Result{
-				Output: fmt.Sprintf("Added task “%s”, %s. id=%s", t.Text, whenText(w), t.ID),
+				Output: fmt.Sprintf("Added task “%s”, %s, to the Tasks page. No note was changed. id=%s", t.Text, whenText(w), t.ID),
 				Undo:   func(ctx context.Context) error { return d.Tasks.Delete(ctx, t.ID) },
 			}, nil
 		},

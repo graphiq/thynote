@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"regexp"
 	"strings"
 	"time"
@@ -126,4 +127,37 @@ func calm(reply, source string) string {
 
 func endsSentence(c rune) bool {
 	return unicode.IsSpace(c) || strings.ContainsRune(`*_)]'”"`, c)
+}
+
+// Where the user wants something: "put the steps in this note as tasks"
+// means the note's text, and the Tasks page alone wouldn't do what they said.
+var inTheNote = regexp.MustCompile(`(?i)\b(?:in|into|inside|to)\s+(?:this|the|that|my)\s+(?:open\s+)?note\b`)
+
+var justAgreeing = regexp.MustCompile(`(?i)^\s*(?:yes|yep|yeah|yup|sure|ok|okay|please|go ahead|do it|sounds good)(?:\s+please)?[\s.!]*$`)
+
+func asksForNote(request string) bool { return inTheNote.MatchString(request) }
+
+// requestOf is what the user is asking for: a bare "yes" agrees to what they
+// asked just before.
+func requestOf(prompt string, history []llm.Message) string {
+	if !justAgreeing.MatchString(prompt) {
+		return prompt
+	}
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i].Role == llm.RoleUser {
+			return history[i].Content
+		}
+	}
+	return prompt
+}
+
+type requestKey struct{}
+
+func withRequestText(ctx context.Context, text string) context.Context {
+	return context.WithValue(ctx, requestKey{}, text)
+}
+
+func requestText(ctx context.Context) string {
+	s, _ := ctx.Value(requestKey{}).(string)
+	return s
 }

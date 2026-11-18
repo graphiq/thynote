@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -81,5 +82,65 @@ func TestChirpyOpenerIsCalmed(t *testing.T) {
 	p := &scripted{locality: llm.Local, replies: []llm.Message{{Role: llm.RoleAssistant, Content: "Paris is the capital of France! What can I assist you with?"}}}
 	if out := runOnce(p, "capital of France?"); out.Reply != "Paris is the capital of France." {
 		t.Fatalf("%q", out.Reply)
+	}
+}
+
+func TestClaimsNoteWrite(t *testing.T) {
+	for _, r := range []string{
+		`All your tasks have been added to your note "write something" and are due today.`,
+		"I put the steps in the note.",
+		"Saved into this note.",
+	} {
+		if !claimsNoteWrite(r) {
+			t.Errorf("missed: %q", r)
+		}
+	}
+	for _, r := range []string{
+		"The tasks are on the Tasks page. The note wasn't changed.",
+		"I added three tasks from your note to the Tasks page.",
+		"They were not added to your note.",
+		"Your note says to add eggs.",
+	} {
+		if claimsNoteWrite(r) {
+			t.Errorf("false alarm: %q", r)
+		}
+	}
+}
+
+// Tasks on the Tasks page can't be reported as written in the note.
+func TestReplyCannotClaimANoteItDidNotChange(t *testing.T) {
+	added := Tool{Name: "add_task", Effect: Write, Params: `{"type":"object","properties":{}}`,
+		Run: func(context.Context, json.RawMessage) (Result, error) { return Result{Output: "Added"}, nil }}
+	wrong := llm.Message{Role: llm.RoleAssistant, Content: "All your tasks have been added to your note."}
+	run := func(replies ...llm.Message) Outcome {
+		p := &scripted{locality: llm.Cloud, replies: append([]llm.Message{call("add_task")}, replies...)}
+		return NewRunner([]Tool{added}, nil, ApproverFunc(func(context.Context, ApprovalRequest) (Decision, error) { return AllowOnce, nil }), nil).
+			Run(context.Background(), Request{Provider: p, Model: "m", Prompt: "plan dinner", Limits: DefaultLimits()})
+	}
+	if out := run(wrong, llm.Message{Role: llm.RoleAssistant, Content: "They're on the Tasks page."}); out.Reply != "They're on the Tasks page." {
+		t.Fatalf("corrected: %q", out.Reply)
+	}
+	if out := run(wrong, wrong); !strings.Contains(out.Reply, "The note wasn't changed") {
+		t.Fatalf("still wrong, and unmarked: %q", out.Reply)
+	}
+}
+
+func TestRequestsForTheNote(t *testing.T) {
+	for _, r := range []string{"add the steps to this note as tasks", "put a checklist in my note", "write them into the open note"} {
+		if !asksForNote(r) {
+			t.Errorf("missed: %q", r)
+		}
+	}
+	for _, r := range []string{"Find my note about heaps and add a task to review it by Friday.", "add a task to buy milk", "add a task to review this note tomorrow"} {
+		if asksForNote(r) {
+			t.Errorf("false alarm: %q", r)
+		}
+	}
+	history := []llm.Message{{Role: llm.RoleUser, Content: "put the steps in this note"}, {Role: llm.RoleAssistant, Content: "Should I go ahead?"}}
+	if got := requestOf("yes", history); got != "put the steps in this note" {
+		t.Fatalf("a bare yes: %q", got)
+	}
+	if got := requestOf("add milk", history); got != "add milk" {
+		t.Fatalf("a new request: %q", got)
 	}
 }

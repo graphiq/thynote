@@ -177,6 +177,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	// can say which language to answer in (language.go).
 	ctx = withUserScript(ctx, mainScript(req.Prompt))
 	ctx = withUserPrompt(ctx, req.Prompt)
+	ctx = withRequestText(ctx, requestOf(req.Prompt, req.History))
 
 	system := req.System
 	if system == "" {
@@ -252,6 +253,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	heldLimit := ""       // a limit the nudged reply stated, kept for the final one
 	claimNudged := false  // sent back once for claiming a change no tool made
 	langNudged := false   // sent back once for answering in another language (language.go)
+	noteNudged := false   // sent back once for saying a note changed when none did
 	emptyRetried := false // asked again once after an empty reply
 	for out.Steps < lim.MaxSteps {
 		out.Steps++
@@ -324,6 +326,15 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 					continue
 				}
 				reply += NotChangedNotice // never let a false "done" stand unmarked
+			}
+			if specs != nil && len(out.Actions) > 0 && !wroteNote(out.Actions) && claimsNoteWrite(reply) {
+				if !noteNudged && out.Steps < lim.MaxSteps {
+					noteNudged = true
+					msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: noteClaimMessage})
+					log.add(EvLimit, map[string]any{"limit": "nudge", "value": "said a note changed when none did"})
+					continue
+				}
+				reply += NotInNoteNotice
 			}
 			reply = keepLimit(heldLimit, reply)
 			if script, wrong := wrongLanguage(req.Prompt, reply); wrong && !langNudged && out.Steps < lim.MaxSteps {

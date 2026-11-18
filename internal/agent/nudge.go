@@ -103,6 +103,37 @@ const claimMessage = "Nothing was changed: no tool ran. If the user asked for th
 // NotChangedNotice is appended when a reply still claims a change no tool made.
 const NotChangedNotice = "\n\n(Nothing was actually changed.)"
 
+// A reply can also name the wrong place: tasks went to the Tasks page, and
+// the reply says they're in the note, which is still empty.
+var putInNote = regexp.MustCompile(`\b(?:added|written|wrote|put|saved|inserted|appended|included)\b[^\n]{0,80}\b(?:to|in|into)\s+(?:(?:your|the|this|that|my|open)\s+)*note\b`)
+
+const noteClaimMessage = "No note was changed: what you added is on the Tasks page. Answer again and say plainly that it's on the Tasks page and the note wasn't changed."
+
+// NotInNoteNotice is appended when a reply still says so.
+const NotInNoteNotice = "\n\n(These are on the Tasks page. The note wasn't changed.)"
+
+// claimsNoteWrite: some sentence says something went into a note.
+func claimsNoteWrite(reply string) bool {
+	r := strings.ToLower(strings.NewReplacer("’", "'", "‘", "'").Replace(reply))
+	for _, s := range sentenceBreak.Split(r, -1) {
+		if putInNote.MatchString(s) && !strings.Contains(s, "n't") && !strings.Contains(s, " not ") {
+			return true
+		}
+	}
+	return false
+}
+
+// wroteNote: one of these actions really changed a note's text.
+func wroteNote(actions []Action) bool {
+	return slices.ContainsFunc(actions, func(a Action) bool {
+		switch a.Tool {
+		case "append_to_note", "replace_in_note", "rewrite_note", "create_note":
+			return true
+		}
+		return false
+	})
+}
+
 func claimsChange(reply string) bool {
 	r := strings.ToLower(strings.NewReplacer("’", "'", "‘", "'").Replace(reply))
 	for _, re := range claimed {
