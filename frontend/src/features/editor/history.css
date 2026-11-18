@@ -1,5 +1,16 @@
+/* A tall dialog: centred and fitted to the window, never cut off. The
+   shared scrim places dialogs 22% down, which suits short ones only. Sizes
+   are percentages of the scrim, not vh, which the app's CSS zoom distorts. */
+.scrim.scrim-fit {
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  padding: var(--s-4);
+}
 .dialog.history {
-  width: min(860px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  width: min(860px, 100%);
+  height: min(640px, 100%);
   max-width: none;
   padding: var(--s-5);
 }
@@ -18,10 +29,11 @@
 
 /* Versions on the left, the chosen one's text on the right. */
 .history-body {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
   gap: var(--s-4);
-  height: min(60vh, 520px);
 }
 .history-list {
   list-style: none;
@@ -76,15 +88,14 @@
   line-height: 1.6;
 }
 
+.history-preview .dialog-actions {
+  margin-top: var(--s-3);
+}
+
+/* Narrow: versions above, the text below; both scroll inside the dialog. */
 @media (max-width: 700px) {
   .history-body {
     grid-template-columns: 1fr;
-    height: auto;
-  }
-  .history-list {
-    max-height: 30vh;
-  }
-  .history-text {
-    max-height: 40vh;
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
   }
 }

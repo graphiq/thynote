@@ -82,7 +82,7 @@ export function HistoryDialog() {
   };
 
   return (
-    <div class="scrim" onClick={() => (historyOpen.value = false)}>
+    <div class="scrim scrim-fit" onClick={() => (historyOpen.value = false)}>
       <div ref={box} class="dialog history" role="dialog" aria-modal="true" aria-labelledby="history-title" onClick={(e) => e.stopPropagation()}>
         <div class="history-head">
           <h3 id="history-title">Version history</h3>
