@@ -1,6 +1,6 @@
 import { focusOnMount } from '../../lib/focus';
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { Schedule, message, type schedule } from '../../lib/api';
+import { Schedule, message, on, type schedule } from '../../lib/api';
 import { clock, day } from '../../lib/time';
 import { refreshContext } from '../../state/context';
 import { confirm, toast } from '../../state/feedback';
@@ -26,7 +26,10 @@ export function ScheduleView() {
     setEvents(e ?? []);
     setBlocks(b ?? []);
   };
-  useEffect(() => void load(), []);
+  useEffect(() => {
+    void load();
+    return on('schedule:changed', () => void load()); // edited on another computer
+  }, []);
 
   const importCalendar = async () => {
     try {

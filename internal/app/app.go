@@ -25,6 +25,7 @@ import (
 	"thynote/internal/settings"
 	"thynote/internal/smarttasks"
 	"thynote/internal/store"
+	"thynote/internal/syncer"
 	"thynote/internal/tasks"
 	"thynote/internal/telemetry"
 	"thynote/internal/transfer"
@@ -54,6 +55,7 @@ type App struct {
 	embedding atomic.Pointer[search.Embedding]
 	derive    chan string // note ids whose tasks need re-extraction
 	runs      sync.Map    // agent request id → context.CancelFunc
+	sync      *syncer.Engine
 	dbPath    string
 	restored  bool // a staged backup was swapped in at this launch
 }
@@ -81,7 +83,10 @@ func New(dbPath string) (*App, error) {
 	a.tasks = tasks.NewService(db, cfg.DayFirstDates)
 	// Every change to tasks, whoever makes it (the assistant and its undo
 	// included), refreshes an open task list.
-	a.tasks.OnChange(func(id string) { a.emit("tasks:changed", id) })
+	a.tasks.OnChange(func(id string) {
+		a.emit("tasks:changed", id)
+		a.kickSync()
+	})
 	a.scanner = smarttasks.New(db, a.tasks)
 	a.schedule = schedule.NewService(db)
 	a.setEmbedding(cfg)
@@ -101,19 +106,52 @@ func New(dbPath string) (*App, error) {
 
 	// Derived data follows note changes without the notes package knowing.
 	// Folder changes touch no note, but the file tree must follow them.
-	a.notes.OnFolders(func() { a.emit("notes:changed", "") })
+	a.notes.OnFolders(func() {
+		a.emit("notes:changed", "")
+		a.kickSync()
+	})
 	a.notes.OnChange(func(c notes.Change) {
 		a.emit("notes:changed", c.NoteID) // the file tree follows edits made anywhere, the agent included
 		a.indexer.Enqueue(c.NoteID)
-		if !c.Deleted && !c.Imported {
+		if !c.Deleted && !c.Imported && !c.Synced {
 			a.queueSmartScan(c.NoteID) // waits for a pause; no-op when the feature is off
 		}
+		if c.Synced {
+			return // its tasks are worked out when the whole batch has arrived
+		}
+		a.kickSync()
 		select {
 		case a.derive <- c.NoteID:
 		default: // queue full: the next save of that note catches up
 		}
 	})
+	a.sync, err = syncer.New(context.Background(), syncer.Config{
+		DB: db, Notes: a.notes, Media: a.media, Secrets: a.secrets, DBPath: dbPath, Restored: restored,
+		OnStatus: func(s syncer.Status) { a.emit("sync:status", s) },
+		OnApplied: func(ids []string, tasks, schedule bool) {
+			for _, id := range ids {
+				if _, plain, err := a.notes.Plain(context.Background(), id); err == nil {
+					a.tasks.SyncNote(context.Background(), id, plain)
+				}
+			}
+			if tasks {
+				a.emit("tasks:changed", "")
+			}
+			if schedule {
+				a.emit("schedule:changed", "")
+			}
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
 	return a, nil
+}
+
+func (a *App) kickSync() {
+	if a.sync != nil {
+		a.sync.Kick()
+	}
 }
 
 // Startup is called by Wails once the window exists.
@@ -139,6 +177,9 @@ func (a *App) Startup(ctx context.Context) {
 		a.search.Warm() // first search of the session shouldn't wait on a cold model
 	}()
 	go a.keepModelsLoaded(ctx)
+	if err := a.sync.Start(ctx); err != nil {
+		a.rec.Record("sync.start_failed", 1, nil)
+	}
 }
 
 // keepModelsLoaded renews "until I quit" while thynote runs: the models it
@@ -185,6 +226,7 @@ func (a *App) Shutdown(context.Context) {
 		ours = append(ours, cfg.EmbedModel)
 	}
 	a.local.Shutdown(ctx, ours)
+	a.sync.Stop()
 	a.rec.Close()
 	a.db.Close()
 }
@@ -209,7 +251,7 @@ func (a *App) config() settings.Settings {
 func (a *App) Bindings() []any {
 	return []any{
 		&NotesAPI{a}, &SearchAPI{a}, &TasksAPI{a}, &ScheduleAPI{a},
-		&AgentAPI{a}, &SettingsAPI{a}, &InsightsAPI{a}, &LocalAPI{a}, &MediaAPI{a}, &DataAPI{a},
+		&AgentAPI{a}, &SettingsAPI{a}, &InsightsAPI{a}, &LocalAPI{a}, &MediaAPI{a}, &DataAPI{a}, &SyncAPI{a},
 	}
 }
 

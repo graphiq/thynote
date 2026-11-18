@@ -53,7 +53,9 @@
     db:        { x: C[1], y: 580, w: 276, kind: 'store', t: 'thynote.db', s: 'one SQLite file: everything' },
     keychain:  { x: C[3], y: 580, kind: 'store', t: 'OS keychain', s: 'API keys' },
     ollama:    { x: C[4], y: 580, w: 276, kind: 'store', t: 'Ollama', s: 'models on this computer' },
-    transfer:  { x: C[1], y: 664, w: 420, h: 44, t: 'Your data', s: 'backup, restore, export, import' },
+    transfer:  { x: C[1], y: 664, w: 204, h: 44, t: 'Your data', s: 'backup, export' },
+    syncer:    { x: 404, y: 664, w: 204, h: 44, t: 'Sync', s: 'your own computers' },
+    others:    { x: 950, y: 664, w: 220, h: 44, t: 'Your other computers', s: '' },
     remote:    { x: 950, y: 440, w: 220, t: 'Your server', s: 'Ollama on a computer you own' },
     cloud:     { x: 950, y: 580, w: 220, kind: 'out', t: 'Cloud models', s: 'Gemini, Groq, OpenAI-compatible' },
   };
@@ -103,6 +105,10 @@
       ['Retries rate limits and server errors up to 2 times', 'Tool output is sized to the model: 3,500 to 12,000 characters', 'Only the providers package knows which providers exist']],
     transfer: ['Go backend', 'internal/transfer', 'Your notes never get stuck here. Back up everything to one file, restore it on another computer, or move notes in and out as plain Markdown.',
       ['A backup is a safe copy, made while the app keeps running', 'Restoring keeps your current data beside the backup', 'Export opens as-is in Obsidian or VS Code', 'Import reads a folder of Markdown, images included']],
+    syncer: ['Go backend', 'internal/syncer', 'Keeps your own computers the same, directly over your network or with a USB drive. No account, and no server in between.',
+      ['Pair once with a short code that never travels', 'Encrypted end to end; only computers you paired can read anything', 'Edited on both? The newest edit wins, and the other stays in version history', 'A USB drive holds only sealed files']],
+    others: ['Your other computers', null, 'The computers you paired. Each keeps its own full copy of your notes, so everything still works with no connection at all.',
+      ['Each has its own keys', 'Remove one and it can’t sync again']],
     mediadir: ['On disk', 'media/ next to the database', 'The files you drop into notes, named by the hash of their contents, so the same file is stored once.',
       ['Adding the same file again refreshes it instead of copying it']],
     db: ['On disk', '%AppData%\\thynote\\thynote.db on Windows', 'Everything in one SQLite file: notes, folders, tasks, the schedule, the search index and the decision log.',
@@ -158,6 +164,9 @@
     ['app-transfer', 'app', 'transfer', 'M44 262H18V686H188'],
     ['transfer-db', 'transfer', 'db', 'M326 664V640'],
     ['transfer-mediadir', 'transfer', 'mediadir', 'M188 676H110V640'],
+    ['app-syncer', 'app', 'syncer', 'M44 266H16V716H506V708'],
+    ['syncer-db', 'syncer', 'db', 'M430 664V640'],
+    ['syncer-others', 'syncer', 'others', 'M608 686H950'],
   ];
 
   // Flows: a packet travels edge by edge ('-' runs an edge backwards), or
@@ -242,6 +251,14 @@
       ['bridge-app', 'Restoring goes back to Go.'],
       ['app-notes', 'What’s there now becomes a version too, so a restore can be undone.'],
       ['notes-db', 'The old text is back.'],
+    ],
+    sync: [
+      ['@notes', 'You edit a note on your laptop.'],
+      ['app-syncer', 'A few seconds later, sync notices.'],
+      ['syncer-db', 'It works out what changed since your computers last met.'],
+      ['syncer-others', 'Over an encrypted connection, only to computers you paired.'],
+      ['-syncer-others', 'Whatever the other computer changed comes back the same way.'],
+      ['@syncer', 'Edited on both? The newest edit wins, and the other stays in version history.'],
     ],
     backup: [
       ['settings-bridge', 'In Settings, you press Back up now.'],

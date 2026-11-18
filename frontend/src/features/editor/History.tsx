@@ -20,6 +20,8 @@ const why: Record<string, string> = {
   edit: 'Before you edited it',
   assistant: `Before ${ASSISTANT} changed it`,
   restore: 'Before a restore',
+  sync: 'Before another computer changed it',
+  conflict: 'Edited on two computers: the other edit won',
 };
 
 function when(ms: number): string {

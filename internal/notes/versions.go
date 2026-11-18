@@ -27,6 +27,8 @@ const (
 	ReasonEdit      = "edit"      // before you started editing again
 	ReasonAssistant = "assistant" // before the assistant changed the note
 	ReasonRestore   = "restore"   // before an older version was restored
+	ReasonSync      = "sync"      // before another computer's edit replaced it
+	ReasonConflict  = "conflict"  // edited on two computers; the other edit won
 )
 
 // Version is one kept state of a note. Body is filled only by GetVersion.
@@ -55,6 +57,12 @@ func reasonOf(ctx context.Context) string {
 // keepVersion is called by Save before it writes title and body. It keeps
 // the note as stored now when a version is due and the content changes.
 func (s *Service) keepVersion(ctx context.Context, id, title, body, reason string) error {
+	if _, arrived := s.justSynced.LoadAndDelete(id); arrived {
+		// An open editor may be saving text older than what just arrived.
+		if old, err := s.Get(ctx, id); err == nil && (old.Title != title || old.Body != body) {
+			return s.insertVersion(ctx, id, old, ReasonSync, s.now())
+		}
+	}
 	var lastAt int64
 	var lastReason string
 	err := s.db.QueryRowContext(ctx,

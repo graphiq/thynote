@@ -51,11 +51,16 @@ type Change struct {
 	// for fresh writing (smarter task extraction, which may use a cloud
 	// model) skips them.
 	Imported bool
+	// Synced notes came from another of the user's computers, which already
+	// did that work.
+	Synced bool
 }
 
 type Service struct {
 	db  *sql.DB
 	now func() time.Time
+
+	justSynced sync.Map // note id → text just arrived from another computer
 
 	mu        sync.RWMutex
 	listeners []func(Change)

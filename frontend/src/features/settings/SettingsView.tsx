@@ -8,6 +8,7 @@ import { Appearance } from './Appearance';
 import { OllamaServer } from './OllamaServer';
 import { ProviderRow } from './ProviderRow';
 import { SmartFeatures } from './SmartFeatures';
+import { SyncSettings } from './SyncSettings';
 import { YourData } from './YourData';
 import './settings.css';
 
@@ -141,6 +142,9 @@ export function SettingsView() {
 
         <h2>Appearance</h2>
         <Appearance />
+
+        <h2>Sync</h2>
+        <SyncSettings />
 
         <h2>Your data</h2>
         <YourData />

@@ -38,6 +38,7 @@ Dependencies point one way: `app` → domain packages → `store`/`llm`. Domain 
 | `llm` | Provider-neutral types, error kinds with user-facing hints, and the `Profile` that spells out each provider's privacy tradeoffs. |
 | `agent` | The bounded tool loop: tools, approval gate, limits, undo, decision log. |
 | `media` | Files in notes. Stored content-addressed (sha256) in `media/` next to the database and served at `/media/<hash>.<ext>` by asset-server middleware, so uploads stream over HTTP instead of the JSON bridge, and video can seek. Names are validated, so a URL can't reach outside that folder. |
+| `syncer` | Keeps a user's own computers in step, directly over the local network or through a USB drive. No account, no server. |
 | `transfer` | The user's data in and out: backups (one .zip, restorable), Markdown export, and import of Markdown folders such as an Obsidian vault. |
 | `localai` | Manages the Ollama runtime (on this computer, or reached on another one): start on demand, download with progress, show what's loaded in memory, unload, delete, and shut down cleanly. |
 | `telemetry` | Local-only metrics recorder (async, batched) and the usage/performance `Report`. |
@@ -281,6 +282,28 @@ Each note keeps its newest 20 versions, deflate-compressed, and they're deleted 
 ### Backlinks
 
 A note that @mentions another stores the target's id in a mention node. `notes.Backlinks` finds the live notes whose body holds that id, and the note page shows them as a quiet "Mentioned in" line under the note, only when there are any. It refreshes after a pause when other notes change.
+
+## Sync
+
+Settings › Sync pairs the user's own computers (`internal/syncer`). There is no account and no server: computers talk to each other directly, or leave sealed files on a USB drive.
+
+**What syncs.** Notes, folders, tasks added by hand or suggested, whether a task found in a note is ticked, schedule blocks and imported calendars. Search vectors and tasks found in a note's text are worked out again on each computer. Settings, API keys and version history stay per computer.
+
+**Records.** Everything synced is a record with a version vector (edits per computer). A note is two records, its text and where it's filed, so moving a note on one computer and editing it on another both survive. Changes are found by comparing the tables with what was last recorded, so nothing else in the app knows sync exists.
+
+**Conflicts.** If one version descends from the other, the newer simply replaces it. If both were edited at once, the later edit wins on every computer, and the losing text stays in that note's version history on the computer it was written on ("Edited on two computers"). A deleted folder that still holds notes on another computer is kept. A note edited on one computer while trashed on another stays in the trash with the edit.
+
+**Security.**
+- Each computer has its own keys, kept in the OS credential store and never in a backup.
+- Pairing uses a 10-character code that never travels. Each side proves it knows the code with a proof bound to that exact TLS 1.3 connection (Argon2id, then HMAC over the channel's exported key), so someone in the middle can't pass. The code lasts 5 minutes and stops working after 5 wrong tries.
+- After pairing, computers connect over TLS 1.3 and pin each other's public keys. Removing a computer revokes it everywhere it's heard about.
+- Announcements on the network carry no name or id, only tags a paired computer can recognise.
+
+**Finding each other.** Computers announce themselves by multicast. Many networks drop multicast, so a computer that hears nothing also checks its own /24 for thynote's port (private addresses only: when joining, and at most every 10 minutes while a paired computer is missing). The address can also be typed.
+
+**USB drive or any folder.** Each computer keeps one file, `thynote-sync/devices/<id>.bundle`, holding all it knows: gzip, XChaCha20-Poly1305 in authenticated chunks, the file key sealed to each paired computer, signed with Ed25519. Images are sealed the same way in `blobs/`. Files are written under a temporary name and renamed when complete, so pulling the drive out mid-write never damages what's there. The drive is recognised by an id, whichever letter it gets. Computers have to be paired over a network once before they can use a drive.
+
+**Restoring a backup** gives the computer a new edit counter, so edits after the restore can't be mistaken for ones other computers have already seen.
 
 ## Housekeeping
 

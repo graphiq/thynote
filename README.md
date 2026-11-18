@@ -74,4 +74,5 @@ thynote eval [--provider ollama] [--model m] [--trace]  # deterministic evals, +
 | 5. Semantic search | Local embeddings, background indexer, hybrid ranking | done |
 | 6. Observability | Local metrics, report (UI, export, CLI), evals harness | done |
 | 7. Your data | Backup and restore, Markdown export and import, version history, backlinks, trash page | done |
-| 8. Next | Calendar subscriptions by URL (auto-refresh); in-process embeddings (no Ollama needed); encrypted sync | planned |
+| 8. Sync | Your own computers kept in step over the local network or a USB drive: no account, no server, end-to-end encrypted | done |
+| 9. Next | Calendar subscriptions by URL (auto-refresh); in-process embeddings (no Ollama needed); sync over the internet | planned |
