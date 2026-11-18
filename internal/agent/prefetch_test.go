@@ -23,6 +23,9 @@ func prefetchRun(t *testing.T, where llm.Locality, question string) (*scripted, 
 
 // sentSearch returns the search result the model saw before its first answer.
 func sentSearch(p *scripted) string {
+	if len(p.seen) == 0 {
+		return "" // answered without calling the model at all
+	}
 	for _, m := range p.seen[0] {
 		if m.Role == llm.RoleTool && m.ToolName == "search_notes" {
 			return m.Content

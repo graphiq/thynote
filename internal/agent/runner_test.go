@@ -50,7 +50,7 @@ func limits() Limits {
 func TestStepLimitEndsRunCleanly(t *testing.T) {
 	ran := 0
 	p := &scripted{locality: llm.Local, replies: []llm.Message{call("peek")}} // loops forever
-	out := NewRunner([]Tool{secretTool(&ran)}, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	out := NewRunner([]Tool{secretTool(&ran)}, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "check my notes", Limits: limits()})
 	if out.Status != StatusStepLimit || out.Steps != 3 || out.Hint == "" {
 		t.Fatalf("got status=%s steps=%d hint=%q", out.Status, out.Steps, out.Hint)
 	}
@@ -61,7 +61,7 @@ func TestCloudEgressDeniedNeverReachesModel(t *testing.T) {
 	var preview string
 	deny := ApproverFunc(func(_ context.Context, r ApprovalRequest) (Decision, error) { preview = r.Preview; return Deny, nil })
 	p := &scripted{locality: llm.Cloud, replies: []llm.Message{call("peek"), {Role: llm.RoleAssistant, Content: "ok"}}}
-	out := NewRunner([]Tool{secretTool(&ran)}, nil, deny, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	out := NewRunner([]Tool{secretTool(&ran)}, nil, deny, nil).Run(context.Background(), Request{Provider: p, Prompt: "check my notes", Limits: limits()})
 
 	if out.Status != StatusDone {
 		t.Fatalf("status %s", out.Status)
@@ -83,7 +83,7 @@ func TestLocalEgressNeedsNoApproval(t *testing.T) {
 		return Deny, nil
 	})
 	p := &scripted{locality: llm.Local, replies: []llm.Message{call("peek"), {Role: llm.RoleAssistant, Content: "ok"}}}
-	NewRunner([]Tool{secretTool(&ran)}, nil, never, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	NewRunner([]Tool{secretTool(&ran)}, nil, never, nil).Run(context.Background(), Request{Provider: p, Prompt: "check my notes", Limits: limits()})
 	if ran != 1 {
 		t.Fatalf("tool ran %d times", ran)
 	}
@@ -110,7 +110,7 @@ func TestDestructiveRunsOnlyAfterApproval(t *testing.T) {
 
 func TestProviderFailureGivesHint(t *testing.T) {
 	p := failing{}
-	out := NewRunner(nil, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	out := NewRunner(nil, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "check my notes", Limits: limits()})
 	if out.Status != StatusFailed || !strings.Contains(out.Hint, "API key") {
 		t.Fatalf("got %s %q", out.Status, out.Hint)
 	}
@@ -140,7 +140,7 @@ func refTool(name, role string, ids ...string) Tool {
 func TestRefsAreCollectedForLinks(t *testing.T) {
 	p := &scripted{locality: llm.Local, replies: []llm.Message{call("find"), call("open"), {Role: llm.RoleAssistant, Content: "See Note a."}}}
 	tools := []Tool{refTool("find", "found", "a", "b"), refTool("open", "read", "a")}
-	out := NewRunner(tools, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	out := NewRunner(tools, nil, nil, nil).Run(context.Background(), Request{Provider: p, Prompt: "check my notes", Limits: limits()})
 	if len(out.Refs) != 2 || out.Refs[0].NoteID != "a" || out.Refs[0].Role != "read" || out.Refs[1].Role != "found" {
 		t.Fatalf("refs %+v", out.Refs)
 	}
@@ -151,7 +151,7 @@ func TestDeclinedCallsAddNoRefs(t *testing.T) {
 	secret := refTool("find", "found", "a")
 	secret.Egress = true
 	p := &scripted{locality: llm.Cloud, replies: []llm.Message{call("find"), {Role: llm.RoleAssistant, Content: "ok"}}}
-	out := NewRunner([]Tool{secret}, nil, deny, nil).Run(context.Background(), Request{Provider: p, Prompt: "hi", Limits: limits()})
+	out := NewRunner([]Tool{secret}, nil, deny, nil).Run(context.Background(), Request{Provider: p, Prompt: "check my notes", Limits: limits()})
 	if len(out.Refs) != 0 {
 		t.Fatalf("declined search leaked refs: %+v", out.Refs)
 	}
@@ -219,7 +219,7 @@ func TestModelWithoutToolsStillAnswers(t *testing.T) {
 	m := &noToolsModel{}
 	for i := 0; i < 2; i++ {
 		out := r.Run(context.Background(), Request{Provider: m, Model: "allam", Prompt: "salam", Limits: limits()})
-		if out.Status != StatusDone || out.Reply != "Wa alaykum assalam!" || out.Hint == "" {
+		if out.Status != StatusDone || out.Reply != "Wa alaykum assalam." || out.Hint == "" {
 			t.Fatalf("run %d: %+v", i, out)
 		}
 	}

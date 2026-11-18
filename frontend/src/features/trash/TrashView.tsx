@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Notes, message, type notes } from '../../lib/api';
+import { say } from '../../lib/decim';
 import { ago } from '../../lib/time';
 import { toast } from '../../state/feedback';
 import { deleteForever, emptyTrash, reloadTrash, restore, trash, trashDays, untitled } from '../../state/trash';
@@ -12,6 +13,7 @@ export function TrashView() {
   useEffect(() => void reloadTrash(), []);
   const list = trash.value;
   const [open, setOpen] = useState<string | null>(null);
+  const [none] = useState(() => say('trashEmpty'));
 
   return (
     <div class="view">
@@ -27,7 +29,7 @@ export function TrashView() {
         </div>
         <p class="lede">Deleted notes wait here for {trashDays.value} days, then they're removed for good.</p>
 
-        {list.length === 0 && <p class="muted trash-none">The trash is empty.</p>}
+        {list.length === 0 && <p class="muted trash-none">{none}</p>}
 
         <ul class="trash-list stagger">
           {list.map((t) => (

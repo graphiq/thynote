@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Tasks, message, on, type tasks } from '../../lib/api';
+import { say } from '../../lib/decim';
 import { due } from '../../lib/time';
 import { toast } from '../../state/feedback';
 import { openNote } from '../../state/notes';
@@ -36,6 +37,7 @@ export function TasksView() {
   const [showDone, setShowDone] = useState(false);
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
+  const [clear] = useState(() => say('tasksClear'));
 
   const load = () => Tasks.List(showDone).then((l) => setList(l ?? []));
   useEffect(() => {
@@ -128,7 +130,7 @@ export function TasksView() {
           </label>
         )}
 
-        {list && groups.length === 0 && !showDone && <p class="muted tasks-empty">{q ? 'No tasks match.' : 'Nothing to do. Nice.'}</p>}
+        {list && groups.length === 0 && !showDone && <p class="muted tasks-empty">{q ? 'No tasks match.' : clear}</p>}
 
         {groups.map((g) => (
           <section key={g.name} class="task-group">

@@ -211,12 +211,20 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	// A local model gets the search results up front when the question
 	// clearly matches a note (prefetch.go). Never for a cloud model: note
 	// text leaves the device only with the user's approval.
-	if specs != nil && req.System == "" && profile.Locality == llm.Local {
+	smallTalk, isSmallTalk := "", false
+	if req.System == "" && !req.NoTools && len(req.Notes) == 0 {
+		smallTalk, isSmallTalk = cannedReply(req.Prompt, r.now())
+	}
+	if specs != nil && req.System == "" && profile.Locality == llm.Local && !isSmallTalk {
 		r.prefetch(ctx, req, &msgs, log, lim, prov, &out)
 	}
 
 	finish := func(status Status, reply, hint string) Outcome {
-		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(stripCloser(stripIDs(stripEcho(withoutNotice(reply))))), hint
+		reply = stripCloser(stripIDs(stripEcho(withoutNotice(reply))))
+		if req.System == "" { // the assistant's own voice; a selection rewrite keeps the user's
+			reply = calm(reply, heard(msgs))
+		}
+		out.Status, out.Reply, out.Hint = status, strings.TrimSpace(reply), hint
 		log.add(EvFinal, map[string]any{"status": status, "reply": out.Reply, "hint": hint, "actions": out.Actions})
 		log.finish(out)
 		out.Trace = log.events
@@ -225,6 +233,9 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		r.rec.Record(telemetry.AgentTokensIn, float64(out.Usage.InputTokens), nil)
 		r.rec.Record(telemetry.AgentTokensOut, float64(out.Usage.OutputTokens), nil)
 		return out
+	}
+	if isSmallTalk {
+		return finish(StatusDone, smallTalk, "")
 	}
 
 	// One model call's limit. A local model writing a long tool call (a
@@ -237,10 +248,11 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	}
 
 	var lastText string
-	nudged := false      // sent back once for answering without looking (nudge.go)
-	heldLimit := ""      // a limit the nudged reply stated, kept for the final one
-	claimNudged := false // sent back once for claiming a change no tool made
-	langNudged := false  // sent back once for answering in another language (language.go)
+	nudged := false       // sent back once for answering without looking (nudge.go)
+	heldLimit := ""       // a limit the nudged reply stated, kept for the final one
+	claimNudged := false  // sent back once for claiming a change no tool made
+	langNudged := false   // sent back once for answering in another language (language.go)
+	emptyRetried := false // asked again once after an empty reply
 	for out.Steps < lim.MaxSteps {
 		out.Steps++
 		observe(Event{RunID: log.id, Kind: "thinking", Text: "Thinking"})
@@ -283,6 +295,18 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 		sentUpTo = len(msgs) // log only new outbound messages next step
 		lastText = resp.Message.Content
 
+		if len(resp.Message.ToolCalls) == 0 && strings.TrimSpace(resp.Message.Content) == "" {
+			// Nothing at all came back. Ask once more, then say so: a blank
+			// reply looks like the app broke.
+			if !emptyRetried && out.Steps < lim.MaxSteps {
+				emptyRetried = true
+				msgs = msgs[:len(msgs)-1]
+				sentUpTo = len(msgs)
+				log.add(EvLimit, map[string]any{"limit": "empty_reply", "value": "asked the model again"})
+				continue
+			}
+			return finish(StatusDone, emptyReply(len(out.Actions) > 0), hint)
+		}
 		if len(resp.Message.ToolCalls) == 0 {
 			if nudge := nudgeFor(resp.Message.Content, lookedUp(req, msgs)); specs != nil && !nudged && out.Steps < lim.MaxSteps && nudge != "" {
 				nudged = true

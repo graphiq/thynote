@@ -37,12 +37,12 @@
     settings:  { x: C[5], y: 50, h: 56, kind: 'ui', t: 'Settings', s: 'models, themes' },
     bridge:    { x: 44, y: 150, w: 852, h: 44, t: 'The bridge', s: 'calls go down as bindings, changes come back as events' },
     app:       { x: 44, y: 226, w: 852, h: 44, t: 'App', s: 'thin APIs: notes, search, tasks, schedule, assistant, settings' },
-    notes:     { x: C[0], y: 320, t: 'Notes', s: 'folders, trash' },
+    notes:     { x: C[0], y: 320, t: 'Notes', s: 'folders, versions' },
     tasks:     { x: C[1], y: 320, t: 'Tasks', s: 'found as you write' },
     schedule:  { x: C[2], y: 320, t: 'Schedule', s: "what's on now" },
     search:    { x: C[3], y: 320, t: 'Search', s: 'words + meaning' },
     textengine:{ x: C[4], y: 320, t: 'Text engine', s: 'long notes' },
-    agent:     { x: C[5], y: 320, t: 'Assistant', s: 'bounded tool loop' },
+    agent:     { x: C[5], y: 320, t: 'Decim', s: 'the assistant' },
     media:     { x: C[0], y: 440, t: 'Media', s: 'files in notes' },
     smarttasks:{ x: C[1], y: 440, t: 'Smart tasks', s: 'optional' },
     cleanup:   { x: C[2], y: 440, t: 'Housekeeping', s: 'once per launch' },
@@ -53,6 +53,7 @@
     db:        { x: C[1], y: 580, w: 276, kind: 'store', t: 'thynote.db', s: 'one SQLite file: everything' },
     keychain:  { x: C[3], y: 580, kind: 'store', t: 'OS keychain', s: 'API keys' },
     ollama:    { x: C[4], y: 580, w: 276, kind: 'store', t: 'Ollama', s: 'models on this computer' },
+    transfer:  { x: C[1], y: 664, w: 420, h: 44, t: 'Your data', s: 'backup, restore, export, import' },
     remote:    { x: 950, y: 440, w: 220, t: 'Your server', s: 'Ollama on a computer you own' },
     cloud:     { x: 950, y: 580, w: 220, kind: 'out', t: 'Cloud models', s: 'Gemini, Groq, OpenAI-compatible' },
   };
@@ -67,7 +68,7 @@
     pane: ['Interface', 'frontend/src/features/agent', 'Ctrl J. Replies stream in as they are written, note titles become links, and every change has an undo.',
       ['Approval cards: Don\'t allow, Allow once, Allow for this request', 'An unanswered approval counts as declined after 2 minutes', '“Why? What was sent?” opens the decision log', 'Opening it loads the model']],
     taskspage: ['Interface', 'frontend/src/features/tasks', 'Every task, whether you added it or it was found in a note.',
-      ['Ticking a task found in a note ticks its checkbox too', 'Updates live when the assistant changes a task']],
+      ['Ticking a task found in a note ticks its checkbox too', 'Filter by task or note, and delete with an undo', 'Updates live when Decim changes a task']],
     schedpage: ['Interface', 'frontend/src/features/schedule', 'Your weekly blocks and imported calendars. What is on right now decides where a new note goes.',
       ['Imports .ics files with repeats, exceptions and time zones', 'A broken event is skipped on its own; the import reports counts']],
     settings: ['Interface', 'frontend/src/features/settings', 'Models, smart features, themes and limits. Each smart feature says what it costs and where your text goes.',
@@ -77,7 +78,7 @@
     app: ['Go backend', 'internal/app', 'Wiring, and the APIs the interface calls. Thin on purpose: each one hands the work to a package below.',
       ['Dependencies point one way: app, then domain packages, then storage and models', 'No domain package imports app', 'Renews the model lease every 10 minutes']],
     notes: ['Go backend', 'internal/notes', 'Notes and nested folders. A folder is its path, like School/Data Structures, so filing and the assistant need nothing special. Deleting is soft.',
-      ['Announces every change, so search and tasks follow', 'The trash keeps a note for 30 days', 'The assistant reads notes as Markdown and writes them back exactly']],
+      ['Announces every change, so search and tasks follow', 'The trash keeps a note for 30 days', 'Keeps the last 20 versions of each note, and one before every edit Decim makes', 'Knows which notes mention this one']],
     tasks: ['Go backend', 'internal/tasks', 'Finds tasks in what you write without any model: checkboxes, TODO, “remember to…”, and due dates written in words.',
       ['Reads dates like “friday 3pm” or “end of next month”', 'Re-reads one note at a time and keeps what you ticked', 'Passes 17 of 17 extraction checks']],
     schedule: ['Go backend', 'internal/schedule', 'Weekly blocks plus imported calendars. Works out what you are doing right now, which decides where new notes are filed.',
@@ -86,12 +87,12 @@
       ['Only the parts of a note that changed are embedded again', 'Vectors stay in memory: a few ms for tens of thousands of chunks', 'If the embedder is down, words still answer and indexing retries every 30 s', 'Suggests a folder from what a note is about']],
     textengine: ['Go backend', 'internal/textengine', 'Lets the assistant work with text longer than it can read at once. Cuts text into passages, gives each an address, ranks them for a question, and reads budget-sized windows.',
       ['An address reads like “under ‘Nov 4.’, 66% through”', 'Works on notes with no headings at all', 'No state and no model calls']],
-    agent: ['Go backend', 'internal/agent', 'A bounded tool loop. The model asks for tools, a gate decides what needs your approval, every change keeps an undo, and every step goes to the journal.',
+    agent: ['Go backend', 'internal/agent', 'Decim, the assistant: a bounded tool loop. The model asks for tools, a gate decides what needs your approval, every change keeps an undo, and every step goes to the journal.',
       ['8 steps and 90 s per request by default', 'For local models, searches first when your notes clearly match', 'A reply that gives up without looking is sent back once', 'Answers in the language you wrote in']],
     media: ['Go backend', 'internal/media', 'Files in notes, stored under their content hash and served over HTTP, so uploads stream and video can seek.',
       ['The assistant and search only ever see a file\'s name', 'Names are checked, so a URL can\'t reach outside the folder']],
     smarttasks: ['Go backend', 'internal/smarttasks', 'Optional. 10 s after you stop editing, a model reads only lines it has never seen and suggests tasks the rules missed.',
-      ['At most 40 lines or 6,000 characters per check', 'A dismissed suggestion never comes back', 'Off, local, or the assistant\'s model: your choice']],
+      ['At most 40 lines or 6,000 characters per check', 'A dismissed suggestion never comes back', 'A suggestion leaves when its line does', 'Off, local, or the assistant\'s model: your choice']],
     cleanup: ['Go backend', 'internal/app/cleanup.go', 'Once per launch, in the background. It waits 15 s so the indexer and Ollama start first, and stops after 2 minutes.',
       ['Notes leave the trash after 30 days', 'Unused files are swept, never ones from the last hour', 'Logs and metrics are kept for 180 days', 'If the scan fails, nothing is swept']],
     localai: ['Go backend', 'internal/localai', 'Runs Ollama on this computer, or reaches it on another: starts it when needed, downloads models, shows what is loaded, and shuts it down cleanly.',
@@ -100,13 +101,15 @@
       ['Written in batches every 2 s, never blocking', 'Can be switched off', 'The same log is what the evals score']],
     llm: ['Go backend', 'internal/llm · internal/providers', 'One interface for every model. Each provider comes with a written profile: where text goes, how long it is kept, the tradeoffs.',
       ['Retries rate limits and server errors up to 2 times', 'Tool output is sized to the model: 3,500 to 12,000 characters', 'Only the providers package knows which providers exist']],
+    transfer: ['Go backend', 'internal/transfer', 'Your notes never get stuck here. Back up everything to one file, restore it on another computer, or move notes in and out as plain Markdown.',
+      ['A backup is a safe copy, made while the app keeps running', 'Restoring keeps your current data beside the backup', 'Export opens as-is in Obsidian or VS Code', 'Import reads a folder of Markdown, images included']],
     mediadir: ['On disk', 'media/ next to the database', 'The files you drop into notes, named by the hash of their contents, so the same file is stored once.',
       ['Adding the same file again refreshes it instead of copying it']],
     db: ['On disk', '%AppData%\\thynote\\thynote.db on Windows', 'Everything in one SQLite file: notes, folders, tasks, the schedule, the search index and the decision log.',
       ['Write-ahead logging, pure Go, no server', 'Migrations ship inside the app', 'Saving an unchanged note writes nothing']],
     keychain: ['On this computer', 'Windows Credential Manager, macOS Keychain, Secret Service', 'API keys and the optional server key live in the operating system\'s credential store, never in the database.', []],
     ollama: ['On this computer', null, 'Runs the models: qwen3:8b for the assistant, a small model for embeddings. Private by default: nothing leaves.',
-      ['qwen3:8b passed all 33 agent evals', 'A 30-minute lease, renewed while thynote runs', 'The embedding model (about 0.3 GB) stays an hour after each use']],
+      ['qwen3:8b passed all 92 agent cases in its latest run', 'A 30-minute lease, renewed while thynote runs', 'The embedding model (about 0.3 GB) stays an hour after each use']],
     remote: ['Your other computer', null, 'Ollama on a machine you own: an IP, a name like my-pc, or an https address. Notes go to that machine only.',
       ['An optional server key is sent as a bearer token', 'Plain http over the internet gets a warning', 'Counts as local for approvals: you chose that machine']],
     cloud: ['Leaves this computer', null, 'Gemini, Groq, or any OpenAI-compatible provider, with your own key. Each one is opt-in.',
@@ -152,6 +155,9 @@
     ['cleanup-db', 'cleanup', 'db', 'M398 500V580'],
     ['cleanup-mediadir', 'cleanup', 'mediadir', 'M360 500V545H140V580'],
     ['telemetry-db', 'telemetry', 'db', 'M686 500V552H440V580'],
+    ['app-transfer', 'app', 'transfer', 'M44 262H18V686H188'],
+    ['transfer-db', 'transfer', 'db', 'M326 664V640'],
+    ['transfer-mediadir', 'transfer', 'mediadir', 'M188 676H110V640'],
   ];
 
   // Flows: a packet travels edge by edge ('-' runs an edge backwards), or
@@ -225,6 +231,25 @@
       ['@ollama', 'Ollama\'s own “forever” would outlive a crash and hold about 5 GB until it restarts.'],
       ['localai-ollama', 'With a lease, a crashed thynote stops renewing, and the model is freed within 30 minutes.'],
       ['@localai', 'An Ollama that thynote started runs in a job object: if thynote dies, the OS ends it too.'],
+    ],
+    history: [
+      ['pane-bridge', 'You ask Decim to rewrite a note.'],
+      ['bridge-app', 'The request goes to Go.'],
+      ['app-agent', 'Decim decides what to change.'],
+      ['agent-notes', 'Before a word is written, the note as it stands is kept as a version.'],
+      ['notes-db', 'Compressed to a few KB. Images aren’t copied, only pointed at.'],
+      ['editor-bridge', 'Later, you open Version history and pick an earlier one.'],
+      ['bridge-app', 'Restoring goes back to Go.'],
+      ['app-notes', 'What’s there now becomes a version too, so a restore can be undone.'],
+      ['notes-db', 'The old text is back.'],
+    ],
+    backup: [
+      ['settings-bridge', 'In Settings, you press Back up now.'],
+      ['bridge-app', 'The request goes to Go.'],
+      ['app-transfer', 'Your data takes over.'],
+      ['transfer-db', 'A safe copy of the database is made while the app keeps running.'],
+      ['transfer-mediadir', 'Every image and file in your notes joins it.'],
+      ['@transfer', 'One .zip you can keep anywhere. Restoring it keeps your current data beside it.'],
     ],
   };
 
@@ -758,7 +783,7 @@
   $('#tables').append(
     table('Speed on a 6 GB laptop GPU (qwen3:8b)', ['Measure', 'Before', 'After'], SPEED.map((r) => [r.label, r.before + r.unit, r.after + r.unit])),
     table('Eval cases the fixes turned around (passing runs)', ['Case', 'Before', 'After'], FIXES.map((r) => [r.label, `${r.b[0]}/${r.b[1]}`, `${r.a[0]}/${r.a[1]}`])),
-    table('Models on the 33 agent evals', ['Model', 'Passed'], MODELS.map((m) => [m.label, `${m.v}/33`])),
+    table('Models on the first 33 agent evals', ['Model', 'Passed'], MODELS.map((m) => [m.label, `${m.v}/33`])),
     table('Tool output by context window', ['Model', 'Characters'], [['Local, 4K', fmt(3500)], ['Local, 8K', fmt(6000)], ['Local, 16K', fmt(12000)], ['Cloud', fmt(8000)]]),
   );
 
@@ -806,6 +831,42 @@
     if (!calm) setInterval(() => { if (fuseVis.on && !document.hidden) fuse(); }, 9000);
   }, 0.5);
   if (calm) fuse();
+
+  /* =================================================================
+     Versions: one note, going back in time
+     ================================================================= */
+
+  const VERSIONS = [
+    ['Now', 'What you see today', 'Lisbon, three days. Book the tram tour, pack the blue jacket, and find the bakery Ana mentioned.'],
+    ['Today 10:40', 'Before Decim changed it', 'lisbon 3 days?? tram tour maybe. jacket. ana said some bakery'],
+    ['Yesterday 21:12', 'Before you edited it', 'lisbon in spring. ask ana where to eat'],
+    ['Mon 18:05', 'Before you edited it', 'trip ideas'],
+  ];
+  const verList = $('#ver-list'), verText = $('#ver-text');
+  const verBtns = VERSIONS.map(([when, why], i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    const w = document.createElement('b'); w.textContent = when;
+    const y = document.createElement('span'); y.textContent = why;
+    b.append(w, y);
+    b.addEventListener('click', () => { verTouched = true; showVersion(i); });
+    li.appendChild(b); verList.appendChild(li);
+    return b;
+  });
+  let verTouched = false, verAt = 0;
+  function showVersion(i) {
+    verAt = i;
+    verBtns.forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
+    verText.textContent = VERSIONS[i][2];
+    verText.classList.remove('swap'); void verText.offsetWidth; verText.classList.add('swap');
+  }
+  showVersion(0);
+  const verVis = visible($('.verfig'));
+  if (!calm) setInterval(() => {
+    if (verVis.on && !verTouched && !document.hidden) showVersion((verAt + 1) % VERSIONS.length);
+  }, 3200);
 
   /* =================================================================
      The model lease

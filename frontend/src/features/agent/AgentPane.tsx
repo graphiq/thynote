@@ -14,6 +14,8 @@ import { RichText } from './RichText';
 import { Composer } from './Composer';
 import './agent.css';
 import { ASSISTANT } from '../../lib/assistant';
+import { greeting } from '../../lib/decim';
+import { activeContext } from '../../state/context';
 
 export function AgentPane() {
   const open = agentOpen.value;
@@ -128,9 +130,10 @@ const suggestions = [
 ];
 
 function EmptyState() {
+  const [hello] = useState(() => greeting(activeContext.peek()));
   return (
     <div class="pane-empty stagger">
-      <p class="pane-empty-title">Hi, I'm {ASSISTANT}</p>
+      <p class="pane-empty-title">{hello}</p>
       <p class="muted">I search, read, file and write your notes and tasks. I usually get it right, and anything I change can be undone.</p>
       <div class="pane-suggestions">
         {suggestions.map((s) => (

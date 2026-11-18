@@ -5,6 +5,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Notes, message, type notes } from '../../lib/api';
 import { ASSISTANT } from '../../lib/assistant';
+import { say } from '../../lib/decim';
 import { useFocusTrap } from '../../lib/a11y';
 import { onEscape } from '../../lib/keys';
 import { clock, day } from '../../lib/time';
@@ -72,7 +73,7 @@ export function HistoryDialog() {
     try {
       await flush(); // your unsaved typing lands first, so it's kept as a version too
       await Notes.RestoreVersion(note.id, chosen.id);
-      toast(`Restored the version from ${when(chosen.createdAt)}. What was there is now in the history.`);
+      toast(say('restored'));
       historyOpen.value = false;
     } catch (e) {
       toast(message(e));

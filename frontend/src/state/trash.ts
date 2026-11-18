@@ -2,6 +2,7 @@
 // them for good. The sidebar shows a Trash entry only when it holds something.
 import { signal } from '@preact/signals';
 import { Notes, message, on, type notes } from '../lib/api';
+import { say } from '../lib/decim';
 import { confirm, toast } from './feedback';
 import { openNote } from './notes';
 import { reloadTree } from './tree';
@@ -51,7 +52,7 @@ export async function emptyTrash() {
   if (!ok) return;
   try {
     await Notes.EmptyTrash();
-    toast('The trash is empty');
+    toast(say('trashEmpty'));
   } catch (e) {
     toast(message(e));
   }

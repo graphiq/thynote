@@ -78,7 +78,7 @@ export function Editor() {
         Direction,
         TaskList,
         TaskItem.configure({ nested: true }),
-        Placeholder.configure({ placeholder: 'Start writing…' }),
+        Placeholder.configure({ placeholder: 'Blank page. Your move.' }),
         Media,
         Superscript,
         Subscript,

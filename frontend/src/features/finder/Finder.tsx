@@ -165,7 +165,7 @@ export function Finder() {
         </div>
         <div class="finder-list" ref={list} id="finder-list" role="listbox" aria-label="Results">
           {hits.length > 0 && <div class="finder-section label" role="presentation">{query.trim() ? 'Notes' : 'Recent'}</div>}
-          {query.trim() && hits.length === 0 && <div class="finder-empty" role="status">Nothing matches “{query.trim()}”.</div>}
+          {query.trim() && hits.length === 0 && <div class="finder-empty" role="status">Nothing in your notes about “{query.trim()}”. I looked everywhere.</div>}
           {items.map((item, i) => (
             <Fragment key={item.kind + item.id}>
               {i === firstCommand && (

@@ -222,11 +222,26 @@
 .tip { position: fixed; z-index: 10; pointer-events: none; padding: 7px 10px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 0.82rem; max-width: 260px; }
 .tip[hidden] { display: none; }
 
+/* ---------- versions ---------- */
+
+.verfig { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: stretch; }
+.ver-list { display: grid; gap: 2px; align-content: start; list-style: none; margin: 0; padding: 0; }
+.ver-list button { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 1px; width: 100%; padding: 10px 12px; border-radius: 8px; text-align: left; }
+.ver-list button::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--rose); transform: scaleX(0); transform-origin: left; transition: transform 0.45s var(--ease); }
+.ver-list button[aria-checked="true"]::before { transform: none; }
+.ver-list b { font: 500 1.05rem var(--display); letter-spacing: -0.01em; }
+.ver-list span { font-size: 0.82rem; color: var(--ink-2); }
+.ver-list button[aria-checked="true"] span { color: var(--ink); }
+.ver-note { min-height: 190px; padding: 24px 28px; border-radius: 14px; background: var(--noir); color: var(--noir-text); box-shadow: 0 28px 48px -28px rgb(25 24 23 / 0.45); }
+.ver-title { font: 500 1.4rem/1.2 var(--display); letter-spacing: -0.02em; }
+.ver-text { margin-top: 12px; color: var(--noir-text-2); }
+.ver-text.swap { animation: swapin 0.4s var(--ease); }
+
 /* ---------- narrower ---------- */
 
 @media (max-width: 860px) {
   .swipe { display: block; }
-  .split, .charts, .fusefig { grid-template-columns: 1fr; gap: 36px; }
+  .split, .charts, .fusefig, .verfig { grid-template-columns: 1fr; gap: 36px; }
   .drawer { position: fixed; inset: auto 12px 12px; top: auto; width: auto; max-height: 62vh; z-index: 20; }
 }
 

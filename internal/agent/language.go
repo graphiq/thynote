@@ -76,7 +76,7 @@ func languageMessage(script string) string {
 // closer is a sign-off a reply can lose without losing anything: "Let me
 // know if you need anything else!", "Hope this helps." The tone rules ask
 // for none; small models add them anyway.
-var closer = regexp.MustCompile(`(?is)(?:^|[.!?)\n]\s*)((?:let me know if|feel free to|if you (?:have|need) any (?:other|more|further)|hope (?:this|that) helps|is there anything else|happy to help|i'm here to help|don't hesitate to)[^\n]*?[.!?]?)\s*$`)
+var closer = regexp.MustCompile(`(?is)(?:^|[.!?)\n]\s*)((?:let me know if|feel free to|if you (?:have|need) any (?:other|more|further)|hope (?:this|that) helps|is there anything else|happy to help|i'm here to help|don't hesitate to|what can i (?:help|assist)|how (?:can|may) i (?:help|assist))[^\n]*?[.!?]?)\s*$`)
 
 // stripCloser removes a trailing sign-off, keeping everything before it. A
 // reply that is only a sign-off is left alone.

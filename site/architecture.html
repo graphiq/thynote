@@ -20,9 +20,10 @@
   </a>
   <nav aria-label="Sections">
     <a href="#map">Map</a>
-    <a href="#loop">Assistant</a>
+    <a href="#loop">Decim</a>
     <a href="#gate">Approval</a>
     <a href="#text">Long notes</a>
+    <a href="#versions">Versions</a>
     <a href="#numbers">Measured</a>
   </nav>
   <a class="btn btn-sm" data-download href="https://github.com/graphiq/thynote/releases/latest">Download</a>
@@ -32,7 +33,7 @@
 
 <section class="wrap a-hero">
   <h1>How thynote <span class="sel">works.</span></h1>
-  <p class="lede">An AI assistant that runs on a laptop, never sends a note anywhere without asking, and can undo everything it does. Click any part of the map to see how. Play a flow to watch a request travel.</p>
+  <p class="lede">Decim is an assistant that runs on a laptop, never sends a note anywhere without asking, and can undo everything it does. Click any part of the map to see how. Play a flow to watch a request travel.</p>
 </section>
 
 <!-- ============ the map ============ -->
@@ -45,6 +46,8 @@
     <button type="button" data-flow="cloud">A cloud model asks first</button>
     <button type="button" data-flow="file">Filing by schedule</button>
     <button type="button" data-flow="lease">Keeping a model loaded</button>
+    <button type="button" data-flow="history">Going back a version</button>
+    <button type="button" data-flow="backup">Backing up</button>
   </div>
 
   <figure class="mapfig">
@@ -152,6 +155,19 @@
   <h2 class="cap">Even a crash gives your memory back.</h2>
 </section>
 
+<!-- ============ versions ============ -->
+<section class="wrap band" id="versions">
+  <div class="verfig">
+    <ul class="ver-list" id="ver-list" role="radiogroup" aria-label="Earlier versions of a note"></ul>
+    <div class="ver-note" aria-live="polite">
+      <p class="ver-title">Trip plan</p>
+      <p class="ver-text" id="ver-text"></p>
+    </div>
+  </div>
+  <p class="note">A version holds a note’s text and points at its images, so nothing is copied twice. Each note keeps its last 20. Everything can also leave with you: back up to one .zip, or export every note as Markdown.</p>
+  <h2 class="cap">Twenty versions of a note take less room than one photo.</h2>
+</section>
+
 <!-- ============ numbers ============ -->
 <section class="wrap band" id="numbers">
   <div class="charts">
@@ -164,10 +180,11 @@
       <div class="rows" id="c-fixes"></div>
     </figure>
     <figure class="chart">
-      <figcaption><b>Models on the 33 agent evals</b></figcaption>
+      <figcaption><b>Models on the first 33 agent evals</b></figcaption>
       <div class="rows" id="c-models"></div>
     </figure>
   </div>
+  <p class="note">In its latest full run, qwen3:8b passed all 92 agent cases, on a realistic profile of about 130 messy notes.</p>
   <details class="tables">
     <summary>Show these as tables</summary>
     <div id="tables"></div>
