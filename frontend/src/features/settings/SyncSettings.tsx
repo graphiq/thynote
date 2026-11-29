@@ -138,7 +138,7 @@ export function SyncSettings() {
 function PairPanel({ info, onCancel }: { info: syncer.PairInfo; onCancel: () => void }) {
   return (
     <div class="sync-panel" role="status">
-      <p class="muted">On the other computer, open Settings, choose Enter a code, and type:</p>
+      <p class="muted">On the other computer, open Settings › Sync, choose Enter a code, and type:</p>
       <p class="sync-code">{info.code}</p>
       {info.addresses.length > 0 && (
         <p class="muted sync-small">

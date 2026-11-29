@@ -5,7 +5,7 @@ import { useSignalEffect } from '@preact/signals';
 import { Agent } from '../../lib/api';
 import { approvals, ask, clear, messages, running } from '../../state/agent';
 import { chatProfile, config } from '../../state/settings';
-import { agentOpen, go } from '../../state/ui';
+import { agentOpen, go, settingsTab } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
 import { placeOf } from '../../lib/where';
 import { ApprovalCard } from './ApprovalCard';
@@ -114,7 +114,7 @@ function ModelBadge() {
                 ? `Runs with ${p.name} on your own server. Notes it reads go there and nowhere else.`
                 : `Runs on ${p.name}'s servers. Notes it reads are sent there, after you approve.`}
           </span>
-          <button class="quiet-btn" data-strong onClick={() => (setOpen(false), go('settings'))}>
+          <button class="quiet-btn" data-strong onClick={() => (setOpen(false), (settingsTab.value = 'assistant'), go('settings'))}>
             Change model
           </button>
         </div>

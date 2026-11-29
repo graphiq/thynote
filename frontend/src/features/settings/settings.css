@@ -1,3 +1,47 @@
+.settings-layout {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s-6);
+  margin-top: var(--s-4);
+}
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.settings-tabs button {
+  height: var(--control);
+  padding: 0 var(--s-3);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-3);
+  text-align: left;
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.settings-tabs button:hover {
+  color: var(--text);
+}
+.settings-tabs button[aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.settings-panel > :first-child {
+  margin-top: 0;
+}
+/* Too narrow for two columns (side panes open): the tabs go back on top. */
+@container view (max-width: 560px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-5);
+  }
+  .settings-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
 .section-help {
   margin: -4px 0 var(--s-4);
   font-size: var(--fs-sm);
