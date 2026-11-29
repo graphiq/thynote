@@ -1,6 +1,6 @@
 # Architecture
 
-thynote is a Wails desktop app: a Go backend that owns all data and intelligence, and a Preact frontend that renders it. Everything lives in one local SQLite file (`%AppData%\thynote\thynote.db` on Windows). API keys live in the OS credential store.
+thynote is a Wails desktop app: a Go backend that owns all data and intelligence, and a Preact frontend that renders it. Everything lives in one local SQLite file (`%AppData%\thynote\thynote.db` on Windows; releases are built for Windows, macOS and Linux). API keys live in the OS credential store.
 
 ```
  ┌──────────────────────────── frontend (Preact + signals) ────────────────────────────┐
@@ -189,7 +189,7 @@ In the UI, "Why? What was sent?" under each reply renders this log. The same eve
    - Runs the real `agent.Runner` against a real provider, with a scripted approver.
    - Each case seeds its own throwaway database: notes (with folders and edit dates), tasks and schedule blocks.
    - Runs are scored from the decision-log trace: expected, any-of and forbidden tools; whether the gate fired; reply content (contains, any-of, lacks, script); and the resulting notes and tasks.
-   - The 33 cases in `evals/testdata/agent.json` cover seven areas: finding answers, tasks, writing notes, safety, schedule and usage, and out-of-scope requests.
+   - The 61 cases in `evals/testdata/agent.json` (the ones the assistant was tuned on) cover ten areas: finding answers, time and tasks, writing notes, editing in context, tasks, safety, long notes, out-of-scope requests, folders and trash, and schedule and usage. `agent_heldout.json` adds 34 fresh cases that were never tuned on (`--cases agent_heldout`), so a pass there isn't memorised.
    - `--report` writes a markdown table per category plus every reply. Free-tier rate limits are retried.
    - The eval uses keyword search only (no embedding model), so it is slightly harsher than the app.
    - `--profile realistic` runs every case on top of a seeded, messy profile (`evals/profile.go`). It has about 130 notes: daily logs with deadlines and TODOs, meeting notes with action items and due dates, course and reading notes, recipes, long notes and folders, plus a few tasks. Clean databases hid a real bug: notes mentioning "due" were handed over as the answer to "what tasks are due soon", and it passed every eval. `TestBackgroundAvoidsCaseFacts` keeps the background from answering a case, holding a word a reply must not contain, or reusing a case's titles or folders. It also keeps it out of the last week of edits and the next weeks of tasks. Cases that count notes count only their own.
