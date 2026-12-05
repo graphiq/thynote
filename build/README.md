@@ -8,6 +8,14 @@ The structure is:
 * darwin - macOS specific files
 * windows - Windows specific files
 
+## Brand assets
+
+`logo.svg` is the master for the curled Ink monogram. Run
+`python build/generate_brand.py` from the repository root (requires Pillow) to
+export the transparent app PNG, multi-size Windows and browser ICO files, and
+the website and documentation logos. The desktop icon uses thynote's rose
+accent; light pages use dark ink. SVG favicons adapt to light and dark themes.
+
 ## Mac
 
 The `darwin` directory holds files specific to Mac builds.
