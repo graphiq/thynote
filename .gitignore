@@ -8,3 +8,7 @@ frontend/dist
 # Personal system design reports
 /docs/system-design/system-design.tex
 /docs/system-design/Submission/system-design.pdf
+
+# Local build outputs
+/thynote.exe
+*.test.exe

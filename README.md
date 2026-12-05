@@ -16,18 +16,18 @@ The [docs](docs/ARCHITECTURE.md) go into how it all works.
 
 ## Build it on your computer
 
-You can also grab a pre-built binary from the [Actions tab](https://github.com/graphiq/thynote/actions/workflows/build.yml). Open a successful run and download the artifact for your system.
+You can skip the build and grab a pre-built binary from the [Actions tab](https://github.com/graphiq/thynote/actions/workflows/build.yml). Open a successful run, scroll down to **Artifacts**, and choose your operating system.
 
-You'll need [Go](https://go.dev/dl/) (see [go.mod](go.mod) for the version), Node.js 22 LTS with npm, and the [Wails system dependencies](https://wails.io/docs/gettingstarted/installation/).
+To build it yourself, you'll need [Go](https://go.dev/dl/) (see [go.mod](go.mod) for the version), Node.js 22 LTS with npm, and the [Wails system dependencies](https://wails.io/docs/gettingstarted/installation/).
 
 ```sh
 git clone https://github.com/graphiq/thynote.git
 cd thynote
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 wails doctor
-wails build
+wails build -trimpath
 ```
 
 The built app will be in `build/bin/`. Wails takes care of installing the frontend packages.
 
-On Linux with WebKitGTK 4.1, use `wails build -tags webkit2_41`. If you're working on the app, run `wails dev` for live reload.
+On Linux with WebKitGTK 4.1, use `wails build -trimpath -tags webkit2_41`. If you're working on the app, run `wails dev` for live reload.
