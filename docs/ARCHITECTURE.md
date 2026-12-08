@@ -335,6 +335,8 @@ Media safety:
 
 ## Keyboard and screen readers
 
+**Session and history** (`frontend/src/state/session.ts`): the open note, the assistant pane and the note history are saved per device in localStorage and restored at startup (the file tree's state already was, in `state/tree.ts`). If the saved note was deleted, the latest note opens instead. History is two capped stacks, back and forward, as in a browser: opening a note pushes the one you leave, and each step is O(1). Alt+← / Alt+→ step through it (⌘[ / ⌘] on macOS, where Option+arrows move by word while typing), as do the mouse's back and forward buttons. Notes deleted since are skipped when reached. Deleting the open note goes back the same way, to the note open before it; with nowhere to go back to, an empty screen offers a new note, the finder and recent notes. Ctrl+W (also in the ⋯ menu) closes the open note to that screen after saving it; Alt+← reopens it, and a closed note stays closed across a restart.
+
 Helpers live in `frontend/src/lib/a11y.ts`:
 
 - `announce()`: a polite live region. It reads the assistant's replies, approval requests and failures without moving focus. Toasts announce themselves.

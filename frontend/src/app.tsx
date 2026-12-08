@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks';
-import { bind, onEscape } from './lib/keys';
-import { newNote, openLatest } from './state/notes';
+import { bind, isMac, onEscape } from './lib/keys';
+import { newNote } from './state/notes';
+import { closeNote, goBack, goForward, restoreSession } from './state/session';
 import { refreshContext } from './state/context';
 import { reloadTree, toggleSidebar } from './state/tree';
 import { loadSettings, zoomBy } from './state/settings';
@@ -25,7 +26,7 @@ import { PickerLayer } from './ui/Pickers';
 export function App() {
   useEffect(() => {
     void loadSettings();
-    void openLatest();
+    void restoreSession(); // the note and panes from last time
     void refreshContext();
     void reloadTree(); // titles for @mentions, even with the tree closed
     const unbind = [
@@ -34,6 +35,7 @@ export function App() {
       bind('mod+\\', toggleSidebar),
       bind('mod+f', () => view.peek() === 'note' && openFind()),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
+      bind('mod+w', () => view.peek() === 'note' && void closeNote()),
       bind('mod+,', () => go('settings')),
       bind('mod+shift+t', () => go('tasks')),
       // Zoom: = and + (with or without Shift, or the keypad), −, and 0 to reset.
@@ -42,7 +44,19 @@ export function App() {
       bind('mod+shift++', () => zoomBy(1)),
       bind('mod+-', () => zoomBy(-1)),
       bind('mod+0', () => zoomBy(0)),
+      // Back and forward through opened notes. On macOS Option+arrows move
+      // by word while typing, so it's ⌘[ and ⌘] there, as in browsers.
+      ...(isMac
+        ? [bind('mod+[', goBack), bind('mod+]', goForward)]
+        : [bind('alt+arrowleft', goBack), bind('alt+arrowright', goForward)]),
     ];
+    // The mouse's own back and forward buttons do the same.
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      e.preventDefault();
+      e.button === 3 ? goBack() : goForward();
+    };
+    window.addEventListener('mouseup', onMouse);
     // Ctrl + wheel (and touchpad pinch) zooms too, one step per notch.
     let lastWheel = 0;
     const onWheel = (e: WheelEvent) => {
@@ -57,6 +71,7 @@ export function App() {
     return () => {
       unbind.forEach((u) => u());
       window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('mouseup', onMouse);
     };
   }, []);
 

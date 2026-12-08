@@ -5,7 +5,7 @@ import { Notes, message } from '../lib/api';
 import { pretty } from '../lib/format';
 import { composerDraft } from './agent';
 import { toast } from './feedback';
-import { current, deleteHere, flush, openLatest } from './notes';
+import { closeAndGoBack, current, deleteHere, flush } from './notes';
 import { reloadTree, titles } from './tree';
 import { agentOpen } from './ui';
 
@@ -82,7 +82,7 @@ export async function deleteNotes(ids: string[]) {
         run: () => void Promise.all(ids.map((id) => Notes.Restore(id))).then(reloadTree),
       },
     });
-    if (openWasDeleted) await openLatest();
+    if (openWasDeleted) await closeAndGoBack();
   });
 }
 

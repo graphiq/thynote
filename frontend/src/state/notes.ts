@@ -13,6 +13,8 @@ export type SaveState = 'saved' | 'pending' | 'saving' | 'error';
 export const current = signal<notes.Note | null>(null);
 export const title = signal('');
 export const saveState = signal<SaveState>('saved');
+/** True while startup reopens the last note: the page stays blank meanwhile, so the empty screen never flashes. */
+export const restoring = signal(true);
 /** Set when a new note was filed automatically from the schedule. */
 export const filedBy = signal<schedule.Context | null>(null);
 
@@ -235,6 +237,18 @@ export async function moveCurrent(folder: string) {
   }
 }
 
+/**
+ * After the open note is deleted: the session reopens the note you had open
+ * before it (state/session.ts). Until that's wired, nothing is open.
+ */
+let afterClose: () => Promise<void> = async () => {
+  current.value = null;
+};
+export function whenClosed(fn: () => Promise<void>) {
+  afterClose = fn;
+}
+export const closeAndGoBack = () => afterClose();
+
 /** Soft delete with an undo instead of a confirmation dialog. */
 export async function deleteCurrent() {
   const n = current.peek();
@@ -246,7 +260,7 @@ export async function deleteCurrent() {
       toast(`Deleted “${n.title || 'Untitled'}”`, {
         action: { label: 'Undo', run: () => void Notes.Restore(n.id).then(() => openNote(n.id)) },
       });
-      await openLatest();
+      await afterClose();
     });
   } catch (e) {
     toast(message(e));
@@ -274,17 +288,16 @@ async function noteGone(n: notes.Note) {
   }
   clearTimeout(timer);
   toast(`${name} was deleted`, { action: { label: 'Undo', run: () => void Notes.Restore(n.id).then(() => openNote(n.id)) } });
-  current.value = null;
-  await openLatest();
+  await afterClose();
 }
 
-/** Open the most recent note, or start a fresh one. */
+/** Open the most recent note; with none, nothing is open (the empty screen). */
 export async function openLatest() {
   const recent = await Notes.Recent(1);
   if (recent?.length) {
     current.value = null;
     await openNote(recent[0].id);
   } else {
-    await newNote();
+    current.value = null;
   }
 }

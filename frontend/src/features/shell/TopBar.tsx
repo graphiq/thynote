@@ -9,6 +9,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Ring } from '../../ui/Ring';
 import { NoteCrumbs } from './NoteCrumbs';
 import { historyOpen } from '../editor/History';
+import { closeNote } from '../../state/session';
 import './shell.css';
 import { ASSISTANT } from '../../lib/assistant';
 
@@ -120,6 +121,7 @@ function More() {
           {item('cpu', 'Local models', () => go('models'))}
           {item('chart', 'Usage & performance', () => go('insights'))}
           {view.value === 'note' && current.value && item('clock', 'Version history', () => (historyOpen.value = true))}
+          {view.value === 'note' && current.value && item('close', 'Close note', () => void closeNote(), `${modLabel} W`)}
           {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteCurrent())}
         </div>
       )}

@@ -1,15 +1,19 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { current, setTitle, title } from '../../state/notes';
+import { current, restoring, setTitle, title } from '../../state/notes';
 import { Icon } from '../../ui/Icon';
 import { NoteIcon } from '../../ui/NoteIcon';
 import { openIconPicker } from '../../ui/Pickers';
 import { Editor, editorInstance, focusBody } from './Editor';
 import { FindBar } from './FindBar';
 import { Backlinks } from './Backlinks';
+import { NoNote } from './NoNote';
 
 export function NotePage() {
+  const open = !!current.value;
   return (
-    <div class="note-page">
+    <>
+    {!open && !restoring.value && <NoNote />}
+    <div class="note-page" hidden={!open}>
       <FindBar editor={editorInstance} />
       <article class="note-column">
         <NoteHead />
@@ -17,6 +21,7 @@ export function NotePage() {
         <Backlinks />
       </article>
     </div>
+    </>
   );
 }
 

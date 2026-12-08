@@ -146,7 +146,11 @@ export function Editor() {
   useSignalEffect(() => {
     const note = current.value;
     const editor = instance;
-    if (!editor || !note || loadedId.current === note.id) return;
+    if (!note) {
+      loadedId.current = null;
+      return;
+    }
+    if (!editor || loadedId.current === note.id) return;
     loadedId.current = note.id;
     editor.commands.setContent(parse(note.body), { emitUpdate: false });
     const { doc, plugins } = editor.state;

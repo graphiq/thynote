@@ -1,7 +1,7 @@
 // Global shortcuts. "mod" is Ctrl on Windows/Linux, ⌘ on macOS.
 type Handler = (e: KeyboardEvent) => void;
 
-const isMac = navigator.platform.toLowerCase().includes('mac');
+export const isMac = navigator.platform.toLowerCase().includes('mac');
 export const modLabel = isMac ? '⌘' : 'Ctrl';
 
 const bindings = new Map<string, Handler>();
