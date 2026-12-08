@@ -763,23 +763,13 @@
   text-align: center;
   margin-top: -6vh;
 }
-.no-note-mark {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  background: var(--surface-1);
-  color: var(--accent);
+.no-note-logo {
+  display: block;
+  width: 72px;
+  height: 72px;
   margin-bottom: var(--s-4);
-}
-.no-note-mark .logo {
-  display: block;
-}
-.no-note-mark .logo svg {
-  display: block;
-  width: 100%;
-  height: 100%;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 .no-note-title {
   margin: 0;

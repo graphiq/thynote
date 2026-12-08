@@ -9,7 +9,7 @@ import { newNote, openNote } from '../../state/notes';
 import { finderOpen } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
 import { NoteIcon } from '../../ui/NoteIcon';
-import { Logo } from '../../ui/Logo';
+import logo from '../../assets/logo.png';
 
 export function NoNote() {
   const [recent, setRecent] = useState<notes.Summary[] | null>(null);
@@ -22,9 +22,7 @@ export function NoNote() {
   return (
     <div class="no-note">
       <div class="no-note-inner stagger">
-        <span class="no-note-mark" aria-hidden="true">
-          <Logo size={34} />
-        </span>
+        <img class="no-note-logo" src={logo} width={72} height={72} alt="" />
         <h1 class="no-note-title">No note open</h1>
         <p class="muted no-note-text">
           {recent && recent.length === 0 ? 'Nothing here yet. Your first note is one keystroke away.' : 'Pick one below or from the tree, or start a new one.'}
