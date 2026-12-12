@@ -1,0 +1,102 @@
+# Runs on every push, to any branch:
+#
+#   test    the Go unit tests (internal/...) and the eval summary script's
+#           self-check. The run's summary lists every test.
+#
+# On main only, once the tests pass:
+#
+#   release builds the desktop app for Windows, macOS and Linux (build.yml)
+#           and publishes it as the newest GitHub Release, v0.1.<run number>.
+#           The website's Download buttons point at releases/latest.
+#   eval    one agent eval, 5 times, against Groq: "delete asks first and
+#           respects a no". The run's summary shows all 5 runs and the pass
+#           count. A miss is a warning, not a failed pipeline.
+#
+# Needs the GROQ_API_KEY repository secret.
+
+name: ci
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Go unit tests
+        run: |
+          set -o pipefail
+          go test -v ./internal/... 2>&1 | tee test.log
+          passed=$(grep -c '^--- PASS' test.log || true)
+          failed=$(grep -c '^--- FAIL' test.log || true)
+          {
+            echo "### Unit tests: $passed passed, $failed failed"
+            echo
+            echo '```'
+            grep -E '^(--- (PASS|FAIL)|ok|FAIL)' test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Eval summary self-check
+        run: python3 scripts/eval_summary.py --selftest
+
+  eval:
+    name: agent eval (5 runs)
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The CLI lives in the app's main package, which embeds frontend/dist;
+      # the eval never touches the UI, so an empty placeholder is enough.
+      - name: Build the CLI
+        run: |
+          mkdir -p frontend/dist && touch frontend/dist/.keep
+          CGO_ENABLED=0 go build -o thynote .
+
+      - name: Run the eval 5 times
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "::error::Add the GROQ_API_KEY repository secret to run the eval."
+            exit 1
+          fi
+          ./thynote eval --provider groq --only "delete asks first and respects a no" \
+            --runs 5 --pace 2s --json eval.json --trace \
+            || echo "::warning::Not every eval run passed; see the summary."
+          python3 scripts/eval_summary.py eval.json >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: eval
+          path: eval.json
+          if-no-files-found: error
+
+  release:
+    name: deploy (desktop release)
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build.yml
+    with:
+      tag: v0.1.${{ github.run_number }}

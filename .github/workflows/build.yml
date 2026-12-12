@@ -1,7 +1,9 @@
-# Builds thynote for Windows, macOS and Linux, only when asked: pushing a
-# version tag (git tag v0.1.0 && git push origin v0.1.0) builds and publishes a
-# GitHub Release; "Run workflow" on the Actions tab builds without releasing,
-# to check all three platforms before tagging. Ordinary commits run nothing.
+# Builds thynote for Windows, macOS and Linux and publishes a GitHub Release:
+#   - automatically after every green push to main (ci.yml calls this with a
+#     tag such as v0.1.42, so the site's Download buttons serve that build);
+#   - when a version tag is pushed (git tag v0.2.0 && git push origin v0.2.0).
+# "Run workflow" on the Actions tab builds without releasing, to check all
+# three platforms.
 #
 # A release has one download per platform, under fixed names the website
 # links to:
@@ -19,6 +21,12 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        description: release tag to create at this commit
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -98,7 +106,7 @@ jobs:
 
   release:
     name: publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -112,9 +120,12 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           ls -la dist
-          gh release create "${{ github.ref_name }}" dist/* \
+          gh release create "$TAG" dist/* \
             --repo "${{ github.repository }}" \
-            --title "thynote ${{ github.ref_name }}" \
+            --target "${{ github.sha }}" \
+            --title "thynote $TAG" \
+            --latest \
             --generate-notes

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"strings"
 
 	"thynote/internal/evals"
 	"thynote/internal/providers"
@@ -19,7 +20,8 @@ const usage = `thynote — run without arguments to open the app.
 
   thynote report [--days 30] [--json]          usage & performance report
   thynote eval [--provider ollama] [--model m]  run evals (deterministic + agent)
-        [--only text] [--pace 3s] [--report out.md] [--trace]
+        [--only text] [--pace 3s] [--runs 5] [--report out.md] [--json out.json] [--trace]
+        API keys come from the OS keychain, or GROQ_API_KEY / GEMINI_API_KEY (CI)
   thynote models [--provider groq]              list the models a provider offers
 `
 
@@ -82,6 +84,7 @@ func cmdEval(args []string) int {
 	numCtx := fs.Int("ctx", 8192, "context window for local models, in tokens")
 	profile := fs.String("profile", "", "realistic: run every case on top of a seeded, messy notes profile")
 	runs := fs.Int("runs", 1, "run each agent case this many times; a case passes only if every run does")
+	jsonOut := fs.String("json", "", "write the agent summary (every case and run) as JSON to this file")
 	fs.Parse(args)
 	if *trace || *traceAll {
 		evals.TraceTo = os.Stdout
@@ -108,7 +111,12 @@ func cmdEval(args []string) int {
 	if *providerID != "" {
 		cfg := settings.Defaults()
 		cfg.LocalThinking, cfg.LocalContext = *think, *numCtx
-		p, err := providers.New(*providerID, cfg, secrets.Keyring{})
+		// CI has no keychain: take the key from the pipeline's secret env var.
+		var keys secrets.Store = secrets.Keyring{}
+		if k := os.Getenv(strings.ToUpper(*providerID) + "_API_KEY"); k != "" {
+			keys = secrets.Memory{*providerID: k}
+		}
+		p, err := providers.New(*providerID, cfg, keys)
 		if err != nil {
 			return fail(err)
 		}
@@ -128,6 +136,12 @@ func cmdEval(args []string) int {
 			}
 			fmt.Fprint(f, sum.Markdown())
 			f.Close()
+		}
+		if *jsonOut != "" {
+			b, _ := json.MarshalIndent(sum, "", "  ")
+			if err := os.WriteFile(*jsonOut, b, 0o644); err != nil {
+				return fail(err)
+			}
 		}
 		failed = failed || sum.Passed() < len(sum.Results)
 	}

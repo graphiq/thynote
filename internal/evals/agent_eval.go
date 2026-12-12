@@ -489,6 +489,7 @@ func runRepeated(ctx context.Context, p llm.Provider, model string, c agentCase)
 	var fails []string
 	passes, secs, steps := 0, 0.0, 0
 	runs := max(Runs, 1)
+	var each []RunResult
 	for i := 0; i < runs; i++ {
 		var err error
 		// A rate limit isn't the model's fault: wait and try again.
@@ -504,6 +505,7 @@ func runRepeated(ctx context.Context, p llm.Provider, model string, c agentCase)
 		}
 		secs += res.Seconds
 		steps += res.Steps
+		each = append(each, RunResult{Passed: res.Passed, Seconds: res.Seconds, Detail: res.Detail})
 		if res.Passed {
 			passes++
 		} else {
@@ -514,6 +516,7 @@ func runRepeated(ctx context.Context, p llm.Provider, model string, c agentCase)
 	res.Passed = passes == runs
 	res.Seconds, res.Steps = secs/float64(runs), steps/runs
 	if runs > 1 {
+		res.Each = each
 		res.Detail = fmt.Sprintf("%d/%d runs passed", passes, runs)
 		if len(fails) > 0 {
 			res.Detail += "; " + strings.Join(dedupe(fails), " | ")

@@ -35,14 +35,22 @@ type Result struct {
 	Detail string `json:"detail,omitempty"`
 
 	// Agent cases also record what happened, for the report.
-	Category string   `json:"category,omitempty"`
-	Prompt   string   `json:"prompt,omitempty"`
-	Tools    []string `json:"tools,omitempty"`
-	Reply    string   `json:"reply,omitempty"`
-	Seconds  float64  `json:"seconds,omitempty"`
-	Steps    int      `json:"steps,omitempty"`
-	Runs     int      `json:"runs,omitempty"`   // times the case ran (agent cases, --runs)
-	Passes   int      `json:"passes,omitempty"` // of those, how many passed
+	Category string      `json:"category,omitempty"`
+	Prompt   string      `json:"prompt,omitempty"`
+	Tools    []string    `json:"tools,omitempty"`
+	Reply    string      `json:"reply,omitempty"`
+	Seconds  float64     `json:"seconds,omitempty"`
+	Steps    int         `json:"steps,omitempty"`
+	Runs     int         `json:"runs,omitempty"`   // times the case ran (agent cases, --runs)
+	Passes   int         `json:"passes,omitempty"` // of those, how many passed
+	Each     []RunResult `json:"each,omitempty"`   // every run, in order (with --runs > 1)
+}
+
+// RunResult is one run of a repeated agent case.
+type RunResult struct {
+	Passed  bool    `json:"passed"`
+	Seconds float64 `json:"seconds"`
+	Detail  string  `json:"detail,omitempty"`
 }
 
 type Summary struct {
