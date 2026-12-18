@@ -29,6 +29,7 @@ import (
 	"thynote/internal/tasks"
 	"thynote/internal/telemetry"
 	"thynote/internal/transfer"
+	"thynote/internal/window"
 )
 
 type App struct {
@@ -154,7 +155,6 @@ func (a *App) kickSync() {
 	}
 }
 
-// Startup is called by Wails once the window exists.
 // StartupLook is the saved settings the window needs before the page loads:
 // the theme's background, so it opens without a flash.
 func (a *App) StartupLook() settings.Settings {
@@ -165,7 +165,21 @@ func (a *App) StartupLook() settings.Settings {
 	return cfg
 }
 
+// SavedWindow is the window's size, position and state from last time.
+func (a *App) SavedWindow() window.State {
+	return window.Load(window.Path(a.dbPath))
+}
+
+// BeforeClose remembers the window while it still exists. It never stops the
+// close, and failing to save only means the old position comes back.
+func (a *App) BeforeClose(ctx context.Context) (prevent bool) {
+	_ = window.Save(ctx, window.Path(a.dbPath))
+	return false
+}
+
+// Startup is called by Wails once the window exists.
 func (a *App) Startup(ctx context.Context) {
+	window.Restore(ctx, a.SavedWindow()) // first: the window isn't visible yet
 	a.ctx = ctx
 	a.indexer.Start(ctx)
 	go a.deriveLoop(ctx)

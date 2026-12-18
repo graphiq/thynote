@@ -871,6 +871,7 @@ export namespace settings {
 	    noteSize: number;
 	    spellcheck: boolean;
 	    scrollbars: string;
+	    formatBar: boolean;
 	    zoom: number;
 	    theme: string;
 	    themes: Theme[];
@@ -904,6 +905,7 @@ export namespace settings {
 	        this.noteSize = source["noteSize"];
 	        this.spellcheck = source["spellcheck"];
 	        this.scrollbars = source["scrollbars"];
+	        this.formatBar = source["formatBar"];
 	        this.zoom = source["zoom"];
 	        this.theme = source["theme"];
 	        this.themes = this.convertValues(source["themes"], Theme);

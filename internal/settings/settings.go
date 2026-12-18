@@ -44,6 +44,7 @@ type Settings struct {
 
 	Spellcheck bool    `json:"spellcheck"` // underline misspelled words in notes (never in code)
 	Scrollbars string  `json:"scrollbars"` // the app's scrollbar: hidden | scrolling (while scrolling or near the edge) | always
+	FormatBar  bool    `json:"formatBar"`  // the toolbar over selected text (formatting and Ask)
 	Zoom       float64 `json:"zoom"`       // page zoom (Ctrl +/−/0), applied by the frontend
 
 	// Theme is a built-in theme id (frontend/src/lib/theme.ts) or the id of
@@ -92,6 +93,7 @@ func Defaults() Settings {
 		NoteSize:       15,
 		Spellcheck:     true,
 		Scrollbars:     "scrolling",
+		FormatBar:      true,
 		Zoom:           1,
 		Theme:          "noir-rose",
 	}

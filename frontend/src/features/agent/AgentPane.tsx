@@ -7,6 +7,7 @@ import { approvals, ask, clear, messages, running } from '../../state/agent';
 import { chatProfile, config } from '../../state/settings';
 import { agentOpen, go, settingsTab } from '../../state/ui';
 import { Icon } from '../../ui/Icon';
+import { PaneResizer } from '../../ui/PaneResizer';
 import { placeOf } from '../../lib/where';
 import { ApprovalCard } from './ApprovalCard';
 import { MessageView } from './MessageView';
@@ -27,6 +28,7 @@ export function AgentPane() {
   return (
     <aside class="agent-pane" data-open={open} aria-label={`${ASSISTANT}, the assistant`} inert={!open}>
       {mounted && <PaneBody />}
+      <PaneResizer pane="agent" label={`Resize ${ASSISTANT}'s pane`} />
     </aside>
   );
 }

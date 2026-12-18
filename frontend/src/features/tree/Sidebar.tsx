@@ -7,6 +7,7 @@ import { trash } from '../../state/trash';
 import { onEscape } from '../../lib/keys';
 import { usePresence } from '../../lib/presence';
 import { Icon } from '../../ui/Icon';
+import { PaneResizer } from '../../ui/PaneResizer';
 import { drop, editing } from './dnd';
 import { keepRover, onTreeKey } from './keys';
 import { Children } from './TreeRows';
@@ -108,6 +109,7 @@ function Panel({ leaving }: { leaving: boolean }) {
           Settings
         </button>
       </div>
+      <PaneResizer pane="sidebar" label="Resize the file tree" />
     </aside>
   );
 }

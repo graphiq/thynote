@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, type IconName } from '../../ui/Icon';
 import { askTarget } from './AskCard';
 import { place } from '../../lib/zoom';
+import { config } from '../../state/settings';
 
 /** Selection position in viewport coordinates. */
 export type BubbleState = { x: number; top: number; bottom: number };
@@ -28,6 +29,7 @@ const EDGE = 12;
  * Formatting appears only when text is selected. It's centred over the
  * selection but always kept inside the writing area (never under the file
  * tree or off the window), and flips below the text when there's no room above.
+ * Settings › Appearance can turn it off.
  */
 export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; editor: () => Editor | null }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
     el.style.visibility = 'visible';
   });
 
-  if (!pos || !ed) return null;
+  if (!pos || !ed || config.value?.formatBar === false) return null;
   return (
     <div class="bubble" ref={ref} role="toolbar" aria-label="Formatting" onKeyDown={(e) => arrowNav(e, e.currentTarget, '.bubble-btn', 'horizontal')} onMouseDown={(e) => e.preventDefault() /* keep the selection */}>
       {marks.map((m) => (

@@ -1,10 +1,11 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { bind, isMac, onEscape } from './lib/keys';
 import { newNote } from './state/notes';
 import { closeNote, goBack, goForward, restoreSession } from './state/session';
 import { refreshContext } from './state/context';
 import { reloadTree, toggleSidebar } from './state/tree';
 import { loadSettings, zoomBy } from './state/settings';
+import { followRoom } from './state/panes';
 import { agentOpen, finderOpen, go, view } from './state/ui';
 import { AgentPane } from './features/agent/AgentPane';
 import { NotePage } from './features/editor/NotePage';
@@ -24,6 +25,8 @@ import { MenuLayer } from './ui/Menu';
 import { PickerLayer } from './ui/Pickers';
 
 export function App() {
+  const shell = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => followRoom(shell.current!), []);
   useEffect(() => {
     void loadSettings();
     void restoreSession(); // the note and panes from last time
@@ -76,7 +79,7 @@ export function App() {
   }, []);
 
   return (
-    <div class="shell">
+    <div class="shell" ref={shell}>
       <Sidebar />
       <main class="main">
         <TopBar />
