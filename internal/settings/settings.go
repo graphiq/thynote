@@ -47,6 +47,10 @@ type Settings struct {
 	FormatBar  bool    `json:"formatBar"`  // the toolbar over selected text (formatting and Ask)
 	Zoom       float64 `json:"zoom"`       // page zoom (Ctrl +/−/0), applied by the frontend
 
+	// VaultMinutes is how long locked notes stay unlocked with nobody using
+	// the app; 0 = until thynote is closed.
+	VaultMinutes int `json:"vaultMinutes"`
+
 	// Theme is a built-in theme id (frontend/src/lib/theme.ts) or the id of
 	// one of Themes, the user's own.
 	Theme  string  `json:"theme"`
@@ -94,6 +98,7 @@ func Defaults() Settings {
 		Spellcheck:     true,
 		Scrollbars:     "scrolling",
 		FormatBar:      true,
+		VaultMinutes:   10,
 		Zoom:           1,
 		Theme:          "noir-rose",
 	}
@@ -103,6 +108,7 @@ var (
 	keepAlives      = map[string]bool{"1m": true, "5m": true, "30m": true, "forever": true}
 	selectionModels = map[string]bool{"assistant": true, "local": true}
 	smartTaskModes  = map[string]bool{"off": true, "local": true, "assistant": true}
+	vaultMinutes    = map[int]bool{0: true, 1: true, 5: true, 10: true, 30: true, 60: true}
 	scrollbarModes  = map[string]bool{"hidden": true, "scrolling": true, "always": true}
 )
 
@@ -133,6 +139,9 @@ func (s Settings) normalize() Settings {
 	}
 	if !scrollbarModes[s.Scrollbars] {
 		s.Scrollbars = d.Scrollbars
+	}
+	if !vaultMinutes[s.VaultMinutes] {
+		s.VaultMinutes = d.VaultMinutes
 	}
 	if s.LocalModel == "" {
 		s.LocalModel = d.LocalModel

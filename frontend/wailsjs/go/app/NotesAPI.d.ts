@@ -15,6 +15,8 @@ export function Delete(arg1:string):Promise<void>;
 
 export function DeleteFolder(arg1:string):Promise<void>;
 
+export function DeleteFolderAndNotes(arg1:string):Promise<notes.DeletedFolder>;
+
 export function DeleteForever(arg1:string):Promise<void>;
 
 export function EmptyTrash():Promise<number>;
@@ -32,6 +34,8 @@ export function Recent(arg1:number):Promise<Array<notes.Summary>>;
 export function RenameFolder(arg1:string,arg2:string):Promise<void>;
 
 export function Restore(arg1:string):Promise<void>;
+
+export function RestoreFolder(arg1:notes.DeletedFolder):Promise<void>;
 
 export function RestoreVersion(arg1:string,arg2:string):Promise<void>;
 

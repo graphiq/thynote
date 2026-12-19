@@ -6,6 +6,6 @@ export function Open(arg1) {
   return window['go']['app']['MediaAPI']['Open'](arg1);
 }
 
-export function Pick() {
-  return window['go']['app']['MediaAPI']['Pick']();
+export function Pick(arg1) {
+  return window['go']['app']['MediaAPI']['Pick'](arg1);
 }

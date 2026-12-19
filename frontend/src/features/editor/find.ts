@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 type Match = { from: number; to: number };
@@ -78,6 +78,12 @@ export const Find = Extension.create({
     ];
   },
 });
+
+/** The match the find bar is on, if any. */
+export function currentMatch(state: EditorState): Match | undefined {
+  const s = key.getState(state);
+  return s?.matches[s.index];
+}
 
 function sync(editor: Editor) {
   const s = key.getState(editor.state)!;

@@ -12,6 +12,10 @@ export type SaveState = 'saved' | 'pending' | 'saving' | 'error';
 
 export const current = signal<notes.Note | null>(null);
 export const title = signal('');
+/** The open note is locked: its text isn't here, and only the lock screen can be shown. */
+export const sealed = computed(() => !!current.value?.locked && !current.value.open);
+/** Goes up when the editor must load the open note again from scratch (reloadCurrent). */
+export const reloads = signal(0);
 export const saveState = signal<SaveState>('saved');
 /** True while startup reopens the last note: the page stays blank meanwhile, so the empty screen never flashes. */
 export const restoring = signal(true);
@@ -123,6 +127,7 @@ async function followExternal(id: string) {
 }
 
 export function markDirty() {
+  if (sealed.peek()) return; // behind the lock screen there's nothing of the note to change, or to save over it
   version++;
   saveState.value = 'pending';
   clearTimeout(timer);
@@ -130,6 +135,7 @@ export function markDirty() {
 }
 
 export function setTitle(t: string) {
+  if (sealed.peek()) return;
   title.value = t;
   markDirty();
 }
@@ -144,6 +150,7 @@ export function flush(): Promise<void> {
 async function saveOnce() {
   const note = current.peek();
   if (!note || saveState.peek() === 'saved') return;
+  if (note.locked && !note.open) return; // locked again before this was saved: it's saved once unlocked
   const v = version;
   const body = getBody ? getBody() : note.body;
   saveState.value = 'saving';
@@ -165,6 +172,35 @@ async function saveOnce() {
 
 window.addEventListener('blur', () => void flush());
 document.addEventListener('visibilitychange', () => void flush());
+
+/**
+ * Show the open note afresh: it was locked or unlocked, so its text and files
+ * are others now, and undo mustn't reach back across that. If it was locked
+ * with typing still unsaved (rare: that's saved within a second), the typing
+ * stays in the editor, behind the lock screen, and is saved after unlocking.
+ */
+export async function reloadCurrent() {
+  await chain;
+  const mine = current.peek();
+  if (!mine) return;
+  let fresh: notes.Note;
+  try {
+    fresh = await Notes.Get(mine.id);
+  } catch (e) {
+    return toast(message(e));
+  }
+  if (current.peek()?.id !== mine.id) return;
+  if (saveState.peek() !== 'saved') {
+    current.value = { ...current.peek()!, locked: fresh.locked, open: fresh.open } as notes.Note;
+    if (!fresh.locked || fresh.open) void flush();
+    return;
+  }
+  batch(() => {
+    current.value = fresh;
+    title.value = fresh.title;
+    reloads.value++;
+  });
+}
 
 function show(n: notes.Note, filed: schedule.Context | null = null) {
   batch(() => {

@@ -61,7 +61,7 @@ func (a *App) runSmartScan(noteID string) {
 	s.mu.Unlock()
 
 	cfg := a.config()
-	if cfg.SmartTasks == "off" || a.ctx == nil {
+	if cfg.SmartTasks == "off" || !a.started.Load() {
 		return
 	}
 	s.running.Lock()

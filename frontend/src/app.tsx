@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { bind, isMac, onEscape } from './lib/keys';
-import { newNote } from './state/notes';
+import { newNote, sealed } from './state/notes';
 import { closeNote, goBack, goForward, restoreSession } from './state/session';
+import { refreshVault } from './state/vault';
 import { refreshContext } from './state/context';
 import { reloadTree, toggleSidebar } from './state/tree';
 import { loadSettings, zoomBy } from './state/settings';
@@ -17,6 +18,7 @@ import { ScheduleView } from './features/schedule/ScheduleView';
 import { SettingsView } from './features/settings/SettingsView';
 import { TasksView } from './features/tasks/TasksView';
 import { TrashView } from './features/trash/TrashView';
+import { VaultDialog } from './features/vault/VaultDialog';
 import { HistoryDialog } from './features/editor/History';
 import { TopBar } from './features/shell/TopBar';
 import { Sidebar } from './features/tree/Sidebar';
@@ -29,6 +31,7 @@ export function App() {
   useLayoutEffect(() => followRoom(shell.current!), []);
   useEffect(() => {
     void loadSettings();
+    void refreshVault();
     void restoreSession(); // the note and panes from last time
     void refreshContext();
     void reloadTree(); // titles for @mentions, even with the tree closed
@@ -36,7 +39,7 @@ export function App() {
       bind('mod+k', () => (finderOpen.value = !finderOpen.value)),
       bind('mod+n', () => void newNote()),
       bind('mod+\\', toggleSidebar),
-      bind('mod+f', () => view.peek() === 'note' && openFind()),
+      bind('mod+f', () => view.peek() === 'note' && !sealed.peek() && openFind()),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+w', () => view.peek() === 'note' && void closeNote()),
       bind('mod+,', () => go('settings')),
@@ -92,6 +95,7 @@ export function App() {
       <Toasts />
       <ConfirmDialog />
       <HistoryDialog />
+      <VaultDialog />
       <MenuLayer />
       <PickerLayer />
     </div>

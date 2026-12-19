@@ -6,6 +6,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { askTarget } from './AskCard';
 import { place } from '../../lib/zoom';
 import { config } from '../../state/settings';
+import { current } from '../../state/notes';
 
 /** Selection position in viewport coordinates. */
 export type BubbleState = { x: number; top: number; bottom: number };
@@ -55,11 +56,16 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
           <Icon name={m.icon} size={16} />
         </button>
       ))}
-      <span class="bubble-sep" role="separator" />
-      <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
-        <Icon name="assistant" size={16} />
-        Ask
-      </button>
+      {/* Asking sends the passage to a model and logs it: never from a locked note. */}
+      {!current.value?.locked && (
+        <>
+          <span class="bubble-sep" role="separator" />
+          <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
+            <Icon name="assistant" size={16} />
+            Ask
+          </button>
+        </>
+      )}
     </div>
   );
 }

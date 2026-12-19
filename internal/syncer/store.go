@@ -212,7 +212,7 @@ func (st *store) collect(ctx context.Context, recs map[string]*Record) ([]item, 
 		updated int64
 	}
 	var stale []stamp
-	rows, err := st.db.QueryContext(ctx, `SELECT id, updated_at FROM notes`)
+	rows, err := st.db.QueryContext(ctx, `SELECT n.id, n.updated_at FROM notes n WHERE `+notLocked)
 	if err != nil {
 		return nil, err
 	}
@@ -327,7 +327,7 @@ func (st *store) others(ctx context.Context, recs map[string]*Record) (map[strin
 
 func (st *store) allMeta(ctx context.Context) ([]notes.SyncedMeta, error) {
 	rows, err := st.db.QueryContext(ctx,
-		`SELECT n.id, COALESCE(f.name, ''), n.icon, n.context, n.deleted_at FROM notes n LEFT JOIN folders f ON f.id = n.folder_id`)
+		`SELECT n.id, COALESCE(f.name, ''), n.icon, n.context, n.deleted_at FROM notes n LEFT JOIN folders f ON f.id = n.folder_id WHERE `+notLocked)
 	if err != nil {
 		return nil, err
 	}
@@ -471,7 +471,7 @@ func (st *store) allCalendars(ctx context.Context) ([]calendarData, error) {
 func (st *store) payload(ctx context.Context, key string) ([]byte, error) {
 	if strings.HasPrefix(key, kindNote) {
 		var c notes.SyncedContent
-		err := st.db.QueryRowContext(ctx, `SELECT id, title, body, created_at, updated_at FROM notes WHERE id = ?`, key[len(kindNote):]).
+		err := st.db.QueryRowContext(ctx, `SELECT n.id, n.title, n.body, n.created_at, n.updated_at FROM notes n WHERE n.id = ? AND `+notLocked, key[len(kindNote):]).
 			Scan(&c.ID, &c.Title, &c.Body, &c.CreatedAt, &c.UpdatedAt)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
@@ -491,6 +491,10 @@ func (st *store) payload(ctx context.Context, key string) ([]byte, error) {
 // scan records every change made here since the last scan.
 func (st *store) scan(ctx context.Context) error {
 	st.retryPending(ctx)
+	before, err := lockedNotes(ctx, st.db)
+	if err != nil {
+		return err
+	}
 	recs, err := st.records(ctx)
 	if err != nil {
 		return err
@@ -505,9 +509,18 @@ func (st *store) scan(ctx context.Context) error {
 		return err
 	}
 	defer tx.Rollback()
+	// A note locked since the scan began is missing from items, not gone.
+	after, err := lockedNotes(ctx, tx)
+	if err != nil {
+		return err
+	}
+	locked := func(key string) bool { id := noteOf(key); return before[id] || after[id] }
 	present := make(map[string]bool, len(items))
 	for _, it := range items {
 		present[it.key] = true
+		if locked(it.key) {
+			continue
+		}
 		r := recs[it.key]
 		if r != nil && r.pending != nil {
 			continue
@@ -534,7 +547,7 @@ func (st *store) scan(ctx context.Context) error {
 		}
 	}
 	for key, r := range recs {
-		if present[key] || r.Deleted || r.pending != nil || !canVanish(key) {
+		if present[key] || r.Deleted || r.pending != nil || !canVanish(key) || locked(key) {
 			continue
 		}
 		next := Record{Key: key, VV: r.VV.merged(nil), MTime: now, Origin: st.replica, Deleted: true, Lost: r.Lost}
@@ -544,6 +557,42 @@ func (st *store) scan(ctx context.Context) error {
 		}
 	}
 	return tx.Commit()
+}
+
+// Locked notes (internal/vault) don't sync. Here their rows are empty, and
+// that must reach no other computer as an edit or a deletion; nor may anything
+// that arrives for one be written here in the clear. Their records rest as they
+// are, and once the lock is removed the note syncs again as one just edited.
+const notLocked = `NOT EXISTS (SELECT 1 FROM locked_notes l WHERE l.note_id = n.id)`
+
+func lockedNotes(ctx context.Context, q interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}) (map[string]bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT note_id FROM locked_notes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// noteOf is the note a record is about; "" for other kinds.
+func noteOf(key string) string {
+	for _, kind := range []string{kindNote, kindMeta, kindDone, kindTask + "n:"} {
+		if rest, ok := strings.CutPrefix(key, kind); ok {
+			id, _, _ := strings.Cut(rest, ":")
+			return id
+		}
+	}
+	return ""
 }
 
 // canVanish: a missing row means it was deleted here. Not for "ticked off"
@@ -576,8 +625,15 @@ func digest(recs map[string]*Record) string {
 // something here.
 func (st *store) merge(ctx context.Context, batch []Record) (int, error) {
 	sortForApply(batch)
+	locked, err := lockedNotes(ctx, st.db)
+	if err != nil {
+		return 0, err
+	}
 	applied := 0
 	for _, remote := range batch {
+		if locked[noteOf(remote.Key)] {
+			continue
+		}
 		recs, err := st.recordOf(ctx, remote.Key)
 		if err != nil {
 			return applied, err

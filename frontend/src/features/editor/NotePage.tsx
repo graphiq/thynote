@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { current, restoring, setTitle, title } from '../../state/notes';
+import { current, restoring, sealed, setTitle, title } from '../../state/notes';
 import { Icon } from '../../ui/Icon';
 import { NoteIcon } from '../../ui/NoteIcon';
 import { openIconPicker } from '../../ui/Pickers';
@@ -7,6 +7,7 @@ import { Editor, editorInstance, focusBody } from './Editor';
 import { FindBar } from './FindBar';
 import { Backlinks } from './Backlinks';
 import { NoNote } from './NoNote';
+import { LockScreen } from '../vault/LockScreen';
 
 const SAVE_DELAY_MS = 200;
 
@@ -74,12 +75,14 @@ function useReadingPosition(id?: string) {
 
 export function NotePage() {
   const id = current.value?.id;
-  const pageRef = useReadingPosition(id);
+  const locked = sealed.value;
+  const pageRef = useReadingPosition(locked ? undefined : id);
 
   return (
     <>
       {!id && !restoring.value && <NoNote />}
-      <div ref={pageRef} class="note-page" hidden={!id}>
+      {locked && <LockScreen key={id} />}
+      <div ref={pageRef} class="note-page" hidden={!id || locked}>
         <FindBar editor={editorInstance} />
         <article class="note-column">
           <NoteHead />

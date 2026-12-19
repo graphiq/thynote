@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -22,13 +21,15 @@ import (
 const (
 	dbEntry    = "thynote.db"
 	manifest   = "thynote-backup.json"
-	mediaEntry = "media/"
 	pendingDir = "restore-pending"
 )
 
-// mediaName matches media.Store's content-addressed file names, so a
-// backup can't write anything else into the media folder.
-var mediaName = regexp.MustCompile(`^[0-9a-f]{64}(\.[a-z0-9]{1,10})?$`)
+// folders are what a backup holds besides the database, with the only file
+// names each may contain, so a backup can't write anything else into them.
+var folders = map[string]*regexp.Regexp{
+	"media":  regexp.MustCompile(`^[0-9a-f]{64}(\.[a-z0-9]{1,10})?$`), // internal/media, named by content
+	"locked": regexp.MustCompile(`^[0-9a-f]{32}$`),                    // internal/vault, encrypted
+}
 
 type info struct {
 	App     string `json:"app"`
@@ -37,8 +38,9 @@ type info struct {
 }
 
 // Backup writes everything to one .zip at out: a consistent copy of the
-// database (VACUUM INTO, safe while the app runs) and every media file.
-func Backup(ctx context.Context, db *sql.DB, mediaDir, out string) error {
+// database (VACUUM INTO, safe while the app runs) and every file beside it.
+// Locked notes and their files go in as they are: encrypted.
+func Backup(ctx context.Context, db *sql.DB, dataDir, out string) error {
 	tmpDir, err := os.MkdirTemp("", "thynote-backup-*")
 	if err != nil {
 		return err
@@ -68,17 +70,19 @@ func Backup(ctx context.Context, db *sql.DB, mediaDir, out string) error {
 		if err := addFile(zw, dbEntry, snap); err != nil {
 			return err
 		}
-		entries, err := os.ReadDir(mediaDir)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		for _, e := range entries {
-			if ctx.Err() != nil {
-				return ctx.Err()
+		for folder, valid := range folders {
+			entries, err := os.ReadDir(filepath.Join(dataDir, folder))
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
 			}
-			if e.Type().IsRegular() && mediaName.MatchString(e.Name()) {
-				if err := addFile(zw, mediaEntry+e.Name(), filepath.Join(mediaDir, e.Name())); err != nil {
-					return err
+			for _, e := range entries {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if e.Type().IsRegular() && valid.MatchString(e.Name()) {
+					if err := addFile(zw, folder+"/"+e.Name(), filepath.Join(dataDir, folder, e.Name())); err != nil {
+						return err
+					}
 				}
 			}
 		}
@@ -140,17 +144,19 @@ func StageRestore(zipPath, dataDir string) (created string, err error) {
 
 	dir := filepath.Join(dataDir, pendingDir)
 	os.RemoveAll(dir)
-	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
-		return "", err
+	for folder := range folders {
+		if err := os.MkdirAll(filepath.Join(dir, folder), 0o700); err != nil {
+			return "", err
+		}
 	}
 	for _, f := range zr.File {
 		var dst string
-		switch {
-		case f.Name == dbEntry:
+		folder, name, _ := strings.Cut(f.Name, "/")
+		if f.Name == dbEntry {
 			dst = filepath.Join(dir, dbEntry)
-		case strings.HasPrefix(f.Name, mediaEntry) && mediaName.MatchString(path.Base(f.Name)) && path.Dir(f.Name) == "media":
-			dst = filepath.Join(dir, "media", path.Base(f.Name))
-		default:
+		} else if valid := folders[folder]; valid != nil && valid.MatchString(name) {
+			dst = filepath.Join(dir, folder, name)
+		} else {
 			continue // anything else is ignored, never written
 		}
 		if err := extract(f, dst); err != nil {
@@ -201,8 +207,8 @@ func PendingRestore(dbPath string) bool {
 
 // ApplyPendingRestore swaps a staged backup in. It runs before the database
 // is opened. The current database is kept beside it as
-// thynote.db.before-restore-<time>, so nothing is ever lost; media files
-// are merged (they're content-addressed, so nothing collides).
+// thynote.db.before-restore-<time>, so nothing is ever lost; files
+// are merged (named by their content or at random, so nothing collides).
 func ApplyPendingRestore(dbPath string) (bool, error) {
 	dataDir := filepath.Dir(dbPath)
 	dir := filepath.Join(dataDir, pendingDir)
@@ -222,15 +228,19 @@ func ApplyPendingRestore(dbPath string) (bool, error) {
 	if err := os.Rename(staged, dbPath); err != nil {
 		return false, err
 	}
-	mediaDir := filepath.Join(dataDir, "media")
-	os.MkdirAll(mediaDir, 0o700)
-	if entries, err := os.ReadDir(filepath.Join(dir, "media")); err == nil {
+	for folder := range folders {
+		to := filepath.Join(dataDir, folder)
+		os.MkdirAll(to, 0o700)
+		entries, err := os.ReadDir(filepath.Join(dir, folder))
+		if err != nil {
+			continue // staged by an older version, without this folder
+		}
 		for _, e := range entries {
-			dst := filepath.Join(mediaDir, e.Name())
+			dst := filepath.Join(to, e.Name())
 			if _, err := os.Stat(dst); err == nil {
 				continue
 			}
-			os.Rename(filepath.Join(dir, "media", e.Name()), dst)
+			os.Rename(filepath.Join(dir, folder, e.Name()), dst)
 		}
 	}
 	return true, os.RemoveAll(dir)

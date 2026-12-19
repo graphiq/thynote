@@ -26,6 +26,10 @@ export function DeleteFolder(arg1) {
   return window['go']['app']['NotesAPI']['DeleteFolder'](arg1);
 }
 
+export function DeleteFolderAndNotes(arg1) {
+  return window['go']['app']['NotesAPI']['DeleteFolderAndNotes'](arg1);
+}
+
 export function DeleteForever(arg1) {
   return window['go']['app']['NotesAPI']['DeleteForever'](arg1);
 }
@@ -60,6 +64,10 @@ export function RenameFolder(arg1, arg2) {
 
 export function Restore(arg1) {
   return window['go']['app']['NotesAPI']['Restore'](arg1);
+}
+
+export function RestoreFolder(arg1) {
+  return window['go']['app']['NotesAPI']['RestoreFolder'](arg1);
 }
 
 export function RestoreVersion(arg1, arg2) {

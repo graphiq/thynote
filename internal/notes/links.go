@@ -2,8 +2,51 @@ package notes
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 )
+
+// RelabelMentions sets the title a body remembers for the notes it mentions
+// with this id, and reports whether anything changed. (The editor shows the
+// current title; the remembered one is for search and for deleted notes.)
+func RelabelMentions(body, id, label string) (string, bool) {
+	if !strings.Contains(body, id) {
+		return body, false
+	}
+	var doc any
+	d := json.NewDecoder(strings.NewReader(body))
+	d.UseNumber()
+	if d.Decode(&doc) != nil {
+		return body, false
+	}
+	changed := false
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			if attrs, ok := v["attrs"].(map[string]any); ok && v["type"] == "mention" && attrs["id"] == id && attrs["label"] != label {
+				attrs["label"] = label
+				changed = true
+			}
+			for _, c := range v {
+				walk(c)
+			}
+		case []any:
+			for _, c := range v {
+				walk(c)
+			}
+		}
+	}
+	walk(doc)
+	if !changed {
+		return body, false
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return body, false
+	}
+	return string(out), true
+}
 
 // Link is a note that mentions another.
 type Link struct {

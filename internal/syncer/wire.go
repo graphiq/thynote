@@ -330,9 +330,13 @@ func serveIndex(ctx context.Context, w wire, st *store, req request) error {
 	if digest(recs) == req.Digest {
 		return w.send(indexReply{Same: true})
 	}
+	locked, err := lockedNotes(ctx, st.db)
+	if err != nil {
+		return err
+	}
 	reply := indexReply{Records: make([]Record, 0, len(recs))}
 	for _, r := range recs {
-		if r.pending == nil {
+		if r.pending == nil && !locked[noteOf(r.Key)] {
 			reply.Records = append(reply.Records, *r)
 		}
 	}

@@ -242,6 +242,32 @@
   pointer-events: none;
 }
 
+/* Formulas (math.ts): drawn over their text, which shows while being edited. */
+.prose .math-source {
+  display: none;
+}
+.prose .math {
+  direction: ltr; /* also in an Arabic note */
+  unicode-bidi: isolate;
+  cursor: text;
+}
+.prose .math .katex {
+  font-size: 1.08em;
+}
+.prose .math-display {
+  display: block;
+  margin: 0.5em 0;
+  overflow: auto hidden; /* a wide one scrolls */
+  text-align: center;
+}
+.prose .math-display .katex-display {
+  margin: 0;
+  padding: 0.2em 0;
+}
+.prose .math-raw {
+  color: var(--text-3);
+}
+
 /* Selection bubble -------------------------------------------------------- */
 
 /* Fixed to the viewport; Bubble.tsx places and clamps it before it shows. */

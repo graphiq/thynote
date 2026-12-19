@@ -21,6 +21,8 @@ type Exported struct {
 	Dir   string `json:"dir"`
 	Notes int    `json:"notes"`
 	Files int    `json:"files"`
+	// Locked notes are left out: an export is readable by anyone.
+	Locked int `json:"locked"`
 }
 
 var placeholder = regexp.MustCompile(`!\[([^\]]*)\]\(attachment\)`)
@@ -34,6 +36,9 @@ func ExportMarkdown(ctx context.Context, ns *notes.Service, store *media.Store, 
 	res := Exported{Dir: root}
 	ids, err := ns.AllIDs(ctx)
 	if err != nil {
+		return res, err
+	}
+	if res.Locked, err = ns.LockedCount(ctx); err != nil {
 		return res, err
 	}
 	if err := os.MkdirAll(root, 0o755); err != nil {

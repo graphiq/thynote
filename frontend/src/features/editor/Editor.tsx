@@ -5,12 +5,13 @@ import { EditorState } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { attachBody, current, markDirty } from '../../state/notes';
+import { attachBody, current, markDirty, reloads } from '../../state/notes';
 import { config } from '../../state/settings';
 import { AskCard, askTarget } from './AskCard';
 import { Bubble, type BubbleState } from './Bubble';
 import { CodeBlock } from './codeblock';
 import { Direction } from './direction';
+import { MathPreview } from './math';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
 import { NoteMention } from './mentions';
@@ -84,6 +85,7 @@ export function Editor() {
         Subscript,
         NoteMention,
         Find,
+        MathPreview,
       ],
       editorProps: {
         // A function, so the spellcheck setting applies live (re-read on each update).
@@ -150,8 +152,9 @@ export function Editor() {
       loadedId.current = null;
       return;
     }
-    if (!editor || loadedId.current === note.id) return;
-    loadedId.current = note.id;
+    const load = `${note.id} ${reloads.value}`;
+    if (!editor || loadedId.current === load) return;
+    loadedId.current = load;
     editor.commands.setContent(parse(note.body), { emitUpdate: false });
     const { doc, plugins } = editor.state;
     editor.view.updateState(EditorState.create({ doc, plugins }));

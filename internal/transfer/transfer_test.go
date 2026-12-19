@@ -47,7 +47,7 @@ func TestBackupAndRestore(t *testing.T) {
 
 	zipPath := filepath.Join(t.TempDir(), "backup.zip")
 	db, _ := store.Open(w.dbPath) // a second handle, as the app would have
-	if err := Backup(ctx, db, filepath.Join(src, "media"), zipPath); err != nil {
+	if err := Backup(ctx, db, src, zipPath); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -103,6 +103,8 @@ func TestStageRestoreRefusesOtherFiles(t *testing.T) {
 		"../escape.txt":    "nope",
 		"media/../../x.sh": "nope",
 		"media/not-a-hash": "nope",
+		"locked/plain.txt": "nope",
+		"locked/../../y":   "nope",
 	})
 	if _, err := StageRestore(evil, dir); err != nil {
 		t.Fatal(err)

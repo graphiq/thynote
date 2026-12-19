@@ -9,6 +9,7 @@ import { Appearance } from './Appearance';
 import { OllamaServer } from './OllamaServer';
 import { ProviderRow } from './ProviderRow';
 import { SmartFeatures } from './SmartFeatures';
+import { LockedNotes } from './LockedNotes';
 import { SyncSettings } from './SyncSettings';
 import { YourData } from './YourData';
 import './settings.css';
@@ -19,6 +20,7 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'smart', label: 'Intelligence' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'sync', label: 'Sync' },
+  { id: 'locked', label: 'Locked notes' },
   { id: 'data', label: 'Your data' },
   { id: 'general', label: 'General' },
 ];
@@ -164,6 +166,10 @@ export function SettingsView() {
 
           <Panel id="sync">
             <SyncSettings />
+          </Panel>
+
+          <Panel id="locked">
+            <LockedNotes />
           </Panel>
 
           <Panel id="data">

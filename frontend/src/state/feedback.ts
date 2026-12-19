@@ -30,20 +30,28 @@ export type ConfirmRequest = {
   title: string;
   body?: string;
   confirm: string;
-  resolve: (ok: boolean) => void;
+  /** A switch, off at first, for doing more than what was asked; body then replaces the text above. */
+  option?: { label: string; body: string };
+  resolve: (ok: boolean, option: boolean) => void;
 };
 
 export const confirmation = signal<ConfirmRequest | null>(null);
 
-export function confirm(title: string, confirmLabel: string, body?: string): Promise<boolean> {
+export async function confirm(title: string, confirmLabel: string, body?: string): Promise<boolean> {
+  return (await confirmWith(title, confirmLabel, body)).ok;
+}
+
+/** confirm, with a switch in it. */
+export function confirmWith(title: string, confirmLabel: string, body?: string, option?: ConfirmRequest['option']): Promise<{ ok: boolean; option: boolean }> {
   return new Promise((resolve) => {
     confirmation.value = {
       title,
       body,
       confirm: confirmLabel,
-      resolve: (ok) => {
+      option,
+      resolve: (ok, option) => {
         confirmation.value = null;
-        resolve(ok);
+        resolve({ ok, option: ok && option });
       },
     };
   });
