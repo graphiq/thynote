@@ -244,6 +244,19 @@ func (v *Vault) serve(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "file"+m[2], time.Time{}, f)
 }
 
+// OpenFile decrypts a file by its address, for reading.
+func (v *Vault) OpenFile(ctx context.Context, src string) (io.ReadCloser, error) {
+	m := sealedRef.FindStringSubmatch(src)
+	if m == nil {
+		return nil, notes.ErrNotFound
+	}
+	f, _, err := v.openFile(ctx, m[1])
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
 // OpenCopy decrypts a file to a plain copy another app can open, and returns
 // where it is. Copies are deleted when the vault closes.
 func (v *Vault) OpenCopy(ctx context.Context, src string) (string, error) {

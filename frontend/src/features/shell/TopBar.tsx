@@ -9,6 +9,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Ring } from '../../ui/Ring';
 import { NoteCrumbs } from './NoteCrumbs';
 import { historyOpen } from '../editor/History';
+import { exportOpen } from '../export/ExportDialog';
 import { closeVault, lockNote, removeLock, vault } from '../../state/vault';
 import { closeNote } from '../../state/session';
 import './shell.css';
@@ -123,6 +124,7 @@ function More() {
           {item('chart', 'Usage & performance', () => go('insights'))}
           {vault.value.open && vault.value.locked > 0 && item('lock', 'Lock my notes now', () => void closeVault())}
           {view.value === 'note' && current.value && !sealed.value && item('clock', 'Version history', () => (historyOpen.value = true))}
+          {view.value === 'note' && current.value && !sealed.value && item('download', 'Export note', () => (exportOpen.value = true))}
           {view.value === 'note' &&
             current.value &&
             (current.value.locked

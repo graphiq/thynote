@@ -3,8 +3,10 @@ package transfer
 import (
 	"context"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -64,39 +66,23 @@ func ExportMarkdown(ctx context.Context, ns *notes.Service, store *media.Store, 
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return res, err
 		}
-		title := strings.TrimSpace(n.Title)
-		if title == "" {
-			title = "Untitled"
-		}
-		file := uniqueFile(filepath.Join(dir, safeName(title)), used)
+		file := uniqueFile(filepath.Join(dir, FileName(n.Title)), used)
 
-		// Point each ![name](attachment) at its copied file, in order.
-		refs := notes.MediaRefs(n.Body)
 		up := strings.Repeat("../", len(segs))
-		k := 0
-		md := placeholder.ReplaceAllStringFunc(notes.Markdown(n.Body), func(m string) string {
-			if k >= len(refs) {
-				return m
-			}
-			ref := refs[k]
-			k++
+		md := linkedMarkdown(n.Body, func(ref notes.MediaRef) (string, bool) {
 			src, ok := store.Path(ref.Src)
 			if !ok {
-				return m
+				return "", false
 			}
 			name := filepath.Base(src)
 			if !copied[name] {
 				if err := copyFile(src, filepath.Join(root, "attachments", name)); err != nil {
-					return m
+					return "", false
 				}
 				copied[name] = true
 				res.Files++
 			}
-			alt := ref.Name
-			if alt == "" {
-				alt = name
-			}
-			return "![" + alt + "](" + up + "attachments/" + name + ")"
+			return up + "attachments/" + name, true
 		})
 		if err := os.WriteFile(file, []byte(md+"\n"), 0o644); err != nil {
 			return res, err
@@ -104,6 +90,70 @@ func ExportMarkdown(ctx context.Context, ns *notes.Service, store *media.Store, 
 		res.Notes++
 	}
 	return res, nil
+}
+
+// linkedMarkdown is a note's Markdown with each ![name](attachment) pointed at
+// its file, in order. link puts a file in place and says where that is.
+func linkedMarkdown(body string, link func(notes.MediaRef) (string, bool)) string {
+	refs := notes.MediaRefs(body)
+	k := 0
+	return placeholder.ReplaceAllStringFunc(notes.Markdown(body), func(m string) string {
+		if k >= len(refs) {
+			return m
+		}
+		ref := refs[k]
+		k++
+		target, ok := link(ref)
+		if !ok {
+			return m
+		}
+		alt := ref.Name
+		if alt == "" {
+			alt = path.Base(target)
+		}
+		return "![" + alt + "](" + target + ")"
+	})
+}
+
+// ExportNote writes one note as Markdown to file. Files it shows, read with
+// open, go into attachments/ beside it.
+func ExportNote(n notes.Note, file string, open func(src string) (io.ReadCloser, error)) error {
+	var failed error
+	md := linkedMarkdown(n.Body, func(ref notes.MediaRef) (string, bool) {
+		in, err := open(ref.Src)
+		if err != nil {
+			return "", false // gone already: the note shows it as missing too
+		}
+		defer in.Close()
+		target := "attachments/" + path.Base(ref.Src)
+		dst := filepath.Join(filepath.Dir(file), filepath.FromSlash(target))
+		if _, err := os.Stat(dst); err == nil {
+			return target, true // names are unique to their content
+		}
+		b, err := io.ReadAll(in)
+		if err == nil {
+			err = os.MkdirAll(filepath.Dir(dst), 0o755)
+		}
+		if err == nil {
+			err = os.WriteFile(dst, b, 0o644)
+		}
+		if err != nil {
+			failed = err
+		}
+		return target, err == nil
+	})
+	if failed != nil {
+		return failed
+	}
+	return os.WriteFile(file, []byte(md+"\n"), 0o644)
+}
+
+// FileName suggests a file name for a note, without an extension.
+func FileName(title string) string {
+	if strings.TrimSpace(title) == "" {
+		return "Untitled"
+	}
+	return safeName(title)
 }
 
 // safeName makes a title usable as a file or folder name on every OS.

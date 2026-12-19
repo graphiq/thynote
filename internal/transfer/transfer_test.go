@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,36 @@ func newWorld(t *testing.T, dir string) world {
 		t.Fatal(err)
 	}
 	return world{dbPath: dbPath, notes: notes.NewService(db), media: ms, close: func() { db.Close() }}
+}
+
+// One note as Markdown: its files go beside it, and a title that can't be a
+// file name still gives one.
+func TestExportNote(t *testing.T) {
+	dir := t.TempDir()
+	n := notes.Note{Title: "Lab 3: waves?", Body: `{"type":"doc","content":[
+		{"type":"paragraph","content":[{"type":"text","text":"$x_{1}$ "},{"type":"text","text":"bold","marks":[{"type":"bold"}]}]},
+		{"type":"media","attrs":{"src":"/sealed/ab12.png","name":"map.png"}},
+		{"type":"media","attrs":{"src":"/media/gone.png","name":"gone.png"}}]}`}
+	file := filepath.Join(dir, FileName(n.Title)+".md")
+	err := ExportNote(n, file, func(src string) (io.ReadCloser, error) {
+		if src == "/media/gone.png" {
+			return nil, os.ErrNotExist
+		}
+		return io.NopCloser(strings.NewReader("picture")), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(file)
+	if err != nil || string(got) != "$x_{1}$ **bold**\n\n![map.png](attachments/ab12.png)\n\n![gone.png](attachment)\n" {
+		t.Fatalf("%q %v", got, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "attachments", "ab12.png")); string(b) != "picture" {
+		t.Fatalf("its file: %q", b)
+	}
+	if FileName(" ") != "Untitled" {
+		t.Fatal("no title")
+	}
 }
 
 // A backup restores into a fresh install: notes, folders and media files,

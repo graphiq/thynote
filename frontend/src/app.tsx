@@ -20,6 +20,7 @@ import { TasksView } from './features/tasks/TasksView';
 import { TrashView } from './features/trash/TrashView';
 import { VaultDialog } from './features/vault/VaultDialog';
 import { HistoryDialog } from './features/editor/History';
+import { ExportDialog } from './features/export/ExportDialog';
 import { TopBar } from './features/shell/TopBar';
 import { Sidebar } from './features/tree/Sidebar';
 import { ConfirmDialog, Toasts } from './ui/Feedback';
@@ -95,6 +96,7 @@ export function App() {
       <Toasts />
       <ConfirmDialog />
       <HistoryDialog />
+      <ExportDialog />
       <VaultDialog />
       <MenuLayer />
       <PickerLayer />

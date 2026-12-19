@@ -5,9 +5,15 @@ import {app} from '../models';
 
 export function Backup():Promise<string>;
 
+export function CanPDF():Promise<boolean>;
+
 export function ExportMarkdown():Promise<transfer.Exported>;
 
+export function ExportNote(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function ImportMarkdown():Promise<transfer.Imported>;
+
+export function OpenExported(arg1:string):Promise<void>;
 
 export function Restart():Promise<void>;
 

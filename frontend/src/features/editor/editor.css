@@ -223,7 +223,8 @@
   width: 0.28em;
   height: 0.52em;
   margin-top: -0.1em;
-  border: solid var(--accent-ink);
+  border-style: solid; /* written out: export copies this rule, and browsers lose a var() in a shorthand */
+  border-color: var(--accent-ink);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
