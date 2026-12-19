@@ -232,6 +232,10 @@
 .popover-right .popover-item > .icon {
   color: var(--text-3);
 }
+.popover-right .popover-item[data-danger='true'],
+.popover-right .popover-item[data-danger='true'] > .icon {
+  color: var(--danger);
+}
 .popover-hint {
   margin-left: auto;
   font-size: var(--fs-xs);

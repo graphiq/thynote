@@ -40,7 +40,10 @@ export function App() {
       bind('mod+k', () => (finderOpen.value = !finderOpen.value)),
       bind('mod+n', () => void newNote()),
       bind('mod+\\', toggleSidebar),
-      bind('mod+f', () => view.peek() === 'note' && !sealed.peek() && openFind()),
+      bind('mod+f', () => {
+        if (view.peek() === 'settings') document.querySelector<HTMLInputElement>('.settings-search input')?.select();
+        else if (view.peek() === 'note' && !sealed.peek()) openFind();
+      }),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+w', () => view.peek() === 'note' && void closeNote()),
       bind('mod+,', () => go('settings')),

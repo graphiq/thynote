@@ -8,6 +8,7 @@ import { Icon } from '../../ui/Icon';
 import { Appearance } from './Appearance';
 import { OllamaServer } from './OllamaServer';
 import { ProviderRow } from './ProviderRow';
+import { SettingsResults, SettingsSearchField, settingsQuery } from './SettingsSearch';
 import { SmartFeatures } from './SmartFeatures';
 import { LockedNotes } from './LockedNotes';
 import { SyncSettings } from './SyncSettings';
@@ -37,7 +38,12 @@ export function SettingsView() {
       <div class="view-inner">
         <h1>Settings</h1>
         <div class="settings-layout">
-          <Tabs />
+          <div class="settings-side">
+            <SettingsSearchField />
+            <Tabs />
+          </div>
+
+          <SettingsResults tabs={TABS} />
 
           <Panel id="assistant">
             <p class="lede">Choose where your words are processed. Local is private and works offline. Cloud is smarter and faster, but your text leaves this device.</p>
@@ -221,10 +227,13 @@ function Tabs() {
           key={t.id}
           id={`settings-tab-${t.id}`}
           role="tab"
-          aria-selected={t.id === current}
+          aria-selected={t.id === current && !settingsQuery.value.trim()}
           aria-controls={`settings-panel-${t.id}`}
           tabIndex={t.id === current ? 0 : -1}
-          onClick={() => (settingsTab.value = t.id)}
+          onClick={() => {
+            settingsQuery.value = '';
+            settingsTab.value = t.id;
+          }}
         >
           {t.label}
         </button>
@@ -236,7 +245,7 @@ function Tabs() {
 /** Hidden rather than unmounted, so a running backup or a half-typed pairing code survives a tab switch. */
 function Panel({ id, children }: { id: SettingsTab; children: ComponentChildren }) {
   return (
-    <div class="settings-panel" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={settingsTab.value !== id}>
+    <div class="settings-panel" role="tabpanel" id={`settings-panel-${id}`} aria-labelledby={`settings-tab-${id}`} hidden={settingsTab.value !== id || !!settingsQuery.value.trim()}>
       {children}
     </div>
   );

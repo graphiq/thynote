@@ -98,9 +98,10 @@ function More() {
     window.addEventListener('mousedown', close);
     return () => window.removeEventListener('mousedown', close);
   }, [open]);
-  const item = (icon: IconName, label: string, run: () => void, hint?: string) => (
+  const item = (icon: IconName, label: string, run: () => void, hint?: string, danger?: boolean) => (
     <button
       class="popover-item"
+      data-danger={danger}
       onClick={() => {
         setOpen(false);
         run();
@@ -123,6 +124,7 @@ function More() {
           {item('cpu', 'Local models', () => go('models'))}
           {item('chart', 'Usage & performance', () => go('insights'))}
           {vault.value.open && vault.value.locked > 0 && item('lock', 'Lock my notes now', () => void closeVault())}
+          {view.value === 'note' && current.value && <hr class="menu-divider" />}
           {view.value === 'note' && current.value && !sealed.value && item('clock', 'Version history', () => (historyOpen.value = true))}
           {view.value === 'note' && current.value && !sealed.value && item('download', 'Export note', () => (exportOpen.value = true))}
           {view.value === 'note' &&
@@ -131,7 +133,7 @@ function More() {
               ? item('lock', 'Remove lock', () => void removeLock(current.peek()!.id))
               : item('lock', 'Lock note', () => void lockNote(current.peek()!.id)))}
           {view.value === 'note' && current.value && item('close', 'Close note', () => void closeNote(), `${modLabel} W`)}
-          {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteCurrent())}
+          {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteCurrent(), undefined, true)}
         </div>
       )}
     </div>
