@@ -1,0 +1,5 @@
+# Wails and Go rewrite these with LF on every build. Checked out as CRLF on
+# Windows, they'd show up as modified each time with nothing changed in them.
+frontend/wailsjs/** text eol=lf linguist-generated
+go.mod text eol=lf
+go.sum text eol=lf
