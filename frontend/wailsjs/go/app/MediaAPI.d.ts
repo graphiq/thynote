@@ -4,4 +4,4 @@ import {media} from '../models';
 
 export function Open(arg1:string):Promise<void>;
 
-export function Pick():Promise<Array<media.Saved>>;
+export function Pick(arg1:string):Promise<Array<media.Saved>>;

@@ -1,0 +1,110 @@
+/* The pages on the left, what to make of them on the right. */
+.dialog.export {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 268px;
+  width: min(840px, 100%);
+  height: min(660px, 100%);
+  padding: 0;
+  overflow: hidden;
+  outline: none;
+}
+.export-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-height: 0;
+  padding: var(--s-5);
+  background: var(--surface-1);
+  transition: opacity var(--t-med);
+}
+.export-preview[data-plain='true'] {
+  opacity: 0.35; /* Markdown has no looks to show */
+}
+.export-space {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+}
+.export-sheet {
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.export-sheet iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-med);
+}
+.export-sheet iframe[data-ready='true'] {
+  opacity: 1;
+}
+.export-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.export-pager span {
+  min-width: 56px;
+  text-align: center;
+}
+.export-pager .icon-btn:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.export-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s-5);
+}
+.export-side h3 {
+  margin: 0;
+}
+.export-side .choice {
+  align-self: flex-start;
+}
+.export-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.dialog .export-warning {
+  display: flex;
+  gap: var(--s-2);
+  color: var(--accent);
+}
+.export-warning .icon {
+  margin-top: 2px;
+}
+.export-side .dialog-actions {
+  margin-top: auto;
+}
+
+/* A narrow window: the preview goes, the choices stay. */
+@media (max-width: 640px) {
+  .dialog.export {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .export-preview {
+    position: absolute;
+    visibility: hidden;
+    width: 400px;
+    height: 400px;
+  }
+}

@@ -65,6 +65,13 @@ export function Appearance() {
         </div>
         <Toggle label="Spellcheck" on={c.spellcheck} onChange={(v) => void saveSettings({ spellcheck: v })} />
       </div>
+      <div class="setting">
+        <div class="setting-text">
+          <span>Toolbar on selected text</span>
+          <span class="muted">Bold, headings, checklists, links and Ask. When it's off, shortcuts like Ctrl B still work, but Ask and the link button are hidden.</span>
+        </div>
+        <Toggle label="Toolbar on selected text" on={c.formatBar} onChange={(v) => void saveSettings({ formatBar: v })} />
+      </div>
     </>
   );
 }

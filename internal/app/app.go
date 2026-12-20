@@ -29,11 +29,14 @@ import (
 	"thynote/internal/tasks"
 	"thynote/internal/telemetry"
 	"thynote/internal/transfer"
+	"thynote/internal/vault"
+	"thynote/internal/window"
 )
 
 type App struct {
-	ctx context.Context
-	db  *sql.DB
+	ctx     context.Context // the window's, once Startup has run; never nil
+	started atomic.Bool     // there is a window to send events to
+	db      *sql.DB
 
 	notes    *notes.Service
 	tasks    *tasks.Service
@@ -49,6 +52,7 @@ type App struct {
 	approver *uiApprover
 	local    *localai.Manager
 	media    *media.Store
+	vault    *vault.Vault
 	scanner  *smarttasks.Scanner
 	smart    smartRunner
 
@@ -70,7 +74,10 @@ func New(dbPath string) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a := &App{db: db, secrets: secrets.Keyring{}, derive: make(chan string, 256), dbPath: dbPath, restored: restored}
+	// The page can call in before Startup has run. With a nil context that
+	// would panic inside database/sql while it holds its lock, and every call
+	// after it would hang.
+	a := &App{ctx: context.Background(), db: db, secrets: secrets.Keyring{}, derive: make(chan string, 256), dbPath: dbPath, restored: restored}
 	if a.media, err = media.New(filepath.Join(filepath.Dir(dbPath), "media")); err != nil {
 		return nil, err
 	}
@@ -80,6 +87,11 @@ func New(dbPath string) (*App, error) {
 	a.rec = telemetry.NewRecorder(db, cfg.LocalMetrics)
 	a.reports = telemetry.NewReporter(db)
 	a.notes = notes.NewService(db)
+	if a.vault, err = vault.New(db, a.notes, a.media, filepath.Dir(dbPath)); err != nil {
+		return nil, err
+	}
+	a.vault.CloseAfter(minutes(cfg.VaultMinutes))
+	a.vault.OnState = func(open bool) { a.emit("vault:changed", open) }
 	a.tasks = tasks.NewService(db, cfg.DayFirstDates)
 	// Every change to tasks, whoever makes it (the assistant and its undo
 	// included), refreshes an open task list.
@@ -154,7 +166,6 @@ func (a *App) kickSync() {
 	}
 }
 
-// Startup is called by Wails once the window exists.
 // StartupLook is the saved settings the window needs before the page loads:
 // the theme's background, so it opens without a flash.
 func (a *App) StartupLook() settings.Settings {
@@ -165,11 +176,27 @@ func (a *App) StartupLook() settings.Settings {
 	return cfg
 }
 
+// SavedWindow is the window's size, position and state from last time.
+func (a *App) SavedWindow() window.State {
+	return window.Load(window.Path(a.dbPath))
+}
+
+// BeforeClose remembers the window while it still exists. It never stops the
+// close, and failing to save only means the old position comes back.
+func (a *App) BeforeClose(ctx context.Context) (prevent bool) {
+	_ = window.Save(ctx, window.Path(a.dbPath))
+	return false
+}
+
+// Startup is called by Wails once the window exists.
 func (a *App) Startup(ctx context.Context) {
+	window.Restore(ctx, a.SavedWindow()) // first: the window isn't visible yet
 	a.ctx = ctx
+	a.started.Store(true)
 	a.indexer.Start(ctx)
 	go a.deriveLoop(ctx)
 	go a.cleanup(ctx)
+	go a.vault.Run(ctx)
 	go func() {
 		if a.ensureOllama(ctx) {
 			a.indexer.Reload(ctx) // vectors couldn't be built while it was down
@@ -227,6 +254,7 @@ func (a *App) Shutdown(context.Context) {
 	}
 	a.local.Shutdown(ctx, ours)
 	a.sync.Stop()
+	a.vault.Close()
 	a.rec.Close()
 	a.db.Close()
 }
@@ -251,7 +279,7 @@ func (a *App) config() settings.Settings {
 func (a *App) Bindings() []any {
 	return []any{
 		&NotesAPI{a}, &SearchAPI{a}, &TasksAPI{a}, &ScheduleAPI{a},
-		&AgentAPI{a}, &SettingsAPI{a}, &InsightsAPI{a}, &LocalAPI{a}, &MediaAPI{a}, &DataAPI{a}, &SyncAPI{a},
+		&AgentAPI{a}, &SettingsAPI{a}, &InsightsAPI{a}, &LocalAPI{a}, &MediaAPI{a}, &DataAPI{a}, &SyncAPI{a}, &VaultAPI{a},
 	}
 }
 
@@ -274,7 +302,7 @@ func (a *App) setEmbedding(cfg settings.Settings) {
 }
 
 func (a *App) emit(name string, data any) {
-	if a.ctx != nil {
+	if a.started.Load() {
 		runtime.EventsEmit(a.ctx, name, data)
 	}
 }

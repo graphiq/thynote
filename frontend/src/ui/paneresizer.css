@@ -1,0 +1,41 @@
+/* Invisible until pointed at. Both sit clear of the scrollbars: the tree's is
+   inside the sidebar's edge, the note's is outside the assistant's. */
+.pane-resizer {
+  position: absolute;
+  z-index: 10;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+  --wails-draggable: no-drag;
+}
+.pane-resizer[data-pane='sidebar'] {
+  right: -7px;
+}
+.pane-resizer[data-pane='agent'] {
+  left: 0;
+}
+/* A short grip in the middle, like the one on images. */
+.pane-resizer::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 4px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  background: var(--text-3);
+  transform: translateY(-50%);
+  opacity: 0;
+  transition: opacity var(--t-fast), background var(--t-fast);
+}
+.pane-resizer:hover::after {
+  opacity: 0.8;
+}
+.pane-resizer:focus-visible::after,
+[data-resizing='true'] > .pane-resizer::after {
+  background: var(--accent);
+  opacity: 1;
+}

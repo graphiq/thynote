@@ -6,12 +6,24 @@ export function Backup() {
   return window['go']['app']['DataAPI']['Backup']();
 }
 
+export function CanPDF() {
+  return window['go']['app']['DataAPI']['CanPDF']();
+}
+
 export function ExportMarkdown() {
   return window['go']['app']['DataAPI']['ExportMarkdown']();
 }
 
+export function ExportNote(arg1, arg2, arg3) {
+  return window['go']['app']['DataAPI']['ExportNote'](arg1, arg2, arg3);
+}
+
 export function ImportMarkdown() {
   return window['go']['app']['DataAPI']['ImportMarkdown']();
+}
+
+export function OpenExported(arg1) {
+  return window['go']['app']['DataAPI']['OpenExported'](arg1);
 }
 
 export function Restart() {

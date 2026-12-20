@@ -4,7 +4,10 @@ import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, type IconName } from '../../ui/Icon';
 import { askTarget } from './AskCard';
+import { editLink, linkOn } from './LinkCard';
 import { place } from '../../lib/zoom';
+import { config } from '../../state/settings';
+import { current } from '../../state/notes';
 
 /** Selection position in viewport coordinates. */
 export type BubbleState = { x: number; top: number; bottom: number };
@@ -28,6 +31,7 @@ const EDGE = 12;
  * Formatting appears only when text is selected. It's centred over the
  * selection but always kept inside the writing area (never under the file
  * tree or off the window), and flips below the text when there's no room above.
+ * Settings › Appearance can turn it off.
  */
 export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; editor: () => Editor | null }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -45,7 +49,7 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
     el.style.visibility = 'visible';
   });
 
-  if (!pos || !ed) return null;
+  if (!pos || !ed || config.value?.formatBar === false) return null;
   return (
     <div class="bubble" ref={ref} role="toolbar" aria-label="Formatting" onKeyDown={(e) => arrowNav(e, e.currentTarget, '.bubble-btn', 'horizontal')} onMouseDown={(e) => e.preventDefault() /* keep the selection */}>
       {marks.map((m) => (
@@ -53,11 +57,19 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
           <Icon name={m.icon} size={16} />
         </button>
       ))}
-      <span class="bubble-sep" role="separator" />
-      <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
-        <Icon name="assistant" size={16} />
-        Ask
+      <button title="Link" class="bubble-btn" aria-pressed={!!linkOn(ed)} onClick={() => editLink(ed, pos)}>
+        <Icon name="link" size={16} />
       </button>
+      {/* Asking sends the passage to a model and logs it: never from a locked note. */}
+      {!current.value?.locked && (
+        <>
+          <span class="bubble-sep" role="separator" />
+          <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
+            <Icon name="assistant" size={16} />
+            Ask
+          </button>
+        </>
+      )}
     </div>
   );
 }

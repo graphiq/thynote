@@ -9,6 +9,7 @@ import {
 } from '../../state/tree';
 import { askAbout, clearSelection, clickNote, deleteNotes, moveNotes, selected } from '../../state/selection';
 import { view } from '../../state/ui';
+import { lockNote, removeLock } from '../../state/vault';
 import { Icon } from '../../ui/Icon';
 import { menuPoint, openMenu, type MenuItem } from '../../ui/Menu';
 import { NoteIcon } from '../../ui/NoteIcon';
@@ -51,7 +52,7 @@ function FolderRow({ node, depth, filtering }: Props) {
     { label: 'Rename', icon: 'pencil', run: () => (editing.value = { kind: 'rename', path: node.path }) },
     { label: 'Colour…', icon: 'palette', run: () => openColorPicker(node.path, folderOverrides.peek().get(node.path) ?? '', menuPoint.x, menuPoint.y) },
     ...(parentOf(node.path) ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveFolder(node.path, node.name) }] : []),
-    { label: 'Delete folder', icon: 'trash', danger: true, run: () => void deleteFolder(node.path, total) },
+    { label: 'Delete folder', icon: 'trash', danger: true, run: () => void deleteFolder(node.path) },
   ];
 
   return (
@@ -117,9 +118,10 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
       ]
     : [
         { label: 'Open', icon: 'note', run: () => void openNote(n.id) },
-        { label: `Ask ${ASSISTANT} about it`, icon: 'assistant', run: () => askAbout([n.id]) },
+        ...(n.locked ? [] : [{ label: `Ask ${ASSISTANT} about it`, icon: 'assistant' as const, run: () => askAbout([n.id]) }]),
         { label: n.icon ? 'Change icon…' : 'Choose an icon…', icon: 'smiley', run: () => openIconPicker(n.id, n.icon, menuPoint.x, menuPoint.y) },
         ...(n.folder ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveNote(n.id, '') }] : []),
+        n.locked ? { label: 'Remove lock', icon: 'lock', run: () => void removeLock(n.id) } : { label: 'Lock note', icon: 'lock', run: () => void lockNote(n.id) },
         null,
         { label: 'Delete note', icon: 'trash', danger: true, run: () => void deleteNote(n) },
       ];
@@ -154,7 +156,7 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
       }}
     >
       <span class="tree-caret" aria-hidden="true" />
-      <NoteIcon name={n.icon} size={15} />
+      <NoteIcon name={n.icon || (n.locked ? 'lock' : '')} size={15} />
       <span class="tree-label">{label}</span>
     </div>
   );

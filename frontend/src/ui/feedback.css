@@ -79,6 +79,15 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
+.dialog-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-top: var(--s-4);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

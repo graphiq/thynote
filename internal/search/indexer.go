@@ -139,16 +139,21 @@ func (ix *Indexer) drain(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		// Off the list before it's read: a change made meanwhile puts it back
+		// on, instead of being taken for done.
+		ix.mu.Lock()
+		delete(ix.pending, id)
+		ix.mu.Unlock()
 		err := ix.index(ctx, id)
 		ix.mu.Lock()
 		if err != nil {
+			ix.pending[id] = struct{}{}
 			ix.lastErr = err.Error()
 			ix.mu.Unlock()
 			ix.svc.rec.Record(telemetry.IndexError, 1, nil)
 			time.AfterFunc(retryAfter, ix.signal) // keep the rest pending and try again later
 			return
 		}
-		delete(ix.pending, id)
 		ix.lastErr = ""
 		ix.mu.Unlock()
 	}

@@ -745,3 +745,105 @@ func TestStrangerCannotConnect(t *testing.T) {
 		t.Fatal("a stranger received a note")
 	}
 }
+
+// lockNow does to the tables what internal/vault does when a note is locked.
+func (c *computer) lockNow(id string) {
+	c.t.Helper()
+	for _, q := range []string{
+		`INSERT INTO locked_notes (note_id, key, content, locked_at) VALUES (?, x'00', x'00', 1)`,
+		`UPDATE notes SET title = '', body = '', plain = '' WHERE id = ?`,
+		`UPDATE sync_records SET hash = '', lost = '', seen = 0, pending = NULL WHERE key = 'note:' || ?`,
+	} {
+		if _, err := c.st.db.Exec(q, id); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+}
+
+func (c *computer) text(id string) string {
+	_, plain, _ := c.notes.Plain(bg, id)
+	return plain
+}
+
+// Locking empties a note's row. No other computer may take that for an edit
+// or a deletion, and nothing that arrives may undo it.
+func TestLockedNotesStayOutOfSync(t *testing.T) {
+	a, b, third := newComputer(t), newComputer(t), newComputer(t)
+	n, _ := a.notes.CreateFromText(bg, "Ledger", "numbers", "Money")
+	a.tasks.AddSuggested(bg, n.ID, "Check the numbers", "", "numbers")
+	settle(t, a, b)
+
+	a.lockNow(n.ID)
+	meets := func() {
+		for range 3 {
+			meet(t, a, b)
+			meet(t, third, a)
+		}
+	}
+	meets()
+	if got := b.text(n.ID); got != "numbers" {
+		t.Fatalf("the other computer now has %q", got)
+	}
+	if list, _ := third.notes.Recent(bg, 10); len(list) != 0 {
+		t.Fatalf("a new computer got %+v", list)
+	}
+
+	// Edited, then deleted for good over there: still here, still locked.
+	b.notes.Save(bg, n.ID, "Ledger", doc("changed there"))
+	meets()
+	b.notes.Delete(bg, n.ID)
+	meets()
+	b.notes.DeleteForever(bg, n.ID)
+	meets()
+	if got, err := a.notes.Get(bg, n.ID); err != nil || !got.Locked || got.Body != "" {
+		t.Fatalf("the locked note: %+v %v", got, err)
+	}
+	// Everything else still travels.
+	m, _ := a.notes.CreateFromText(bg, "Other", "hello", "")
+	meets()
+	if b.text(m.ID) != "hello" || third.text(m.ID) != "hello" {
+		t.Fatal("other notes stopped syncing")
+	}
+}
+
+func TestUnlockedNotesSyncAgain(t *testing.T) {
+	a, b := newComputer(t), newComputer(t)
+	n, _ := a.notes.CreateFromText(bg, "Ledger", "numbers", "")
+	settle(t, a, b)
+	a.lockNow(n.ID)
+	meet(t, a, b)
+	// As internal/vault does when the lock is removed.
+	for _, q := range []string{
+		`DELETE FROM locked_notes WHERE note_id = ?`,
+		`UPDATE notes SET title = 'Ledger', body = '` + doc("new numbers") + `', plain = 'new numbers', updated_at = updated_at + 1 WHERE id = ?`,
+	} {
+		if _, err := a.st.db.Exec(q, n.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	settle(t, a, b)
+	if a.text(n.ID) != "new numbers" || b.text(n.ID) != "new numbers" {
+		t.Fatalf("%q / %q", a.text(n.ID), b.text(n.ID))
+	}
+}
+
+// Locked between reading the notes and recording what changed.
+func TestLockingDuringAScanDeletesNothing(t *testing.T) {
+	a := newComputer(t)
+	n, _ := a.notes.CreateFromText(bg, "Ledger", "numbers", "")
+	a.st.scan(bg)
+	a.lockNow(n.ID)
+	a.st.scan(bg)
+	recs, _ := a.st.records(bg)
+	if r := recs[kindNote+n.ID]; r == nil || r.Deleted {
+		t.Fatalf("recorded as deleted: %+v", r)
+	}
+	// Deleting it for good is meant, and is passed on.
+	a.notes.Delete(bg, n.ID)
+	a.notes.DeleteForever(bg, n.ID)
+	a.st.scan(bg)
+	recs, _ = a.st.records(bg)
+	if r := recs[kindNote+n.ID]; r == nil || !r.Deleted {
+		t.Fatalf("a real deletion isn't: %+v", r)
+	}
+}

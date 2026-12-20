@@ -2,13 +2,15 @@ import { useEffect, useState } from 'preact/hooks';
 import { until } from '../../lib/format';
 import { modLabel } from '../../lib/keys';
 import { activeContext } from '../../state/context';
-import { current, deleteCurrent, newNote } from '../../state/notes';
+import { current, deleteCurrent, newNote, sealed } from '../../state/notes';
 import { sidebarOpen, toggleSidebar } from '../../state/tree';
 import { agentOpen, finderOpen, go, view, type View } from '../../state/ui';
 import { Icon, type IconName } from '../../ui/Icon';
 import { Ring } from '../../ui/Ring';
 import { NoteCrumbs } from './NoteCrumbs';
 import { historyOpen } from '../editor/History';
+import { exportOpen } from '../export/ExportDialog';
+import { closeVault, lockNote, removeLock, vault } from '../../state/vault';
 import { closeNote } from '../../state/session';
 import './shell.css';
 import { ASSISTANT } from '../../lib/assistant';
@@ -28,7 +30,7 @@ export function TopBar() {
   return (
     <header class="topbar">
       <nav class="topbar-left">
-        <button class="icon-btn" title={`Notes & folders (${modLabel} \\)`} aria-pressed={sidebarOpen.value} onClick={toggleSidebar}>
+        <button class="icon-btn" title={`Notes & folders (${modLabel} T)`} aria-pressed={sidebarOpen.value} onClick={toggleSidebar}>
           <Icon name="sidebar" />
         </button>
         <Crumbs />
@@ -49,7 +51,7 @@ export function TopBar() {
         <button
           class="icon-btn"
           data-assistant
-          title={`${ASSISTANT}, your assistant (${modLabel} J)`}
+          title={`${ASSISTANT}, your assistant (${modLabel} D)`}
           aria-pressed={agentOpen.value}
           onClick={() => (agentOpen.value = !agentOpen.value)}
         >
@@ -96,9 +98,10 @@ function More() {
     window.addEventListener('mousedown', close);
     return () => window.removeEventListener('mousedown', close);
   }, [open]);
-  const item = (icon: IconName, label: string, run: () => void, hint?: string) => (
+  const item = (icon: IconName, label: string, run: () => void, hint?: string, danger?: boolean) => (
     <button
       class="popover-item"
+      data-danger={danger}
       onClick={() => {
         setOpen(false);
         run();
@@ -120,9 +123,17 @@ function More() {
           {item('calendar', 'Schedule & calendars', () => go('schedule'))}
           {item('cpu', 'Local models', () => go('models'))}
           {item('chart', 'Usage & performance', () => go('insights'))}
-          {view.value === 'note' && current.value && item('clock', 'Version history', () => (historyOpen.value = true))}
+          {vault.value.open && vault.value.locked > 0 && item('lock', 'Lock my notes now', () => void closeVault())}
+          {view.value === 'note' && current.value && <hr class="menu-divider" />}
+          {view.value === 'note' && current.value && !sealed.value && item('clock', 'Version history', () => (historyOpen.value = true))}
+          {view.value === 'note' && current.value && !sealed.value && item('download', 'Export note', () => (exportOpen.value = true))}
+          {view.value === 'note' &&
+            current.value &&
+            (current.value.locked
+              ? item('lock', 'Remove lock', () => void removeLock(current.peek()!.id))
+              : item('lock', 'Lock note', () => void lockNote(current.peek()!.id)))}
           {view.value === 'note' && current.value && item('close', 'Close note', () => void closeNote(), `${modLabel} W`)}
-          {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteCurrent())}
+          {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteCurrent(), undefined, true)}
         </div>
       )}
     </div>

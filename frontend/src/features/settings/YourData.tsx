@@ -53,7 +53,7 @@ export function YourData() {
   const exportMd = () =>
     run('export', async () => {
       const r = await Data.ExportMarkdown();
-      if (r.dir) toast(`Exported ${r.notes} ${r.notes === 1 ? 'note' : 'notes'}${r.files ? ` and ${r.files} ${r.files === 1 ? 'file' : 'files'}` : ''}`);
+      if (r.dir) toast(`Exported ${r.notes} ${r.notes === 1 ? 'note' : 'notes'}${r.files ? ` and ${r.files} ${r.files === 1 ? 'file' : 'files'}` : ''}${r.locked ? `. ${r.locked} locked ${r.locked === 1 ? 'note was' : 'notes were'} left out` : ''}`);
     });
 
   const importMd = () =>
@@ -87,7 +87,7 @@ export function YourData() {
       />
       <Row
         title="Export as Markdown"
-        text="Every note as a .md file, in the same folders, with its images. Opens in Obsidian, VS Code or any text editor."
+        text="Every note that isn’t locked as a .md file, in the same folders, with its images. Opens in Obsidian, VS Code or any text editor."
         icon="upload"
         label="Export…"
         busy={busy === 'export'}

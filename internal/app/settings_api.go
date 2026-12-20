@@ -30,6 +30,7 @@ func (s *SettingsAPI) Save(next settings.Settings) (settings.Settings, error) {
 	}
 	a.rec.SetEnabled(saved.LocalMetrics)
 	a.tasks.SetDayFirst(saved.DayFirstDates)
+	a.vault.CloseAfter(minutes(saved.VaultMinutes))
 	if prev.EmbedProvider != saved.EmbedProvider || prev.EmbedModel != saved.EmbedModel || prev.OllamaURL != saved.OllamaURL {
 		a.setEmbedding(saved)
 		go a.indexer.Reload(a.ctx)

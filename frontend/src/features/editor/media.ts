@@ -6,7 +6,8 @@ import { Plugin } from '@tiptap/pm/state';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { MediaFiles, message, type media } from '../../lib/api';
 import { bytes } from '../../lib/format';
-import { toast } from '../../state/feedback';
+import { confirm, toast } from '../../state/feedback';
+import { current } from '../../state/notes';
 
 type Attrs = { src: string; kind: 'image' | 'video' | 'audio' | 'file'; name: string; size: number; width: number | null };
 
@@ -71,9 +72,10 @@ async function addFiles(editor: Editor, files: File[], at: number) {
   const big = files.reduce((s, f) => s + f.size, 0) > 20 * 1024 * 1024;
   if (big) toast(files.length === 1 ? `Adding ${files[0].name}…` : `Adding ${files.length} files…`);
   const saved: media.Saved[] = [];
+  const note = current.peek()?.id ?? '';
   for (const f of files) {
     try {
-      saved.push(await upload(f));
+      saved.push(await upload(f, note));
     } catch (e) {
       toast(`Couldn't add ${f.name}: ${message(e)}`);
     }
@@ -84,7 +86,7 @@ async function addFiles(editor: Editor, files: File[], at: number) {
 /** Insert from the system file picker, at the cursor. */
 export async function pickMedia(editor: Editor) {
   try {
-    const saved = await MediaFiles.Pick();
+    const saved = await MediaFiles.Pick(current.peek()?.id ?? '');
     if (saved?.length) insert(editor, saved, editor.state.selection.from);
   } catch (e) {
     toast(message(e));
@@ -97,8 +99,9 @@ function insert(editor: Editor, saved: media.Saved[], at: number) {
   editor.chain().focus().insertContentAt(Math.min(at, editor.state.doc.content.size), nodes).run();
 }
 
-async function upload(file: File): Promise<media.Saved> {
-  const res = await fetch('/media', {
+/** The note it's for decides how it's stored: a locked note's files are encrypted. */
+async function upload(file: File, note: string): Promise<media.Saved> {
+  const res = await fetch(`/media?note=${encodeURIComponent(note)}`, {
     method: 'POST',
     headers: { 'X-Filename': encodeURIComponent(file.name || 'pasted') },
     body: file,
@@ -180,6 +183,18 @@ function mediaView(initial: PMNode, getPos: () => number, editor: Editor) {
   };
 }
 
+async function openFile(src: string) {
+  const encrypted = src.startsWith('/sealed/');
+  const ok =
+    !encrypted ||
+    (await confirm(
+      'Open it in another app?',
+      'Open',
+      'That app needs a readable copy. thynote deletes the copy when your notes lock again, but the app may keep one of its own.',
+    ));
+  if (ok) await MediaFiles.Open(src).catch((e) => toast(message(e)));
+}
+
 function element(a: Attrs): HTMLElement {
   switch (a.kind) {
     case 'image': {
@@ -213,7 +228,7 @@ function element(a: Attrs): HTMLElement {
       ext.className = 'media-file-ext';
       ext.textContent = (a.name?.includes('.') ? a.name.split('.').pop()! : 'file').slice(0, 4);
       b.append(ext, name, size);
-      b.addEventListener('click', () => void MediaFiles.Open(a.src).catch((e) => toast(message(e))));
+      b.addEventListener('click', () => void openFile(a.src));
       return b;
     }
   }

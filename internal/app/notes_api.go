@@ -49,13 +49,13 @@ func (n *NotesAPI) CreateIn(folder string) (notes.Note, error) {
 }
 
 func (n *NotesAPI) Get(id string) (notes.Note, error) {
-	return n.a.notes.Get(n.a.ctx, id)
+	return n.a.vault.Get(n.a.ctx, id)
 }
 
 // Save returns the note's updated timestamp.
 func (n *NotesAPI) Save(id, title, body string) (int64, error) {
 	start := time.Now()
-	at, err := n.a.notes.Save(n.a.ctx, id, title, body)
+	at, err := n.a.vault.Save(n.a.ctx, id, title, body)
 	if err == nil {
 		n.a.rec.Since(telemetry.NoteSaveMs, start, nil)
 	}
@@ -79,7 +79,10 @@ func (n *NotesAPI) TrashDays() int { return notes.TrashDays }
 // TrashedText is a deleted note's text, shown read-only so it can be
 // checked before it's restored.
 func (n *NotesAPI) TrashedText(id string) (string, error) {
-	note, err := n.a.notes.GetTrashed(n.a.ctx, id)
+	note, err := n.a.vault.GetTrashed(n.a.ctx, id)
+	if note.Locked && !note.Open {
+		return "This note is locked. Unlock your locked notes to read it.", err
+	}
 	return note.Plain, err
 }
 
@@ -114,6 +117,16 @@ func (n *NotesAPI) DeleteFolder(name string) error {
 	return n.a.notes.DeleteFolder(n.a.ctx, name)
 }
 
+// DeleteFolderAndNotes also moves every note in the folder to the trash. What
+// it returns undoes it, with RestoreFolder.
+func (n *NotesAPI) DeleteFolderAndNotes(name string) (notes.DeletedFolder, error) {
+	return n.a.notes.DeleteFolderAndNotes(n.a.ctx, name)
+}
+
+func (n *NotesAPI) RestoreFolder(gone notes.DeletedFolder) error {
+	return n.a.notes.RestoreFolder(n.a.ctx, gone)
+}
+
 func (n *NotesAPI) Folders() ([]notes.Folder, error) {
 	return n.a.notes.Folders(n.a.ctx)
 }
@@ -128,19 +141,19 @@ func (n *NotesAPI) SetFolderColor(path, color string) error {
 
 // Versions lists a note's kept versions, newest first.
 func (n *NotesAPI) Versions(id string) ([]notes.Version, error) {
-	return n.a.notes.Versions(n.a.ctx, id)
+	return n.a.vault.Versions(n.a.ctx, id)
 }
 
 // VersionText is a version's text, for its read-only preview.
 func (n *NotesAPI) VersionText(id, versionID string) (string, error) {
-	v, err := n.a.notes.GetVersion(n.a.ctx, id, versionID)
+	v, err := n.a.vault.GetVersion(n.a.ctx, id, versionID)
 	return notes.PlainText(v.Body), err
 }
 
 // RestoreVersion puts a version back; the current state becomes a version
 // itself, so this can be undone the same way.
 func (n *NotesAPI) RestoreVersion(id, versionID string) error {
-	return n.a.notes.RestoreVersion(n.a.ctx, id, versionID)
+	return n.a.vault.RestoreVersion(n.a.ctx, id, versionID)
 }
 
 // Backlinks lists the notes that @mention this one.

@@ -11,9 +11,10 @@ import * as Local from '../../wailsjs/go/app/LocalAPI';
 import * as MediaFiles from '../../wailsjs/go/app/MediaAPI';
 import * as Data from '../../wailsjs/go/app/DataAPI';
 import * as Sync from '../../wailsjs/go/app/SyncAPI';
+import * as Vault from '../../wailsjs/go/app/VaultAPI';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 
-export { Notes, Search, Tasks, Schedule, Agent, Settings, Insights, Local, MediaFiles, Data, Sync };
+export { Notes, Search, Tasks, Schedule, Agent, Settings, Insights, Local, MediaFiles, Data, Sync, Vault };
 export type {
   agent,
   app,
@@ -27,6 +28,7 @@ export type {
   syncer,
   tasks,
   telemetry,
+  vault,
 } from '../../wailsjs/go/models';
 
 /** Subscribe to a backend event; returns an unsubscribe function. */

@@ -181,12 +181,22 @@ func (s *Service) RenameFolder(ctx context.Context, from, to string) error {
 // DeleteFolder removes a folder and its subfolders. Notes are never
 // deleted with it: they move up to the parent folder (or become unfiled).
 func (s *Service) DeleteFolder(ctx context.Context, path string) error {
-	path = CleanPath(path)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if err := s.dropFolder(ctx, tx, CleanPath(path)); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.foldersChanged()
+	return nil
+}
+
+func (s *Service) dropFolder(ctx context.Context, tx *sql.Tx, path string) error {
 	parent, err := ensureFolder(ctx, tx, s.now(), parentPath(path))
 	if err != nil {
 		return err
@@ -195,11 +205,110 @@ func (s *Service) DeleteFolder(ctx context.Context, path string) error {
 	if err == nil {
 		_, err = tx.ExecContext(ctx, `DELETE FROM folders WHERE `+subtree, path)
 	}
+	return err
+}
+
+// DeletedFolder is what DeleteFolderAndNotes removed, for undoing it.
+type DeletedFolder struct {
+	Folders []Folder    `json:"folders"` // itself and its subfolders
+	Notes   []FiledNote `json:"notes"`
+}
+
+// FiledNote is a note and the folder it was in.
+type FiledNote struct {
+	ID     string `json:"id"`
+	Folder string `json:"folder"`
+}
+
+// DeleteFolderAndNotes removes a folder and its subfolders, and moves every
+// note in them to the trash. RestoreFolder undoes it.
+func (s *Service) DeleteFolderAndNotes(ctx context.Context, path string) (DeletedFolder, error) {
+	var gone DeletedFolder
+	path = CleanPath(path)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return gone, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx,
+		`SELECT f.name, f.color, COALESCE(n.id, '') FROM (SELECT * FROM folders WHERE `+subtree+`) f
+		 LEFT JOIN notes n ON n.folder_id = f.id AND n.deleted_at IS NULL ORDER BY f.name COLLATE NOCASE`, path)
+	if err != nil {
+		return gone, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var f Folder
+		var id string
+		if err := rows.Scan(&f.Name, &f.Color, &id); err != nil {
+			return gone, err
+		}
+		if n := len(gone.Folders); n == 0 || gone.Folders[n-1].Name != f.Name {
+			gone.Folders = append(gone.Folders, f)
+		}
+		if id != "" {
+			gone.Folders[len(gone.Folders)-1].Count++
+			gone.Notes = append(gone.Notes, FiledNote{ID: id, Folder: f.Name})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return gone, err
+	}
+	rows.Close()
+	if len(gone.Folders) == 0 {
+		return gone, errors.New("folder not found")
+	}
+	now := s.now().UnixMilli()
+	for _, n := range gone.Notes {
+		if _, err := tx.ExecContext(ctx, `UPDATE notes SET deleted_at = ? WHERE id = ?`, now, n.ID); err != nil {
+			return gone, err
+		}
+	}
+	if err := s.dropFolder(ctx, tx, path); err != nil {
+		return gone, err
+	}
+	if err := tx.Commit(); err != nil {
+		return gone, err
+	}
+	for _, n := range gone.Notes {
+		s.emit(Change{NoteID: n.ID, Deleted: true})
+	}
+	s.foldersChanged()
+	return gone, nil
+}
+
+// RestoreFolder puts back what DeleteFolderAndNotes removed: the folders with
+// their colours, and each note where it was. Notes since deleted for good
+// stay gone.
+func (s *Service) RestoreFolder(ctx context.Context, gone DeletedFolder) error {
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
+	defer tx.Rollback()
+	for _, f := range gone.Folders {
+		id, err := ensureFolder(ctx, tx, s.now(), f.Name)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE folders SET color = ? WHERE id = ?`, f.Color, id); err != nil {
+			return err
+		}
+	}
+	for _, n := range gone.Notes {
+		id, err := ensureFolder(ctx, tx, s.now(), n.Folder)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE notes SET deleted_at = NULL, folder_id = ? WHERE id = ?`, id, n.ID); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return err
+	}
+	for _, n := range gone.Notes {
+		s.emit(Change{NoteID: n.ID})
 	}
 	s.foldersChanged()
 	return nil

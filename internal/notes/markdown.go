@@ -8,7 +8,7 @@ import (
 // Markdown the assistant writes becomes real formatting in the note, so a
 // reply like "**Fast:** works offline" shows as bold, not as asterisks.
 // Covered: **bold**, __bold__, *italic*, _italic_, ~~strike~~, `code`,
-// [links](https://…). Anything unmatched stays as typed.
+// [links](https://…). Anything unmatched stays as typed, and so do formulas.
 
 type mark struct {
 	Type  string         `json:"type"`
@@ -25,6 +25,66 @@ var inlineToken = regexp.MustCompile(
 		"|((?:^|[^\\w_])_[^_\\s][^_\\n]*?_(?:[^\\w]|$))", // _italic_, not snake_case
 )
 
+// A formula's * and _ are LaTeX, not formatting. What counts as one is the
+// same as in the editor, which draws it (frontend/…/editor/math.ts).
+var (
+	mathToken = regexp.MustCompile(`\\\$|\$\$[^\n]+?\$\$|\\\[[^\n]+?\\\]|\\\([^\n]+?\\\)|\$(?:\\[^\n]|[^$\\\n])+\$`)
+	price     = regexp.MustCompile(`^\$\d[\d.,]*[kKmM]?\s+[A-Za-z]{2}`) // "$5 and 10$"
+)
+
+// findMath returns where the first formula in s starts and ends, or -1.
+func findMath(s string) (start, end int) {
+	for off := 0; off < len(s); {
+		loc := mathToken.FindStringIndex(s[off:])
+		if loc == nil {
+			break
+		}
+		start, end = off+loc[0], off+loc[1]
+		tok := s[start:end]
+		switch {
+		case tok == `\$`: // a literal dollar
+			off = end
+			continue
+		case tok[0] == '\\', strings.HasPrefix(tok, "$$"):
+			return start, end
+		}
+		body := tok[1 : len(tok)-1]
+		digitNext := end < len(s) && s[end] >= '0' && s[end] <= '9'
+		if strings.TrimSpace(body) == body && !digitNext && !price.MatchString(tok) {
+			return start, end
+		}
+		off = start + 1
+	}
+	return -1, -1
+}
+
+// mathBlock joins a formula written over several lines, with $$ (or \[ \])
+// around it, into one line: LaTeX reads a line break as a space. It returns
+// the index of the last line, or false if lines[i] doesn't open one.
+func mathBlock(lines []string, i int) (string, int, bool) {
+	first := strings.TrimSpace(lines[i])
+	end := "$$"
+	if strings.HasPrefix(first, `\[`) {
+		end = `\]`
+	} else if !strings.HasPrefix(first, "$$") {
+		return "", 0, false
+	}
+	if strings.Contains(first[2:], end) {
+		return "", 0, false // closed on its own line: inline has it
+	}
+	parts := []string{first}
+	for j := i + 1; j < len(lines) && j < i+40; j++ {
+		line := strings.TrimSpace(lines[j])
+		if line != "" {
+			parts = append(parts, line)
+		}
+		if at := strings.Index(line, end); at >= 0 {
+			return strings.Join(parts, " "), j, at+2 == len(line)
+		}
+	}
+	return "", 0, false
+}
+
 var linkParts = regexp.MustCompile(`^\[([^\]]+)\]\(([^)]+)\)$`)
 
 // inline turns one line of markdown into text nodes, each carrying base
@@ -40,6 +100,11 @@ func inline(s string, base []mark) []node {
 	}
 	for s != "" {
 		loc := inlineToken.FindStringSubmatchIndex(s)
+		if from, to := findMath(s); from >= 0 && (loc == nil || from <= loc[0]) {
+			add(s[:to], nil)
+			s = s[to:]
+			continue
+		}
 		if loc == nil {
 			add(s, nil)
 			break
@@ -134,6 +199,12 @@ func blocksFromText(text string) []node {
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	for i := 0; i < len(lines); i++ {
 		line := strings.TrimSpace(lines[i])
+		if tex, last, ok := mathBlock(lines, i); ok {
+			flush()
+			blocks = append(blocks, node{Type: "paragraph", Content: []node{{Type: "text", Text: tex}}})
+			i = last
+			continue
+		}
 		switch {
 		case strings.HasPrefix(line, "```"): // fenced code: kept verbatim
 			flush()

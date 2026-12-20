@@ -56,7 +56,7 @@ type Trashed struct {
 // Trash lists deleted notes, most recently deleted first.
 func (s *Service) Trash(ctx context.Context, limit int) ([]Trashed, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT n.id, n.title, COALESCE(f.name, ''), n.deleted_at FROM notes n
+		`SELECT n.id, n.title, COALESCE(f.name, ''), n.deleted_at, `+isLocked+` FROM notes n
 		 LEFT JOIN folders f ON f.id = n.folder_id
 		 WHERE n.deleted_at IS NOT NULL ORDER BY n.deleted_at DESC LIMIT ?`, limit)
 	if err != nil {
@@ -66,8 +66,12 @@ func (s *Service) Trash(ctx context.Context, limit int) ([]Trashed, error) {
 	var out []Trashed
 	for rows.Next() {
 		var t Trashed
-		if err := rows.Scan(&t.ID, &t.Title, &t.Folder, &t.DeletedAt); err != nil {
+		var locked bool
+		if err := rows.Scan(&t.ID, &t.Title, &t.Folder, &t.DeletedAt, &locked); err != nil {
 			return nil, err
+		}
+		if locked {
+			t.Title = LockedTitle
 		}
 		out = append(out, t)
 	}

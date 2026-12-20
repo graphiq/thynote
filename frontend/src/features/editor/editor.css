@@ -223,7 +223,8 @@
   width: 0.28em;
   height: 0.52em;
   margin-top: -0.1em;
-  border: solid var(--accent-ink);
+  border-style: solid; /* written out: export copies this rule, and browsers lose a var() in a shorthand */
+  border-color: var(--accent-ink);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -240,6 +241,32 @@
   height: 0;
   color: var(--text-4);
   pointer-events: none;
+}
+
+/* Formulas (math.ts): drawn over their text, which shows while being edited. */
+.prose .math-source {
+  display: none;
+}
+.prose .math {
+  direction: ltr; /* also in an Arabic note */
+  unicode-bidi: isolate;
+  cursor: text;
+}
+.prose .math .katex {
+  font-size: 1.08em;
+}
+.prose .math-display {
+  display: block;
+  margin: 0.5em 0;
+  overflow: auto hidden; /* a wide one scrolls */
+  text-align: center;
+}
+.prose .math-display .katex-display {
+  margin: 0;
+  padding: 0.2em 0;
+}
+.prose .math-raw {
+  color: var(--text-3);
 }
 
 /* Selection bubble -------------------------------------------------------- */
@@ -517,6 +544,18 @@
   flex-wrap: wrap;
   gap: var(--s-1);
   margin-top: var(--s-3);
+}
+
+/* A link's address (LinkCard.tsx), in the same card. */
+.link-card {
+  width: min(340px, calc(100vw - 32px));
+}
+.link-card .ask-actions {
+  margin-top: var(--s-2);
+}
+.link-bad {
+  margin: var(--s-2) var(--s-1) 0;
+  font-size: var(--fs-sm);
 }
 
 /* @mentions ----------------------------------------------------------------- */

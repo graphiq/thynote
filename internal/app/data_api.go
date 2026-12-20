@@ -41,7 +41,7 @@ func (d *DataAPI) Backup() (string, error) {
 	if filepath.Ext(path) == "" {
 		path += ".zip"
 	}
-	return path, transfer.Backup(d.a.ctx, d.a.db, d.mediaDir(), path)
+	return path, transfer.Backup(d.a.ctx, d.a.db, filepath.Dir(d.a.dbPath), path)
 }
 
 // RestoreBackup checks a backup and stages it; it takes over at the next
@@ -100,5 +100,3 @@ func (d *DataAPI) ImportMarkdown() (transfer.Imported, error) {
 	}
 	return res, err
 }
-
-func (d *DataAPI) mediaDir() string { return filepath.Join(filepath.Dir(d.a.dbPath), "media") }

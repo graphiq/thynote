@@ -36,6 +36,19 @@ function destination(): { label: string; local: boolean } {
   return { label: `Sent to ${p.name} · ${c.chatModel}`, local: false };
 }
 
+/** Put a card under the selection, inside the writing area; above it when there's no room below. */
+export function placeCard(el: HTMLElement | null, at: { x: number; top: number; bottom: number }) {
+  if (!el) return;
+  const area = (el.closest('.stage') ?? document.body).getBoundingClientRect();
+  const { width, height } = el.getBoundingClientRect();
+  const below = at.bottom + 10;
+  place(
+    el,
+    Math.max(area.left + 12, Math.min(at.x - width / 2, area.right - width - 12)),
+    below + height <= window.innerHeight - 12 ? below : Math.max(area.top + 12, at.top - height - 10),
+  );
+}
+
 export function AskCard({ editor }: { editor: () => Editor | null }) {
   const t = askTarget.value;
   return t ? <Card key={t.id} target={t} editor={editor} /> : null;
@@ -57,16 +70,7 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
 
   // Fixed under the selection, kept inside the writing area like the toolbar.
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const area = (el.closest('.stage') ?? document.body).getBoundingClientRect();
-    const { width, height } = el.getBoundingClientRect();
-    const below = target.bottom + 10;
-    place(
-      el,
-      Math.max(area.left + 12, Math.min(target.x - width / 2, area.right - width - 12)),
-      below + height <= window.innerHeight - 12 ? below : Math.max(area.top + 12, target.top - height - 10),
-    );
+    placeCard(ref.current, target);
   });
 
   const run = async (request: string) => {

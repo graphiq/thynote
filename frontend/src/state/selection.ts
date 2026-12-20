@@ -2,11 +2,12 @@
 // or remove one, Shift+click for a range, plain click to open and clear.
 import { signal } from '@preact/signals';
 import { Notes, message } from '../lib/api';
+import { ASSISTANT } from '../lib/assistant';
 import { pretty } from '../lib/format';
 import { composerDraft } from './agent';
 import { toast } from './feedback';
 import { closeAndGoBack, current, deleteHere, flush } from './notes';
-import { reloadTree, titles } from './tree';
+import { lockedIds, reloadTree, titles } from './tree';
 import { agentOpen } from './ui';
 
 export const selected = signal<Set<string>>(new Set());
@@ -89,6 +90,8 @@ export async function deleteNotes(ids: string[]) {
 /** Open the assistant with these notes already @mentioned. */
 export function askAbout(ids: string[]) {
   const map = titles.peek();
+  ids = ids.filter((id) => !lockedIds.peek().has(id)); // their titles are private too
+  if (!ids.length) return toast(`${ASSISTANT} can't read locked notes`);
   const notes = ids.map((id) => ({ id, title: map?.get(id) || 'Untitled' }));
   composerDraft.value = { text: notes.map((n) => `@${n.title}`).join(' ') + ' ', notes };
   agentOpen.value = true;

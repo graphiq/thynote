@@ -1,10 +1,12 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { bind, isMac, onEscape } from './lib/keys';
-import { newNote } from './state/notes';
+import { newNote, sealed } from './state/notes';
 import { closeNote, goBack, goForward, restoreSession } from './state/session';
+import { refreshVault } from './state/vault';
 import { refreshContext } from './state/context';
 import { reloadTree, toggleSidebar } from './state/tree';
 import { loadSettings, zoomBy } from './state/settings';
+import { followRoom } from './state/panes';
 import { agentOpen, finderOpen, go, view } from './state/ui';
 import { AgentPane } from './features/agent/AgentPane';
 import { NotePage } from './features/editor/NotePage';
@@ -16,7 +18,9 @@ import { ScheduleView } from './features/schedule/ScheduleView';
 import { SettingsView } from './features/settings/SettingsView';
 import { TasksView } from './features/tasks/TasksView';
 import { TrashView } from './features/trash/TrashView';
+import { VaultDialog } from './features/vault/VaultDialog';
 import { HistoryDialog } from './features/editor/History';
+import { ExportDialog } from './features/export/ExportDialog';
 import { TopBar } from './features/shell/TopBar';
 import { Sidebar } from './features/tree/Sidebar';
 import { ConfirmDialog, Toasts } from './ui/Feedback';
@@ -24,16 +28,24 @@ import { MenuLayer } from './ui/Menu';
 import { PickerLayer } from './ui/Pickers';
 
 export function App() {
+  const shell = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => followRoom(shell.current!), []);
   useEffect(() => {
     void loadSettings();
+    void refreshVault();
     void restoreSession(); // the note and panes from last time
     void refreshContext();
     void reloadTree(); // titles for @mentions, even with the tree closed
     const unbind = [
       bind('mod+k', () => (finderOpen.value = !finderOpen.value)),
       bind('mod+n', () => void newNote()),
+      bind('mod+t', toggleSidebar), // Ctrl+B is bold
       bind('mod+\\', toggleSidebar),
-      bind('mod+f', () => view.peek() === 'note' && openFind()),
+      bind('mod+f', () => {
+        if (view.peek() === 'settings') document.querySelector<HTMLInputElement>('.settings-search input')?.select();
+        else if (view.peek() === 'note' && !sealed.peek()) openFind();
+      }),
+      bind('mod+d', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+w', () => view.peek() === 'note' && void closeNote()),
       bind('mod+,', () => go('settings')),
@@ -76,7 +88,7 @@ export function App() {
   }, []);
 
   return (
-    <div class="shell">
+    <div class="shell" ref={shell}>
       <Sidebar />
       <main class="main">
         <TopBar />
@@ -89,6 +101,8 @@ export function App() {
       <Toasts />
       <ConfirmDialog />
       <HistoryDialog />
+      <ExportDialog />
+      <VaultDialog />
       <MenuLayer />
       <PickerLayer />
     </div>

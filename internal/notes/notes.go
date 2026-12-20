@@ -14,6 +14,13 @@ import (
 
 var ErrNotFound = errors.New("note not found")
 
+// ErrLocked: the note is locked (internal/vault), so its text can't be changed
+// here. The database enforces it (migration 007).
+var ErrLocked = errors.New("this note is locked")
+
+// LockedTitle stands in for a locked note's title, which is encrypted.
+const LockedTitle = "Locked note"
+
 type Note struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
@@ -22,6 +29,8 @@ type Note struct {
 	Folder    string `json:"folder"`
 	Context   string `json:"context"`
 	Icon      string `json:"icon"` // "" = the default note icon
+	Locked    bool   `json:"locked"`
+	Open      bool   `json:"open"` // locked, but unlocked for now: the text is here (internal/vault)
 	CreatedAt int64  `json:"createdAt"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
@@ -33,6 +42,7 @@ type Summary struct {
 	Folder    string `json:"folder"`
 	Snippet   string `json:"snippet"`
 	Icon      string `json:"icon"`
+	Locked    bool   `json:"locked"`
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
@@ -103,14 +113,18 @@ func (s *Service) emit(c Change) {
 	}
 }
 
-const noteCols = `n.id, n.title, n.body, n.plain, COALESCE(f.name, ''), n.context, n.icon, n.created_at, n.updated_at`
+const noteCols = `n.id, n.title, n.body, n.plain, COALESCE(f.name, ''), n.context, n.icon, n.created_at, n.updated_at, ` + isLocked
+const isLocked = `EXISTS (SELECT 1 FROM locked_notes l WHERE l.note_id = n.id)`
 const noteFrom = ` FROM notes n LEFT JOIN folders f ON f.id = n.folder_id `
 
 func scanNote(row interface{ Scan(...any) error }) (Note, error) {
 	var n Note
-	err := row.Scan(&n.ID, &n.Title, &n.Body, &n.Plain, &n.Folder, &n.Context, &n.Icon, &n.CreatedAt, &n.UpdatedAt)
+	err := row.Scan(&n.ID, &n.Title, &n.Body, &n.Plain, &n.Folder, &n.Context, &n.Icon, &n.CreatedAt, &n.UpdatedAt, &n.Locked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return n, ErrNotFound
+	}
+	if n.Locked {
+		n.Title = LockedTitle
 	}
 	return n, err
 }
@@ -174,6 +188,9 @@ func (s *Service) save(ctx context.Context, id, title, body string, version bool
 		 WHERE id = ? AND deleted_at IS NULL AND (title != ? OR body != ?)`,
 		title, body, PlainText(body), now, id, title, body)
 	if err != nil {
+		if strings.Contains(err.Error(), ErrLocked.Error()) {
+			return 0, ErrLocked
+		}
 		return 0, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
@@ -202,7 +219,7 @@ func (s *Service) InFolder(ctx context.Context, folder string) ([]Summary, error
 
 func (s *Service) summaries(ctx context.Context, where string, args ...any) ([]Summary, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT n.id, n.title, COALESCE(f.name, ''), substr(n.plain, 1, 160), n.icon, n.updated_at`+noteFrom+where, args...)
+		`SELECT n.id, n.title, COALESCE(f.name, ''), substr(n.plain, 1, 160), n.icon, n.updated_at, `+isLocked+noteFrom+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -210,8 +227,11 @@ func (s *Service) summaries(ctx context.Context, where string, args ...any) ([]S
 	var out []Summary
 	for rows.Next() {
 		var sm Summary
-		if err := rows.Scan(&sm.ID, &sm.Title, &sm.Folder, &sm.Snippet, &sm.Icon, &sm.UpdatedAt); err != nil {
+		if err := rows.Scan(&sm.ID, &sm.Title, &sm.Folder, &sm.Snippet, &sm.Icon, &sm.UpdatedAt, &sm.Locked); err != nil {
 			return nil, err
+		}
+		if sm.Locked {
+			sm.Title = LockedTitle
 		}
 		sm.Snippet = previewLine(sm.Snippet)
 		out = append(out, sm)
@@ -266,9 +286,14 @@ func (s *Service) Plain(ctx context.Context, id string) (title, plain string, er
 	return
 }
 
-// AllIDs lists every live note, used for full reindexing.
+// Changed announces a change made to a note elsewhere (internal/vault), so
+// lists and derived data follow.
+func (s *Service) Changed(id string) { s.emit(Change{NoteID: id}) }
+
+// AllIDs lists every live note with text to read, so not locked ones. Used
+// for full reindexing and for exporting.
 func (s *Service) AllIDs(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM notes WHERE deleted_at IS NULL`)
+	rows, err := s.db.QueryContext(ctx, `SELECT n.id FROM notes n WHERE n.deleted_at IS NULL AND NOT `+isLocked)
 	if err != nil {
 		return nil, err
 	}
@@ -282,6 +307,12 @@ func (s *Service) AllIDs(ctx context.Context) ([]string, error) {
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+// LockedCount is how many live notes AllIDs leaves out.
+func (s *Service) LockedCount(ctx context.Context) (n int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notes n WHERE n.deleted_at IS NULL AND `+isLocked).Scan(&n)
+	return n, err
 }
 
 // previewLine turns the start of a note into one line for lists, keeping

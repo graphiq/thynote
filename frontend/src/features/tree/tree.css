@@ -1,5 +1,6 @@
 /* The file tree: a quiet tonal panel, no border. */
 .sidebar {
+  position: relative; /* holds its resize edge */
   flex: none;
   display: flex;
   flex-direction: column;
@@ -7,21 +8,24 @@
   height: 100%;
   background: var(--surface-1);
   border-radius: 0 var(--r-lg) var(--r-lg) 0; /* inner corners, like the assistant pane */
-  animation: slide-in 300ms var(--ease-spring) backwards; /* no lingering transform (see agent.css) */
+  animation: slide-in 260ms var(--ease-out) backwards;
+}
+.sidebar[data-still='true'] {
+  animation: none;
 }
 .sidebar[data-leaving='true'] {
-  animation: slide-out 220ms var(--ease-out) both;
+  animation: slide-out 260ms var(--ease-out) both; /* as long as Sidebar.tsx keeps it mounted */
 }
+/* The margin, not a transform: the note moves with the panel's edge instead
+   of waiting for it to go and then jumping into its place. */
 @keyframes slide-in {
   from {
-    opacity: 0;
-    transform: translateX(-20px);
+    margin-left: calc(-1 * var(--sidebar));
   }
 }
 @keyframes slide-out {
   to {
-    opacity: 0;
-    transform: translateX(-20px);
+    margin-left: calc(-1 * var(--sidebar));
   }
 }
 

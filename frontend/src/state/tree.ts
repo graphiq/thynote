@@ -1,9 +1,9 @@
 // The file tree: folders (nested by path, "School/Data Structures") and the
 // notes in them. Loaded once, then refreshed whenever notes change anywhere.
 import { computed, effect, signal } from '@preact/signals';
-import { Notes, message, on, type notes } from '../lib/api';
-import { confirm, toast } from './feedback';
-import { current, deleteCurrent } from './notes';
+import { Notes, Vault, message, on, type notes } from '../lib/api';
+import { confirmWith, toast } from './feedback';
+import { closeAndGoBack, current, deleteCurrent, deleteHere, flush } from './notes';
 
 export type FolderNode = { path: string; name: string; folders: FolderNode[]; notes: notes.Summary[] };
 
@@ -18,15 +18,19 @@ export const tree = computed(() => build(folders.value, list.value));
 /** Folder colour overrides by path ("" entries mean automatic). */
 export const folderOverrides = computed(() => new Map(folders.value.map((f) => [f.name, f.color])));
 
+/** Notes whose text is encrypted: the assistant can't be asked about them. */
+export const lockedIds = computed(() => new Set(list.value.filter((n) => n.locked).map((n) => n.id)));
+
 /** Live note titles by id (null until the first load), e.g. for @mentions. */
 export const titles = computed(() => (loaded.value ? new Map(list.value.map((n) => [n.id, n.title])) : null));
 const loaded = signal(false);
 
 export async function reloadTree() {
   try {
-    const [f, l] = await Promise.all([Notes.Folders(), Notes.Recent(5000)]);
+    const [f, l, real] = await Promise.all([Notes.Folders(), Notes.Recent(5000), Vault.Titles()]);
     folders.value = f ?? [];
-    list.value = l ?? [];
+    // Locked notes get their real titles while they're unlocked.
+    list.value = (l ?? []).map((n) => (n.locked && n.id in real ? ({ ...n, title: real[n.id] } as notes.Summary) : n));
     loaded.value = true;
   } catch (e) {
     toast(message(e));
@@ -176,10 +180,35 @@ export async function moveFolder(from: string, to: string) {
   revealFolder(to);
 }
 
-export async function deleteFolder(path: string, noteCount: number) {
+export async function deleteFolder(path: string) {
   const where = parentOf(path) ? `moved to ${baseName(parentOf(path))}` : 'kept as unfiled notes';
-  const ok = await confirm(`Delete “${baseName(path)}”?`, 'Delete folder', noteCount ? `Its notes stay, ${where}.` : undefined);
-  if (ok && (await attempt(() => Notes.DeleteFolder(path)))) followFolder(path, parentOf(path));
+  // Everything inside it, not just what the filter shows in the tree.
+  const inside = list.peek().filter((n) => n.folder === path || n.folder.startsWith(path + '/'));
+  const what = inside.length === 1 ? 'the note' : `the ${inside.length} notes`;
+  const { ok, option: notesToo } = await confirmWith(
+    `Delete “${baseName(path)}”?`,
+    'Delete folder',
+    inside.length ? `Its notes stay, ${where}.` : undefined,
+    inside.length ? { label: `Also delete ${what} in it`, body: `${inside.length === 1 ? 'Its note goes' : 'Its notes go'} to the trash, where you can still restore them one by one.` } : undefined,
+  );
+  if (!ok) return;
+  if (notesToo) return deleteFolderAndNotes(path, inside.map((n) => n.id));
+  if (await attempt(() => Notes.DeleteFolder(path))) followFolder(path, parentOf(path));
+}
+
+/** The folder, its subfolders and their notes, with one Undo for all of it. */
+async function deleteFolderAndNotes(path: string, ids: string[]) {
+  await flush();
+  await deleteHere(ids, async () => {
+    let gone: notes.DeletedFolder | undefined;
+    if (!(await attempt(async () => (gone = await Notes.DeleteFolderAndNotes(path)))) || !gone) return;
+    const back = gone;
+    const n = back.notes?.length ?? 0;
+    toast(`Deleted “${baseName(path)}” and ${n} ${n === 1 ? 'note' : 'notes'}`, {
+      action: { label: 'Undo', run: () => void attempt(() => Notes.RestoreFolder(back)) },
+    });
+    if (back.notes?.some((x) => x.id === current.peek()?.id)) await closeAndGoBack();
+  });
 }
 
 export async function deleteNote(n: notes.Summary) {

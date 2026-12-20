@@ -1,0 +1,63 @@
+.vault-dialog .field {
+  width: 100%;
+  margin-top: var(--s-3);
+}
+.vault-dialog .status-error {
+  margin-top: var(--s-3);
+}
+.vault-forgot {
+  margin-inline-end: auto;
+}
+.vault-dialog .vault-key {
+  margin-top: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--surface-3);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: var(--fs-md);
+  line-height: 1.7;
+  text-align: center;
+  user-select: all;
+}
+.vault-key-input {
+  font-family: var(--mono);
+}
+
+.lock-screen {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--s-6);
+}
+.lock-form {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-3);
+  margin-top: -6vh;
+  text-align: center;
+}
+.lock-form > .icon {
+  color: var(--accent);
+}
+.lock-form h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 750;
+}
+.lock-form p {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+.lock-row {
+  align-items: center;
+  display: flex;
+  gap: var(--s-2);
+  width: 100%;
+}
+.lock-row .field {
+  flex: 1;
+  min-width: 0;
+}

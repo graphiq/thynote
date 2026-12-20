@@ -538,6 +538,20 @@ export namespace media {
 
 export namespace notes {
 	
+	export class FiledNote {
+	    id: string;
+	    folder: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FiledNote(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.folder = source["folder"];
+	    }
+	}
 	export class Folder {
 	    name: string;
 	    count: number;
@@ -554,6 +568,40 @@ export namespace notes {
 	        this.color = source["color"];
 	    }
 	}
+	export class DeletedFolder {
+	    folders: Folder[];
+	    notes: FiledNote[];
+	
+	    static createFrom(source: any = {}) {
+	        return new DeletedFolder(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.folders = this.convertValues(source["folders"], Folder);
+	        this.notes = this.convertValues(source["notes"], FiledNote);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
 	export class Link {
 	    id: string;
 	    title: string;
@@ -575,6 +623,8 @@ export namespace notes {
 	    folder: string;
 	    context: string;
 	    icon: string;
+	    locked: boolean;
+	    open: boolean;
 	    createdAt: number;
 	    updatedAt: number;
 	
@@ -590,6 +640,8 @@ export namespace notes {
 	        this.folder = source["folder"];
 	        this.context = source["context"];
 	        this.icon = source["icon"];
+	        this.locked = source["locked"];
+	        this.open = source["open"];
 	        this.createdAt = source["createdAt"];
 	        this.updatedAt = source["updatedAt"];
 	    }
@@ -600,6 +652,7 @@ export namespace notes {
 	    folder: string;
 	    snippet: string;
 	    icon: string;
+	    locked: boolean;
 	    updatedAt: number;
 	
 	    static createFrom(source: any = {}) {
@@ -613,6 +666,7 @@ export namespace notes {
 	        this.folder = source["folder"];
 	        this.snippet = source["snippet"];
 	        this.icon = source["icon"];
+	        this.locked = source["locked"];
 	        this.updatedAt = source["updatedAt"];
 	    }
 	}
@@ -871,7 +925,9 @@ export namespace settings {
 	    noteSize: number;
 	    spellcheck: boolean;
 	    scrollbars: string;
+	    formatBar: boolean;
 	    zoom: number;
+	    vaultMinutes: number;
 	    theme: string;
 	    themes: Theme[];
 	
@@ -904,7 +960,9 @@ export namespace settings {
 	        this.noteSize = source["noteSize"];
 	        this.spellcheck = source["spellcheck"];
 	        this.scrollbars = source["scrollbars"];
+	        this.formatBar = source["formatBar"];
 	        this.zoom = source["zoom"];
+	        this.vaultMinutes = source["vaultMinutes"];
 	        this.theme = source["theme"];
 	        this.themes = this.convertValues(source["themes"], Theme);
 	    }
@@ -1299,6 +1357,7 @@ export namespace transfer {
 	    dir: string;
 	    notes: number;
 	    files: number;
+	    locked: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Exported(source);
@@ -1309,6 +1368,7 @@ export namespace transfer {
 	        this.dir = source["dir"];
 	        this.notes = source["notes"];
 	        this.files = source["files"];
+	        this.locked = source["locked"];
 	    }
 	}
 	export class Imported {
@@ -1327,6 +1387,39 @@ export namespace transfer {
 	        this.notes = source["notes"];
 	        this.files = source["files"];
 	        this.skipped = source["skipped"];
+	    }
+	}
+
+}
+
+export namespace vault {
+	
+	export class Locked {
+	    stillPlain: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Locked(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.stillPlain = source["stillPlain"];
+	    }
+	}
+	export class Status {
+	    exists: boolean;
+	    open: boolean;
+	    locked: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Status(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.exists = source["exists"];
+	        this.open = source["open"];
+	        this.locked = source["locked"];
 	    }
 	}
 

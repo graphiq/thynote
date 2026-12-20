@@ -26,6 +26,8 @@ import (
 // lecture recording should fit.
 const MaxSize = 2 << 30 // 2 GB
 
+var ErrTooLarge = errors.New("file is larger than 2 GB")
+
 const prefix = "/media/"
 
 var validName = regexp.MustCompile(`^[0-9a-f]{64}(\.[a-z0-9]{1,10})?$`)
@@ -60,9 +62,9 @@ func (s *Store) Save(name string, r io.Reader) (Saved, error) {
 		return Saved{}, err
 	}
 	if n > MaxSize {
-		return Saved{}, errors.New("file is larger than 2 GB")
+		return Saved{}, ErrTooLarge
 	}
-	file := hex.EncodeToString(h.Sum(nil)) + ext(name)
+	file := hex.EncodeToString(h.Sum(nil)) + Ext(name)
 	dst := filepath.Join(s.dir, file)
 	if _, err := os.Stat(dst); err != nil { // new content
 		if err := os.Rename(tmp.Name(), dst); err != nil {
@@ -100,7 +102,8 @@ func Kind(file string) string {
 	return "file"
 }
 
-func ext(name string) string {
+// Ext is a file name's extension, if it's one that can be kept.
+func Ext(name string) string {
 	e := strings.ToLower(filepath.Ext(name))
 	if len(e) < 2 || len(e) > 11 || strings.ContainsAny(e[1:], `./\ `) {
 		return ""
@@ -134,7 +137,9 @@ func (s *Store) Handler(next http.Handler) http.Handler {
 				http.NotFound(w, r)
 				return
 			}
-			w.Header().Set("Cache-Control", "private, max-age=31536000, immutable") // content-addressed
+			// Read from disk each time: the browser's cache would keep a copy
+			// of a file after its note is locked or deleted.
+			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			http.ServeFile(w, r, path)
 		case http.MethodPost:

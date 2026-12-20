@@ -189,6 +189,10 @@ func (s *Service) eachVersionBody(ctx context.Context, fn func(body string)) err
 	return rows.Err()
 }
 
+// PackBody and UnpackBody convert a body to and from how versions keep it.
+func PackBody(body string) ([]byte, error)     { return deflate(body) }
+func UnpackBody(packed []byte) (string, error) { return inflate(packed) }
+
 func deflate(s string) ([]byte, error) {
 	var b bytes.Buffer
 	w, err := flate.NewWriter(&b, flate.BestCompression)

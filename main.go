@@ -38,15 +38,23 @@ func main() {
 	if light {
 		titleBar = windows.Light
 	}
+	win := a.SavedWindow()
+	width, height := win.Size(1160, 640)
+	startState := options.Normal
+	if win.Maximised {
+		startState = options.Maximised
+	}
 	err = wails.Run(&options.App{
 		Title:            "thynote",
-		Width:            1160,
-		Height:           640,
+		Width:            width,
+		Height:           height,
 		MinWidth:         560,
 		MinHeight:        360,
+		WindowStartState: startState,
 		AssetServer:      &assetserver.Options{Assets: assets, Middleware: a.MediaMiddleware},
 		BackgroundColour: bg,
 		OnStartup:        a.Startup,
+		OnBeforeClose:    a.BeforeClose,
 		OnShutdown:       a.Shutdown,
 		Bind:             a.Bindings(),
 		Windows: &windows.Options{

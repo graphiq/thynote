@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"thynote/internal/evals"
+	"thynote/internal/pdf"
 	"thynote/internal/providers"
 	"thynote/internal/secrets"
 	"thynote/internal/settings"
@@ -33,6 +34,8 @@ func runCLI(args []string) int {
 		return cmdEval(args[1:])
 	case "models":
 		return cmdModels(args[1:])
+	case pdf.Command: // started by the app itself (internal/pdf)
+		return pdf.Worker(strings.Join(args[1:], " "))
 	default:
 		fmt.Print(usage)
 		return 2

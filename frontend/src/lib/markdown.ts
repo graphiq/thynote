@@ -3,7 +3,7 @@
 // raw HTML in a reply is shown as text, never run.
 //
 // Math ($…$, $$…$$, \(…\), \[…\]) is only marked up here; KaTeX (a large
-// library) loads the first time a reply actually contains math.
+// library) loads the first time a reply, or a note, actually contains math.
 import MarkdownIt from 'markdown-it';
 import { mathPlugin } from './markdown-math';
 import { lowlight } from '../features/editor/codeblock';
@@ -40,14 +40,45 @@ export function renderMarkdown(text: string): string {
   return md.render(text);
 }
 
-let katex: Promise<typeof import('katex')['default']> | null = null;
+type Katex = typeof import('katex')['default'];
+let katex: Katex | null = null;
+let loading: Promise<Katex> | null = null;
+
+function loadKatex(): Promise<Katex> {
+  loading ??= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(
+    ([m]) => (katex = m.default),
+    (e) => {
+      loading = null; // try again next time
+      throw e;
+    },
+  );
+  return loading;
+}
+
+/** Draw one formula into el. One KaTeX can't read is shown as it was typed. */
+export function drawMath(el: HTMLElement, tex: string, displayMode: boolean) {
+  const showSource = () => {
+    el.textContent = displayMode ? `$$${tex}$$` : `$${tex}$`;
+    el.classList.add('math-raw');
+  };
+  const draw = (k: Katex) => {
+    try {
+      k.render(tex, el, { displayMode, throwOnError: true, output: 'htmlAndMathml' });
+      el.classList.remove('math-raw');
+    } catch {
+      showSource(); // KaTeX has emptied el by now
+    }
+  };
+  showSource();
+  if (katex) draw(katex);
+  else void loadKatex().then(draw, () => {});
+}
 
 /** Typeset any math placeholders inside root (loads KaTeX on first use). */
 export async function typesetMath(root: HTMLElement) {
   const spans = root.querySelectorAll<HTMLElement>('.math-tex:not([data-done])');
   if (!spans.length) return;
-  katex ??= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([m]) => m.default);
-  const k = await katex;
+  const k = await loadKatex();
   spans.forEach((el) => {
     try {
       k.render(el.textContent ?? '', el, { displayMode: el.dataset.display === '1', throwOnError: false, output: 'htmlAndMathml' });

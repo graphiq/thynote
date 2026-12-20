@@ -19,6 +19,11 @@ func Refs(body string) []string {
 	return out
 }
 
+// ReplaceRefs rewrites each /media/ address in a note body.
+func ReplaceRefs(body string, fn func(ref string) string) string {
+	return refPattern.ReplaceAllStringFunc(body, fn)
+}
+
 type SweepResult struct {
 	Files int
 	Bytes int64
