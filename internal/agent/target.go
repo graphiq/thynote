@@ -99,7 +99,7 @@ type meantNote struct {
 
 func (m meantNote) advice(tool string, titles bool) string {
 	const head = "Error: nothing was changed. That id isn't the note the user asked about. "
-	if m.named && len(m.notes) == 1 {
+	if len(m.notes) == 1 && (titles || m.named) {
 		return head + fmt.Sprintf("They mean %q: call %s again with id=%s.", m.notes[0].Title, tool, m.notes[0].NoteID)
 	}
 	if len(m.notes) == 0 || !(titles || m.named) {

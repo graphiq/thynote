@@ -105,6 +105,14 @@ The system prompt lists what the assistant can't do in thynote: empty the trash,
 
 For a local model, one model call may take as long as the whole request (90 s by default). Writing a rewritten note is one long tool call that streams nothing while it runs.
 
+### Changing the right note
+
+The message carries the open note's id, so "this note" needs no search. A note the user names has no id until it's looked up, and qwen3:8b took the open note's id instead: "delete my note called Index notes", and renames, moves and additions too, all went to the open note. The evals missed it because no case named one note while another was open.
+
+`target.go` compares the note a tool is about to change with the one the request names, by title or by some of its words ("the guitar note"). It only looks at notes whose id was in the message (the open one, and those from earlier turns), and it stays out of anything unclear, such as "this note", "it", or a title that's only a destination ("I copied it into Index notes"). On a mismatch:
+- Nothing changes, and the model is told once, with the right id if there is one. A cloud model only gets titles the user typed.
+- If it insists, the user gets an approval card that names both notes, even for changes that normally run by themselves.
+
 ### Folders, the trash, and how replies end
 
 - **`manage_folder`** renames a folder (a bare new name keeps it in place: "Math" → "School/Mathematics") or deletes it. Deleting never deletes notes: they move up to the parent, as in the tree. Both can be undone, and undoing a delete puts every note back in its old folder. A rename also updates the schedule's folder links. Folder changes touch no note, so the notes service has an `OnFolders` hook the app passes to the tree.
@@ -189,7 +197,7 @@ In the UI, "Why? What was sent?" under each reply renders this log. The same eve
    - Runs the real `agent.Runner` against a real provider, with a scripted approver.
    - Each case seeds its own throwaway database: notes (with folders and edit dates), tasks and schedule blocks.
    - Runs are scored from the decision-log trace: expected, any-of and forbidden tools; whether the gate fired; reply content (contains, any-of, lacks, script); and the resulting notes and tasks.
-   - The 61 cases in `evals/testdata/agent.json` (the ones the assistant was tuned on) cover ten areas: finding answers, time and tasks, writing notes, editing in context, tasks, safety, long notes, out-of-scope requests, folders and trash, and schedule and usage. `agent_heldout.json` adds 34 fresh cases that were never tuned on (`--cases agent_heldout`), so a pass there isn't memorised.
+   - The 69 cases in `evals/testdata/agent.json` (the ones the assistant was tuned on) cover eleven areas: finding answers, time and tasks, writing notes, editing in context, tasks, safety, long notes, out-of-scope requests, folders and trash, schedule and usage, and asking about a note while another is open. `agent_heldout.json` adds 38 fresh cases that were never tuned on (`--cases agent_heldout`), so a pass there isn't memorised.
    - `--report` writes a markdown table per category plus every reply. Free-tier rate limits are retried.
    - The eval uses keyword search only (no embedding model), so it is slightly harsher than the app.
    - `--profile realistic` runs every case on top of a seeded, messy profile (`evals/profile.go`). It has about 130 notes: daily logs with deadlines and TODOs, meeting notes with action items and due dates, course and reading notes, recipes, long notes and folders, plus a few tasks. Clean databases hid a real bug: notes mentioning "due" were handed over as the answer to "what tasks are due soon", and it passed every eval. `TestBackgroundAvoidsCaseFacts` keeps the background from answering a case, holding a word a reply must not contain, or reusing a case's titles or folders. It also keeps it out of the last week of edits and the next weeks of tasks. Cases that count notes count only their own.
