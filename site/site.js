@@ -16,6 +16,17 @@ const io = new IntersectionObserver(
 if (calm) document.querySelectorAll('.demo video').forEach((v) => { v.removeAttribute('autoplay'); v.pause(); v.controls = true; });
 document.querySelectorAll('.fig').forEach((f) => io.observe(f));
 
+// The film plays silently by itself; this starts it again with its music.
+document.querySelectorAll('[data-sound]').forEach((b) => {
+  const v = b.closest('figure').querySelector('video');
+  b.hidden = false;
+  b.addEventListener('click', () => {
+    v.muted = v.loop = false;
+    v.currentTime = 0;
+    v.play();
+  });
+});
+
 // Download buttons go straight to this visitor's build in the latest
 // release (the file names are fixed by .github/workflows/build.yml).
 // Without JS, or on a phone, they open the releases page instead.

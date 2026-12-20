@@ -215,18 +215,25 @@ Backdrop: the painting is the first screen. John Constable, *Cloud Study: Stormy
 - **Text link.** Underlined, `rule-strong` underline that turns `rose-deep` on hover.
 - **The lock.** The private section's figure: one inline SVG (`viewBox 0 0 260 200`, max 260px wide). A padlock in ink line art with a `rose-soft` body, and two dashed `rule-strong` clouds either side. No labels. The caption carries the sentence.
 - **App figure (the scene).** One noir panel, 14px radius, 22px padding, `aria-hidden` (the copy beside it carries the meaning). Schedule blocks across the top, then folders, note, tasks (`200px 1fr 250px`), panes divided by hairlines, never nested cards. Under 860px the folder tree is dropped. Rose marks meaningful state only: the current block, a due date, a tick.
+- **The film.** `media/thynote-whats-new.mp4`, first thing under the hero, 16:9 in the demo's frame. It plays silently while on screen; "Play with sound" starts it again with its music, once. It is the only figure with controls, because it has sound. Its poster is also the link preview image.
+- **Panes figure.** One noir panel (36vw tall, up to 430px): a list of four notes, then the panes. Each note is dragged from its row to an edge that fills with rose at 30%, and the panes make room. At rest, all four are open.
+- **Sums.** Display type on paper at `clamp(1.3rem, 4.8vw, 4.25rem)`. Each sum types itself and its answer sweeps in on rose; then a formula's source is replaced by the drawn formula (MathML, no library). Answers must be what `frontend/src/lib/calc.ts` gives.
+- **Locked note.** One noir panel, max 760px. A rose seam crosses the text and leaves mono noise behind it, then crosses back. Never call locked notes "secure" or "unbreakable": the encryption hasn't been reviewed by anyone else yet.
 - **Strike list.** Display type at `clamp(2.5rem, 7vw, 6rem)`, `ink-2`, each struck by a 0.05em ink line drawn left to right; the last line is ink on a rose highlight. It is the section's figure, not a caption.
 - **Shortcut combo.** One oversized `Ctrl` keycap, a second keycap and a label that cycle together through four shortcuts (K, N, J, F). Keycaps: mono, 1px border with a thick bottom edge, 14px radius. A visually hidden sentence carries the same four for screen readers.
-- **Accordion.** Native `<details>`, three questions, all closed, one-sentence answers. Plus mark rotates 45° when open; height animates where `::details-content` is supported.
+- **Accordion.** Native `<details>`, all closed, answers of a sentence or two. Plus mark rotates 45° when open; height animates where `::details-content` is supported.
 
 ## Motion
 
-Every animation is authored CSS on the page's own shapes. No libraries, no Lottie, no scroll-jacking, and nothing the visitor has to operate: the page is watched, not used. The only controls are links, the download button and the FAQ.
+Every animation is authored CSS on the page's own shapes. No libraries, no Lottie, no scroll-jacking, and nothing the visitor has to operate: the page is watched, not used. The only controls are links, the download button, the film's player and the FAQ.
 
 | Name | Where | What happens |
 |---|---|---|
 | Highlighter sweep | Headline on load; "One file on your disk."; closing headline | Rose (ink on the close) sweeps behind the words via `background-size`, 1.1s |
 | The scene | Under the hero | One 13s story: three lines type themselves; a found phrase is underlined; each task slides into Tasks as its line finishes; the note drops from "unfiled" into its folder; the toast appears; one tick lands in the note and in Tasks together; everything fades and starts again |
+| Panes | Panes section | One 15s story: three notes are dragged in one after another, the panes split, all four hold, then it goes back to one |
+| Sums | Maths section | Three lines, 2s apart, once: typed, then answered |
+| Seam | Locked note | 11s loop: the shackle shuts, the seam crosses, the noise holds, and it opens again |
 | Strike | Light section | "An account", "A server", "Tracking" are struck through one after another (0.7s each, 450ms apart), then the last line is highlighted |
 | The lock | Private section | The shackle lifts and drops shut (6s loop). Then a rose dot leaves each cloud, travels about 34 units toward the lock and fades before reaching it |
 | Combo | Shortcuts | `Ctrl` taps every 2.5s; the letter key and its label swap upward in step, four turns in a 10s loop |
@@ -235,7 +242,7 @@ Rules:
 
 - **One scene, one clock.** The scene's parts share `--play: 13s` and are sequenced by keyframe percentages; a wrapper fades the whole thing out so the reset is never seen.
 - **Resting state is the finished state.** Base CSS shows every figure complete; keyframes animate *from* hidden. With `prefers-reduced-motion`, or without JS, everything is visible and still.
-- **Play on screen only.** `site.js` (seven lines) adds `.play` to a `.fig` while it is in view; otherwise it holds on its first frame.
+- **Play on screen only.** `site.js` adds `.play` to a `.fig` while it is in view; otherwise it holds on its first frame.
 - **Each section moves once, in its own way.** Typing for intuition, striking out for lightness, dots that circle and never get out for privacy. No shared fade-up, no text sliding in.
 - Easing: `cubic-bezier(0.2, 0.8, 0.2, 1)`; typing uses `steps()`. The spring `cubic-bezier(0.34, 1.32, 0.64, 1)` is only on the button arrow.
 
@@ -252,7 +259,7 @@ Rules:
 - Don't add a second image, or let the artwork run under the figures or the close.
 - Don't present planned features (sync, backlinks, streaming) as available.
 - Don't name engines, file formats or algorithms in headings or figure labels; that belongs in the docs.
-- Don't add demos, toggles or inputs. If it needs operating, it is not for this page.
+- Don't add toggles or inputs. If it needs operating, it is not for this page.
 - Don't add a paragraph under a figure. If the figure needs explaining, redraw the figure.
 
 ## Architecture page (`architecture.html`)

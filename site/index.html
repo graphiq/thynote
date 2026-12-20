@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>thynote: the note app that happens to be intelligent</title>
 <meta name="description" content="A fast desktop note app that files notes by what you're doing, pulls tasks out of what you write, and searches by meaning. Private by default.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thynote.vercel.app/">
+<meta property="og:title" content="thynote: the note app that happens to be intelligent">
+<meta property="og:description" content="Notes side by side, sums that answer themselves, search by meaning, and an assistant that can run on your own computer.">
+<meta property="og:image" content="https://thynote.vercel.app/media/thynote-whats-new-poster.jpg">
+<meta property="og:image:alt" content="thynote with three notes open side by side">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#fcfaf2">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -21,6 +28,7 @@
     <span>thynote</span>
   </a>
   <nav aria-label="Sections">
+    <a href="#new">What’s new</a>
     <a href="#easy">Intuitive</a>
     <a href="#light">Light</a>
     <a href="#private">Private</a>
@@ -45,6 +53,44 @@
     <a class="link" data-os="macos" href="https://github.com/graphiq/thynote/releases/latest/download/thynote-macos-universal.zip">macOS</a> and
     <a class="link" data-os="linux" href="https://github.com/graphiq/thynote/releases/latest/download/thynote-linux-amd64.tar.gz">Linux</a>.
     <a class="link" href="https://github.com/graphiq/thynote/releases/latest">All downloads</a></p>
+</section>
+
+<section class="wrap film" id="new">
+  <figure class="demo fig">
+    <video muted loop controls playsinline preload="none" poster="media/thynote-whats-new-poster.jpg"
+      aria-label="A film of the newest features, with captions and music: notes dragged side by side in up to four panes; sums answered as they're typed; formulas drawn as maths; the assistant answering from a note; search by meaning; locking and unlocking a note; exporting a PDF; and themes.">
+      <source src="media/thynote-whats-new.mp4" type="video/mp4">
+    </video>
+    <figcaption>The real app, with made-up notes. <button class="link" type="button" data-sound hidden>Play with sound</button></figcaption>
+  </figure>
+  <h2 class="cap">What’s new, in just over a minute.</h2>
+</section>
+
+<section class="wrap panes" id="panes">
+  <div class="split fig" aria-hidden="true">
+    <ul class="tree"><li>Graph traversal</li><li>Dijkstra</li><li>Sorting</li><li>Moving out</li></ul>
+    <div class="area">
+      <div class="pane p1"><b>Graph traversal</b><p>Two ways to visit every node.</p><p>Breadth-first uses a queue.</p></div>
+      <div class="pane p2"><b>Dijkstra</b><p>Shortest paths when no edge is negative.</p><p>Always settle the closest node next.</p></div>
+      <div class="pane p3"><b>Sorting</b><p>Merge sort is stable.</p><p>Nearly sorted already? Insertion sort.</p></div>
+      <div class="pane p4"><b>Moving out</b><p>Deposit is two months.</p><p>Ask about heating.</p></div>
+      <i class="zone z2"></i><i class="zone z3"></i><i class="zone z4"></i>
+    </div>
+    <span class="held h2">Dijkstra</span><span class="held h3">Sorting</span><span class="held h4">Moving out</span>
+  </div>
+  <h2 class="cap">Drag notes side by side, up to four.</h2>
+</section>
+
+<section class="wrap maths" id="maths">
+  <ul class="sums fig">
+    <li><span class="typed">14.2+14.3+14.1=</span><span class="ans">42.6</span></li>
+    <li><span class="typed">2^64=</span><span class="ans">18446744073709551616</span></li>
+    <li class="tex">
+      <span class="typed" aria-hidden="true">$T=2\pi\sqrt{L/g}$</span>
+      <math class="drawn"><mi>T</mi><mo>=</mo><mn>2</mn><mi>π</mi><msqrt><mi>L</mi><mo lspace="0" rspace="0">/</mo><mi>g</mi></msqrt></math>
+    </li>
+  </ul>
+  <h2 class="cap">It does the maths while you write.</h2>
 </section>
 
 <section class="wrap try" id="easy">
@@ -87,6 +133,21 @@
   <h2 class="cap">Nothing leaves unless you let it.</h2>
 </section>
 
+<section class="wrap lock" id="lock">
+  <div class="sealed fig" aria-hidden="true">
+    <div class="title">
+      <svg class="ico" viewBox="0 0 16 16"><path class="shackle" d="M5 7.5V5a3 3 0 0 1 6 0v2.5"/><rect x="3" y="7.5" width="10" height="6.5" rx="1.5"/></svg>
+      <b>Letter to myself</b>
+    </div>
+    <div class="text">
+      <p class="noise">9f3a c71e 08bd 5ce2 41f7 a60c e3d9 7b15 2c88 f04e b6a1 93d0 6e57 1fc4 d82b 30e9 57ac 8b01 f6e3 4d9a c215 7e68 a9f0 13cb e45d 82b7 0f9c 6a31 d5e8 7c24 b90f 48a6 ee13 95d7 2b6c f081 3ac9 64be</p>
+      <p class="plain">Dear me, one year from now. I hope you finally stopped rewriting the same note ten times, and that the exam went well. Call home more often.</p>
+      <i class="seam"></i>
+    </div>
+  </div>
+  <h2 class="cap">Lock a note and it turns to noise.</h2>
+</section>
+
 <section class="wrap keys" id="keys">
   <div class="combo fig" aria-hidden="true">
     <kbd class="ctrl">Ctrl</kbd>
@@ -110,11 +171,15 @@
     </details>
     <details>
       <summary>Can I get my notes out?</summary>
-      <p>Yes. Back up everything to one file, or export every note as Markdown.</p>
+      <p>Yes. Back up everything to one file, or export every note as Markdown. A single note also saves as a PDF or a web page.</p>
     </details>
     <details>
       <summary>Is there sync?</summary>
-      <p>Yes, between your own computers, over your network or a USB drive. It’s encrypted, with no account and no server.</p>
+      <p>Yes, between your own computers, over your network or a USB drive. It’s encrypted, with no account and no server. Locked notes aren’t synced.</p>
+    </details>
+    <details>
+      <summary>What if I forget the password for my locked notes?</summary>
+      <p>Use the recovery key you were given when you set it. Without the password or that key, nobody can open them, including us.</p>
     </details>
   </div>
 </section>

@@ -68,9 +68,8 @@ Without `GROQ_API_KEY`, the CLI takes the key you saved in the app's Settings. `
 |---|---|---|
 | unit tests | every push | `go test -v ./internal/...` plus the eval summary script's self-check. The run's summary lists every test. |
 | agent eval (5 runs) | push to `main`, after the tests pass | Runs the eval above 5 times against Groq, with the key taken from the `GROQ_API_KEY` repository secret. The run's summary shows each run and the pass count, and `eval.json` is kept as an artifact. A miss is a warning, not a failed pipeline. |
-| deploy (desktop release) | push to `main`, after the tests pass | Builds the app for Windows, macOS and Linux ([build.yml](.github/workflows/build.yml)) and publishes it as the newest GitHub Release, `v0.1.<run number>`. The website's Download buttons point at `releases/latest`, so they always serve the newest passing build. No manual steps. |
 
-You can also release by hand: pushing a version tag (`git tag v0.2.0 && git push origin v0.2.0`) runs the same build and publishes that tag.
+Releases are made by hand. Pushing a version tag (`git tag v0.2.0 && git push origin v0.2.0`) runs [build.yml](.github/workflows/build.yml), which tests and builds the app for Windows, macOS and Linux and publishes it as a GitHub Release. The website's Download buttons point at `releases/latest`, so they serve it as soon as it's published.
 
 API keys are never in the code. CI reads them from repository secrets, and the app keeps them in the OS keychain.
 
