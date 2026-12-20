@@ -249,7 +249,7 @@ Rules:
 - Don't set rose text on paper, add a second accent, or use gradients, glass or glow.
 - Don't put cards on paper. Use a rule and space.
 - Don't add eyebrows, numbered sections, stat blocks, testimonials or logos the product does not have.
-- Don't load fonts, scripts, images or analytics from a third party; the artwork is self-hosted.
+- Don't load fonts, scripts or images from a third party; the artwork is self-hosted. The one exception is Vercel Analytics, which counts visits without cookies; the footer says so, and that it's the website, not the app.
 - Don't add a second image, or let the artwork run under the figures or the close.
 - Don't present planned features as available.
 - Don't name engines, file formats or algorithms in headings or figure labels; that belongs in the docs.
