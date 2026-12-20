@@ -17,6 +17,7 @@ import { LinkCard, linkTarget } from './LinkCard';
 import { MathPreview } from './math';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
+import { Sums } from './sums';
 import { NoteMention } from './mentions';
 import { Find, closeFind, findUI, pendingFind, revealQuery, setFind } from './find';
 import './editor.css';
@@ -106,6 +107,7 @@ export function Editor() {
         NoteMention,
         Find,
         MathPreview,
+        Sums,
       ],
       editorProps: {
         // A function, so the spellcheck setting applies live (re-read on each update).

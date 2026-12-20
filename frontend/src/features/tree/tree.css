@@ -81,8 +81,11 @@
 .tree[data-over='true'] {
   background: var(--accent-soft);
 }
+/* Where a first row would be, its text in line with Filter above and Settings below. */
 .tree-empty {
-  padding: var(--s-3) var(--s-3);
+  margin: 0;
+  padding-left: calc(var(--s-3) + 16px + var(--s-2));
+  line-height: 28px;
   font-size: var(--fs-sm);
   color: var(--text-3);
 }

@@ -269,6 +269,29 @@
   color: var(--text-3);
 }
 
+/* The answer to a sum, offered at the cursor (sums.ts). */
+.sum-answer {
+  unicode-bidi: isolate;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.sum-failed {
+  margin-inline-start: 0.4em;
+  font-size: 0.85em;
+  font-style: italic;
+}
+.sum-answer:not(.sum-failed)::after {
+  content: 'Tab';
+  margin-inline-start: 0.6em;
+  padding: 0.1em 0.45em;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  font-family: var(--font-ui);
+  font-size: 0.68em;
+  font-weight: 650;
+  vertical-align: 0.12em;
+}
+
 /* Selection bubble -------------------------------------------------------- */
 
 /* Fixed to the viewport; Bubble.tsx places and clamps it before it shows. */
