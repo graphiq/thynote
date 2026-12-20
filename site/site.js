@@ -16,15 +16,17 @@ const io = new IntersectionObserver(
 if (calm) document.querySelectorAll('.demo video').forEach((v) => { v.removeAttribute('autoplay'); v.pause(); v.controls = true; });
 document.querySelectorAll('.fig').forEach((f) => io.observe(f));
 
-// The film plays silently by itself; this starts it again with its music.
+// The film plays silently by itself; this starts it again with its music,
+// and a second click turns the music off.
 document.querySelectorAll('[data-sound]').forEach((b) => {
   const v = b.closest('figure').querySelector('video');
   b.hidden = false;
   b.addEventListener('click', () => {
-    v.muted = v.loop = false;
-    v.currentTime = 0;
+    v.muted = !v.muted;
+    if (!v.muted) v.currentTime = 0;
     v.play();
   });
+  v.addEventListener('volumechange', () => (b.textContent = v.muted ? 'Play with sound' : 'Turn sound off'));
 });
 
 // Download buttons go straight to this visitor's build in the latest
