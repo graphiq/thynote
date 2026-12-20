@@ -3,14 +3,15 @@ import { focusOnMount } from '../../lib/focus';
 import { Fragment } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Notes, Search, type search } from '../../lib/api';
-import { modLabel, onEscape } from '../../lib/keys';
+import { isMac, modLabel, onEscape } from '../../lib/keys';
 import { cleanSnippet, pretty } from '../../lib/format';
 import { ago } from '../../lib/time';
 import { ask } from '../../state/agent';
 import { toggleSidebar } from '../../state/tree';
-import { editorInstance, insertMedia } from '../editor/Editor';
+import { insertMedia } from '../editor/Editor';
 import { pendingFind, revealQuery } from '../editor/find';
-import { current, newNote, openNote } from '../../state/notes';
+import { newNote, openBeside, openNote } from '../../state/notes';
+import { showing } from '../../state/split';
 import { agentOpen, finderOpen, go } from '../../state/ui';
 import { Highlight } from '../../ui/Highlight';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -109,22 +110,17 @@ export function Finder() {
     list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }, [active]);
 
-  const choose = (item: Item | undefined) => {
+  const choose = (item: Item | undefined, beside = false) => {
     if (!item) return;
     close();
     if (item.kind === 'note') {
       // A word match opens at the match; a meaning-only match just opens the note.
       const q = item.hit.byWords ? results.q : '';
-      const ed = editorInstance();
-      if (q && current.peek()?.id === item.id && ed) {
-        go('note'); // already open: no reload will pick up a pending search
-        requestAnimationFrame(() => revealQuery(ed, q));
-      } else {
-        if (q) pendingFind.value = q;
-        void openNote(item.id);
-      }
-    }
-    else item.run();
+      const ed = showing(item.id)?.editor.peek();
+      if (q && ed) requestAnimationFrame(() => revealQuery(ed, q)); // already open: no reload will pick up a pending search
+      else if (q) pendingFind.value = q;
+      void (beside ? openBeside(item.id) : openNote(item.id));
+    } else item.run();
   };
 
   const onKey = (e: KeyboardEvent) => {
@@ -136,7 +132,7 @@ export function Finder() {
       setActive((a) => Math.max(0, a - 1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (fresh) choose(items[active]);
+      if (fresh) choose(items[active], isMac ? e.metaKey : e.ctrlKey);
       else enterQueued.current = true;
     }
   };
@@ -181,7 +177,7 @@ export function Finder() {
                 class="finder-item"
                 data-active={i === active}
                 onMouseMove={() => i !== active && setActive(i)}
-                onClick={() => choose(item)}
+                onClick={(e) => choose(item, isMac ? e.metaKey : e.ctrlKey)}
               >
                 {item.kind === 'note' ? <NoteRow hit={item.hit} /> : <CommandRow item={item} />}
               </button>

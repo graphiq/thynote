@@ -4,6 +4,7 @@
 import { computed, signal } from '@preact/signals';
 import { Notes, message, on } from '../lib/api';
 import { pretty } from '../lib/format';
+import { isMac } from '../lib/keys';
 import type { Side } from '../lib/layout';
 import { toast } from './feedback';
 import { declineSuggestion, type NotePane } from './notePane';
@@ -85,6 +86,20 @@ export async function openBeside(id: string, side?: Side, target: NotePane = foc
   if (pane !== target && pane.isEmpty()) removePane(pane);
   return false;
 }
+
+/** Open a note in this pane, or trade places with the pane it's already open in. */
+export async function openInPane(id: string, pane: NotePane): Promise<boolean> {
+  const there = paneOf(id);
+  if (there) {
+    movePane(there, pane, 'centre');
+    return true;
+  }
+  focusPane(pane);
+  return pane.open(id);
+}
+
+/** Follow a link to a note: beside this one with Ctrl (⌘ on macOS), like a browser's new tab. */
+export const followNote = (e: MouseEvent | KeyboardEvent, id: string) => void ((isMac ? e.metaKey : e.ctrlKey) ? openBeside(id) : openNote(id));
 
 /** New note. With a folder it goes straight there; otherwise it's filed by context. */
 export async function newNote(folder?: string) {

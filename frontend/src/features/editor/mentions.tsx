@@ -11,9 +11,10 @@ import { Notes, message } from '../../lib/api';
 import { searchNotes } from '../../lib/noteSearch';
 import { pretty } from '../../lib/format';
 import { toast } from '../../state/feedback';
-import { current, openNote } from '../../state/notes';
+import { current, followNote } from '../../state/notes';
 import { titles } from '../../state/tree';
 import { Icon } from '../../ui/Icon';
+import { modLabel } from '../../lib/keys';
 import { place } from '../../lib/zoom';
 
 type Item = { id: string; title: string; folder: string } | { create: string };
@@ -43,12 +44,12 @@ export const NoteMention = Mention.extend({
         const missing = map !== null && title === undefined;
         dom.textContent = `@${title || label}`;
         dom.dataset.missing = String(missing);
-        dom.title = missing ? 'This note was deleted' : 'Open note';
+        dom.title = missing ? 'This note was deleted' : `Open note (${modLabel}+click: beside this one)`;
       });
       dom.addEventListener('click', (e) => {
         e.preventDefault();
         if (dom.dataset.missing === 'true') toast('That note was deleted.');
-        else void openNote(id);
+        else followNote(e, id);
       });
       return { dom, destroy: stop, ignoreMutation: () => true };
     };

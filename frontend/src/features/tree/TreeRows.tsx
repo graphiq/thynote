@@ -2,12 +2,13 @@ import { useRef, useState } from 'preact/hooks';
 import type { notes } from '../../lib/api';
 import { focusOnMount } from '../../lib/focus';
 import { cleanSnippet } from '../../lib/format';
-import { current, newNote, openNote, title } from '../../state/notes';
+import { current, followNote, newNote, openBeside, openNote, title } from '../../state/notes';
 import {
   createFolder, deleteFolder, deleteNote, expanded, moveFolder, moveNote, parentOf, setExpanded, type FolderNode,
   folderOverrides,
 } from '../../state/tree';
 import { askAbout, clearSelection, clickNote, deleteNotes, moveNotes, selected } from '../../state/selection';
+import { openIds } from '../../state/split';
 import { view } from '../../state/ui';
 import { lockNote, removeLock } from '../../state/vault';
 import { Icon } from '../../ui/Icon';
@@ -118,6 +119,7 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
       ]
     : [
         { label: 'Open', icon: 'note', run: () => void openNote(n.id) },
+        { label: 'Open beside', icon: 'splitRight', run: () => void openBeside(n.id) },
         ...(n.locked ? [] : [{ label: `Ask ${ASSISTANT} about it`, icon: 'assistant' as const, run: () => askAbout([n.id]) }]),
         { label: n.icon ? 'Change icon…' : 'Choose an icon…', icon: 'smiley', run: () => openIconPicker(n.id, n.icon, menuPoint.x, menuPoint.y) },
         ...(n.folder ? [{ label: 'Move to top level', icon: 'arrowUp' as const, run: () => void moveNote(n.id, '') }] : []),
@@ -136,6 +138,7 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
       data-id={n.id}
       aria-selected={isSelected}
       data-current={isCurrent && view.value === 'note'}
+      data-open={openIds.value.has(n.id) && view.value === 'note'}
       data-untitled={label === 'Untitled'}
       title={cleanSnippet(n.snippet) || undefined}
       {...dragNote(n.id)}
@@ -143,7 +146,7 @@ function NoteRow({ note: n, depth }: { note: notes.Summary; depth: number }) {
         if (!clickNote(ev, n.id)) void openNote(n.id);
       }}
       onKeyDown={(ev) => {
-        if (ev.key === 'Enter') void openNote(n.id);
+        if (ev.key === 'Enter') followNote(ev, n.id);
         else if (ev.key === ' ') {
           // Space selects (with Ctrl/Shift, adds or extends), like a click.
           ev.preventDefault();

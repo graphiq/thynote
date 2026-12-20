@@ -118,6 +118,9 @@
 .tree-row > .icon {
   color: var(--text-3);
 }
+.tree-note[data-open='true'] {
+  color: var(--text); /* open in another pane */
+}
 .tree-note[data-current='true'] {
   background: var(--surface-3);
   color: var(--text);

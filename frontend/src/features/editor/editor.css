@@ -735,6 +735,7 @@
 }
 .find-bar {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 4px;
   height: 36px;
@@ -747,6 +748,7 @@
 }
 .find-input {
   width: 190px;
+  min-width: 0;
   height: 100%;
   font-size: var(--fs-sm);
   color: var(--text);

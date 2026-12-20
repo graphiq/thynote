@@ -68,7 +68,8 @@ export type Box = { left: string; top: string; width: string; height: string };
 /** A split's whole space, and where in it the divider is. */
 export type Divider = { path: string; dir: Split['dir']; ratio: number; box: Box; at: string };
 
-const ALL: Box = { left: '0px', top: '0px', width: '100%', height: '100%' };
+/** The whole writing area. */
+export const ALL: Box = { left: '0px', top: '0px', width: '100%', height: '100%' };
 
 export function arrange(layout: Layout): { panes: Map<string, Box>; dividers: Divider[] } {
   const panes = new Map<string, Box>();
@@ -85,6 +86,13 @@ export function arrange(layout: Layout): { panes: Map<string, Box>; dividers: Di
   };
   walk(layout, ALL, '');
   return { panes, dividers };
+}
+
+/** The half of a box at one side. */
+export function half(b: Box, side: Side): Box {
+  const [pos, size] = side === 'left' || side === 'right' ? (['left', 'width'] as const) : (['top', 'height'] as const);
+  const far = side === 'right' || side === 'bottom';
+  return { ...b, [pos]: far ? `(${b[pos]} + ${b[size]} / 2)` : b[pos], [size]: `${b[size]} / 2` };
 }
 
 /** A box as styles: the lengths may be sums, which CSS only takes inside calc(). */

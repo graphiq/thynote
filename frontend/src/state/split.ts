@@ -21,6 +21,9 @@ export const panes = signal<NotePane[]>([first]);
 export const layout = signal<Layout>(first.id);
 export const focused = signal<NotePane>(first);
 
+/** Notes on screen in any pane. */
+export const openIds = computed(() => new Set(panes.value.map((p) => p.note.value?.id)));
+
 export const isSplit = computed(() => panes.value.length > 1);
 
 /** The writing area's size, in the page's own pixels (features/editor/Panes.tsx). */
@@ -46,10 +49,18 @@ export function focusPane(pane: NotePane) {
   if (panes.peek().includes(pane)) focused.value = pane;
 }
 
+/** Put the cursor in a pane: in its note, or just there when it shows none. */
+export function takeFocus(pane: NotePane) {
+  const editor = pane.note.peek() && !pane.sealed.peek() ? pane.editor.peek() : null;
+  if (editor) editor.view.focus();
+  else document.getElementById(pane.id)?.focus({ preventScroll: true });
+}
+
 /** Go to a pane to write in it. */
 export function enterPane(pane: NotePane) {
   focusPane(pane);
-  pane.editor.peek()?.view.focus();
+  if (cramped.peek()) requestAnimationFrame(() => takeFocus(pane)); // it has to show first
+  else takeFocus(pane);
 }
 
 /** Go to the next pane (1) or the one before (-1), in the order they're seen. */

@@ -2,7 +2,7 @@
 // under the note. Nothing shows when no note mentions it.
 import { useEffect, useState } from 'preact/hooks';
 import { Notes, on, type notes } from '../../lib/api';
-import { openNote } from '../../state/notes';
+import { followNote } from '../../state/notes';
 import { usePane } from './pane';
 
 export function Backlinks() {
@@ -32,7 +32,7 @@ export function Backlinks() {
     <nav class="backlinks" aria-label="Notes that mention this one">
       <span class="backlinks-label">Mentioned in</span>
       {links.map((l) => (
-        <button key={l.id} class="backlink" dir="auto" onClick={() => void openNote(l.id)}>
+        <button key={l.id} class="backlink" dir="auto" onClick={(e) => followNote(e, l.id)}>
           {l.title || 'Untitled'}
         </button>
       ))}

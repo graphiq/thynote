@@ -7,11 +7,10 @@ import { refreshContext } from './state/context';
 import { reloadTree, toggleSidebar } from './state/tree';
 import { loadSettings, zoomBy } from './state/settings';
 import { followRoom } from './state/panes';
-import { focused } from './state/split';
+import { cyclePane, splitPane } from './state/split';
 import { agentOpen, finderOpen, go, view } from './state/ui';
 import { AgentPane } from './features/agent/AgentPane';
-import { NotePage } from './features/editor/NotePage';
-import { PaneContext } from './features/editor/pane';
+import { Panes } from './features/editor/Panes';
 import { openFind } from './features/editor/Editor';
 import { Finder } from './features/finder/Finder';
 import { InsightsView } from './features/insights/InsightsView';
@@ -50,6 +49,9 @@ export function App() {
       bind('mod+d', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+w', () => view.peek() === 'note' && void closePane()),
+      bind('mod+shift+d', () => view.peek() === 'note' && void splitPane()),
+      bind('f6', () => view.peek() === 'note' && cyclePane(1)),
+      bind('shift+f6', () => view.peek() === 'note' && cyclePane(-1)),
       bind('mod+,', () => go('settings')),
       bind('mod+shift+t', () => go('tasks')),
       // Zoom: = and + (with or without Shift, or the keypad), −, and 0 to reset.
@@ -111,16 +113,14 @@ export function App() {
   );
 }
 
-/** One focused screen at a time. The note stays mounted so the editor keeps its state. */
+/** One focused screen at a time. The notes stay mounted so their editors keep their state. */
 function Stage() {
   const v = view.value;
   useEffect(() => (v === 'note' ? undefined : onEscape(() => go('note'))), [v]);
   return (
     <>
       <div hidden={v !== 'note'} style={{ height: '100%' }}>
-        <PaneContext.Provider value={focused.value}>
-          <NotePage />
-        </PaneContext.Provider>
+        <Panes />
       </div>
       {v === 'tasks' && <TasksView />}
       {v === 'schedule' && <ScheduleView />}

@@ -1,11 +1,9 @@
 // Drag and drop between tree rows, plus the one inline edit at a time
 // (naming a new folder, or renaming one).
 import { signal } from '@preact/signals';
+import { dragged, startDrag } from '../../lib/drag';
 import { moveNotes, selected } from '../../state/selection';
 import { baseName, moveFolder, moveNote } from '../../state/tree';
-
-const NOTE = 'text/x-thynote-note';
-const FOLDER = 'text/x-thynote-folder';
 
 export type Editing = { kind: 'new'; parent: string } | { kind: 'rename'; path: string } | null;
 export const editing = signal<Editing>(null);
@@ -16,27 +14,18 @@ export function dragNote(id: string) {
     draggable: true,
     onDragStart: (e: DragEvent) => {
       const sel = selected.peek();
-      start(e, NOTE, sel.has(id) && sel.size > 1 ? [...sel].join('\n') : id);
+      startDrag(e, { notes: sel.has(id) && sel.size > 1 ? [...sel] : [id] });
     },
   };
 }
 
 export function dragFolder(path: string) {
-  return { draggable: true, onDragStart: (e: DragEvent) => start(e, FOLDER, path) };
-}
-
-function start(e: DragEvent, type: string, value: string) {
-  e.stopPropagation();
-  e.dataTransfer!.setData(type, value);
-  e.dataTransfer!.effectAllowed = 'move';
+  return { draggable: true, onDragStart: (e: DragEvent) => startDrag(e, { folder: path }) };
 }
 
 /** Make an element a drop target for folder `target` ("" = top level). */
 export function drop(target: string, setOver: (v: boolean) => void) {
-  const accepts = (e: DragEvent) => {
-    const types = e.dataTransfer?.types ?? [];
-    return types.includes(NOTE) || types.includes(FOLDER);
-  };
+  const accepts = (e: DragEvent) => !!(dragged(e).notes || dragged(e).folder);
   return {
     onDragOver: (e: DragEvent) => {
       if (!accepts(e)) return;
@@ -51,9 +40,7 @@ export function drop(target: string, setOver: (v: boolean) => void) {
       e.preventDefault();
       e.stopPropagation();
       setOver(false);
-      const note = e.dataTransfer!.getData(NOTE);
-      const folder = e.dataTransfer!.getData(FOLDER);
-      const ids = note ? note.split('\n') : [];
+      const { notes: ids = [], folder } = dragged(e);
       if (ids.length === 1) void moveNote(ids[0], target);
       if (ids.length > 1) void moveNotes(ids, target);
       if (folder) {

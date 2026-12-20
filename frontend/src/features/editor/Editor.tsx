@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { useSignal, useSignalEffect } from '@preact/signals';
+import { effect, untracked, useSignal, useSignalEffect } from '@preact/signals';
 import { Editor as TipTap, type JSONContent } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
@@ -82,7 +82,7 @@ export function Editor() {
   const asking = useSignal<AskTarget | null>(null);
   const linking = useSignal<LinkTarget | null>(null);
   const host = useRef<HTMLDivElement>(null);
-  const loadedId = useRef<string | null>(null);
+  const found = useRef<string | null>(null);
 
   useEffect(() => {
     const editor = new TipTap({
@@ -164,7 +164,25 @@ export function Editor() {
         }
       },
     );
+    // The note's text goes in at the very moment the pane changes notes, not a
+    // frame later: typing or a save in between would mix two notes up.
+    let loaded = '';
+    const stopLoading = effect(() => {
+      const note = pane.note.value;
+      const load = note ? `${note.id} ${pane.reloads.value}` : '';
+      if (load === loaded) return;
+      loaded = load;
+      if (!note) return;
+      untracked(() => {
+        editor.commands.setContent(parse(note.body), { emitUpdate: false });
+        const { doc, plugins } = editor.state;
+        editor.view.updateState(EditorState.create({ doc, plugins }));
+        bubble.value = null;
+        asking.value = linking.value = null; // a different note: the old selection is gone
+      });
+    });
     return () => {
+      stopLoading();
       moved.disconnect();
       const left = JSON.stringify(editor.getJSON());
       pane.attachBody(() => left); // a save that's still due writes what was last here
@@ -179,22 +197,14 @@ export function Editor() {
     pane.editor.value?.view.dom.setAttribute('spellcheck', String(on));
   });
 
+  // After that has painted. Opened from Ctrl+K on a word match: show where it matched.
   useSignalEffect(() => {
     const note = pane.note.value;
     const editor = pane.editor.value;
-    if (!note) {
-      loadedId.current = null;
-      return;
-    }
-    const load = `${note.id} ${pane.reloads.value}`;
-    if (!editor || loadedId.current === load) return;
-    loadedId.current = load;
-    editor.commands.setContent(parse(note.body), { emitUpdate: false });
-    const { doc, plugins } = editor.state;
-    editor.view.updateState(EditorState.create({ doc, plugins }));
-    bubble.value = null;
-    asking.value = linking.value = null; // a different note: the old selection is gone
-    // Opened from Ctrl+K on a word match: show where it matched.
+    const load = note ? `${note.id} ${pane.reloads.value}` : null;
+    if (!editor || found.current === load) return;
+    found.current = load;
+    if (!note) return;
     const q = pendingFind.peek();
     pendingFind.value = null;
     if (q) requestAnimationFrame(() => revealQuery(editor, q));

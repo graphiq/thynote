@@ -1,0 +1,141 @@
+.panes {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+.note-pane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.note-pane[hidden] {
+  display: none;
+}
+.note-pane-body {
+  flex: 1;
+  min-height: 0;
+}
+[data-split='true'] .note-page {
+  padding: var(--s-3) var(--s-6) 30vh;
+}
+/* Lifted a little above the middle of a whole window; a pane may be too short for that. */
+[data-split='true'] :is(.no-note-inner, .lock-form) {
+  margin-top: 0;
+}
+
+/* Its header: quiet, and brighter in the pane you're in. */
+.note-pane-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 30px;
+  padding: 0 var(--s-2) 0 var(--s-6); /* in line with the note's text */
+  font-size: var(--fs-sm);
+  font-weight: 650;
+  color: var(--text-3);
+  cursor: grab;
+  transition: color var(--t-fast);
+}
+.note-pane-head > .icon {
+  flex: none;
+}
+.note-pane[data-here='true'] .note-pane-head {
+  color: var(--text);
+}
+.note-pane-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-pane-head .status-error {
+  flex: none;
+}
+.note-pane-count,
+.note-pane-close {
+  flex: none;
+  height: 22px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  transition: background var(--t-fast), color var(--t-fast);
+}
+.note-pane-count {
+  padding: 0 var(--s-2);
+}
+.note-pane-close {
+  display: grid;
+  place-items: center;
+  width: 22px;
+}
+.note-pane-count:hover,
+.note-pane-close:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+
+/* Between two panes: a hairline with a wider place to grab. The space it
+   divides is only there to measure against. */
+.split-space {
+  position: absolute;
+  pointer-events: none;
+}
+.split-divider {
+  position: absolute;
+  z-index: 8;
+  pointer-events: auto;
+  touch-action: none;
+  outline: none;
+}
+.split-divider[data-dir='row'] {
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  margin-left: -2px; /* clear of the scrollbar on its left */
+  cursor: col-resize;
+}
+.split-divider[data-dir='column'] {
+  left: 0;
+  right: 0;
+  height: 8px;
+  margin-top: -2px;
+  cursor: row-resize;
+}
+.split-divider::after {
+  content: '';
+  position: absolute;
+  background: var(--surface-3);
+  transition: background var(--t-fast);
+}
+.split-divider[data-dir='row']::after {
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+}
+.split-divider[data-dir='column']::after {
+  left: 0;
+  right: 0;
+  top: 2px;
+  height: 1px;
+}
+.split-divider:hover::after {
+  background: var(--text-4);
+}
+.split-divider:focus-visible::after,
+.split-divider[data-resizing='true']::after {
+  background: var(--accent);
+}
+
+/* Where a drag would land. */
+.drop-hint {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  background: var(--accent-soft);
+  border-radius: var(--r-md);
+  transition: left var(--t-fast) var(--ease-out), top var(--t-fast) var(--ease-out), width var(--t-fast) var(--ease-out), height var(--t-fast) var(--ease-out);
+  animation: fade var(--t-fast) var(--ease-out);
+}

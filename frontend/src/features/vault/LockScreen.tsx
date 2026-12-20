@@ -1,12 +1,15 @@
 // In place of a locked note until its password is given.
 import { useState } from 'preact/hooks';
 import { Vault, message } from '../../lib/api';
+import { focused } from '../../state/split';
 import { askVault } from '../../state/vault';
 import { Icon } from '../../ui/Icon';
+import { usePane } from '../editor/pane';
 import { Password } from './VaultDialog';
 import './vault.css';
 
 export function LockScreen() {
+  const here = focused.peek() === usePane(); // notes can lock by themselves while you write in another pane
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +34,7 @@ export function LockScreen() {
         <Icon name="lock" size={40} />
         <h1>This note is locked</h1>
         <div class="lock-row">
-          <Password label="Password" value={password} onInput={setPassword} first />
+          <Password label="Password" value={password} onInput={setPassword} first={here} />
           <button class="quiet-btn" data-accent type="submit" aria-busy={busy} disabled={busy || !password}>
             {busy ? 'Unlocking…' : 'Unlock'}
           </button>

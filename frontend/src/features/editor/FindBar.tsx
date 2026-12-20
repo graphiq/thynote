@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { onEscape } from '../../lib/keys';
 import { Icon } from '../../ui/Icon';
 import { closeFind, findUI, setFind, stepFind } from './find';
@@ -9,7 +9,8 @@ export function FindBar({ editor }: { editor: Editor }) {
   const ui = findUI(editor).value;
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  // Before the next key arrives, or it would land in the note.
+  useLayoutEffect(() => {
     if (!ui.open) return;
     // preventScroll: focusing must not yank the page away from the match.
     input.current?.focus({ preventScroll: true });
