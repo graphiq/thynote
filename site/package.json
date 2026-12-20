@@ -1,0 +1,17 @@
+{
+  "name": "thynote-site",
+  "version": "1.0.0",
+  "description": "thynote marketing website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js"
+  },
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.19.11"
+  }
+}
