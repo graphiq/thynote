@@ -45,6 +45,9 @@ type Tool struct {
 	// "calendar"). A question using them is left to the model to route, and
 	// no other tool's Prefetch answers it in advance.
 	Covers []string
+	// Mismatch, set on tools that change a note, reports when the one they're
+	// aimed at isn't the one the user asked about (target.go), or nil.
+	Mismatch func(ctx context.Context, args json.RawMessage) *mismatch
 }
 
 type Result struct {

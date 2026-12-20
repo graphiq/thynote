@@ -178,6 +178,8 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 	ctx = withUserScript(ctx, mainScript(req.Prompt))
 	ctx = withUserPrompt(ctx, req.Prompt)
 	ctx = withRequestText(ctx, requestOf(req.Prompt, req.History))
+	view := newInView(req.Scene, profile)
+	ctx = withInView(ctx, view)
 
 	system := req.System
 	if system == "" {
@@ -346,7 +348,7 @@ func (r *Runner) Run(ctx context.Context, req Request) Outcome {
 			return finish(StatusDone, reply, hint)
 		}
 		for _, call := range resp.Message.ToolCalls {
-			result := r.callTool(ctx, log, profile, lim, call, allowed, prov, observe, &out)
+			result := r.callTool(ctx, log, profile, lim, call, allowed, prov, view, observe, &out)
 			msgs = append(msgs, llm.Message{Role: llm.RoleTool, Content: result, ToolCallID: call.ID, ToolName: call.Name})
 			if ctx.Err() != nil {
 				break
@@ -411,7 +413,7 @@ func (r *Runner) fail(ctx context.Context, finish func(Status, string, string) O
 // callTool runs one tool call through the approval gate and returns the
 // text the model will see. Failures become messages to the model, so it
 // can recover, rather than aborting the run.
-func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim Limits, call llm.ToolCall, allowed map[string]bool, prov *provenance, observe func(Event), out *Outcome) string {
+func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim Limits, call llm.ToolCall, allowed map[string]bool, prov *provenance, view *inView, observe func(Event), out *Outcome) string {
 	t, ok := r.tools[call.Name]
 	if !ok {
 		log.add(EvToolResult, map[string]any{"tool": call.Name, "args": call.Args, "error": "unknown tool"})
@@ -431,6 +433,17 @@ func (r *Runner) callTool(ctx context.Context, log *runLog, p llm.Profile, lim L
 		}
 	}
 	needsApproval := reason != "" && !allowed[t.Name]
+	if t.Mismatch != nil {
+		if m := t.Mismatch(ctx, call.Args); m != nil { // target.go
+			log.add(EvLimit, map[string]any{"limit": "wrong_note", "value": m.reason})
+			if !view.told {
+				view.told = true
+				log.add(EvToolResult, map[string]any{"tool": t.Name, "args": call.Args, "error": m.advice})
+				return m.advice
+			}
+			reason, needsApproval = m.reason, true
+		}
+	}
 
 	// Egress reads run first (they're harmless locally) so the user sees
 	// exactly what would be sent before deciding.

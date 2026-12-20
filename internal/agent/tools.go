@@ -28,8 +28,8 @@ type Deps struct {
 func Toolset(d Deps) []Tool {
 	return []Tool{
 		withPrefetch(searchNotes(d), d), readNote(d), listNotes(d), listFolders(d), listTasks(d), getSchedule(d), usageReport(d),
-		createNote(d), appendToNote(d), replaceInNote(d), rewriteNote(d), renameNote(d), moveNote(d), manageFolder(d), restoreNote(d), addTask(d), updateTask(d),
-		deleteNote(d),
+		createNote(d), checked(d, appendToNote(d)), checked(d, replaceInNote(d)), checked(d, rewriteNote(d)), checked(d, renameNote(d)), checked(d, moveNote(d)), manageFolder(d), restoreNote(d), addTask(d), updateTask(d),
+		checked(d, deleteNote(d)),
 	}
 }
 
