@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { current, restoring, sealed, setTitle, title } from '../../state/notes';
+import { restoring } from '../../state/notes';
+import { focused } from '../../state/split';
 import { Icon } from '../../ui/Icon';
 import { NoteIcon } from '../../ui/NoteIcon';
 import { openIconPicker } from '../../ui/Pickers';
-import { Editor, editorInstance, focusBody } from './Editor';
+import { Editor, focusBody } from './Editor';
 import { FindBar } from './FindBar';
 import { Backlinks } from './Backlinks';
 import { NoNote } from './NoNote';
+import { usePane } from './pane';
 import { LockScreen } from '../vault/LockScreen';
 
 const SAVE_DELAY_MS = 200;
@@ -74,8 +76,10 @@ function useReadingPosition(id?: string) {
 }
 
 export function NotePage() {
-  const id = current.value?.id;
-  const locked = sealed.value;
+  const pane = usePane();
+  const id = pane.note.value?.id;
+  const locked = pane.sealed.value;
+  const editor = pane.editor.value;
   const pageRef = useReadingPosition(locked ? undefined : id);
 
   return (
@@ -83,7 +87,7 @@ export function NotePage() {
       {!id && !restoring.value && <NoNote />}
       {locked && <LockScreen key={id} />}
       <div ref={pageRef} class="note-page" hidden={!id || locked}>
-        <FindBar editor={editorInstance} />
+        {editor && <FindBar editor={editor} />}
         <article class="note-column">
           <NoteHead />
           <Editor />
@@ -100,7 +104,7 @@ export function NotePage() {
  * above on hover, so the title never shifts.
  */
 function NoteHead() {
-  const note = current.value;
+  const note = usePane().note.value;
   const icon = note?.icon;
 
   const pickIcon = (e: MouseEvent) => {
@@ -130,17 +134,18 @@ function NoteHead() {
 
 function Title() {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const id = current.value?.id;
+  const pane = usePane();
+  const id = pane.note.value?.id;
 
   useEffect(() => {
     // Fresh notes start in the title; existing ones leave focus alone.
-    if (id && !title.peek()) ref.current?.focus();
+    if (id && !pane.title.peek() && focused.peek() === pane) ref.current?.focus();
   }, [id]);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' && e.key !== 'ArrowDown') return;
     e.preventDefault();
-    focusBody();
+    focusBody(pane.editor.peek());
   };
 
   return (
@@ -151,8 +156,8 @@ function Title() {
       placeholder="Untitled"
       aria-label="Note title"
       dir="auto"
-      value={title.value}
-      onInput={(e) => setTitle(e.currentTarget.value.replace(/\n/g, ''))}
+      value={pane.title.value}
+      onInput={(e) => pane.setTitle(e.currentTarget.value.replace(/\n/g, ''))}
       onKeyDown={onKeyDown}
     />
   );

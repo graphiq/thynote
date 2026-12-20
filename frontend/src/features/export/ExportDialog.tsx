@@ -63,7 +63,7 @@ function Dialog({ id, title, locked }: { id: string; title: string; locked: bool
     const editor = editorInstance();
     if (!editor) return;
     let live = true;
-    if (findUI.peek().open) closeFind(editor, false);
+    if (findUI(editor).peek().open) closeFind(editor, false);
     editor.view.dom.blur(); // a formula being edited is drawn again
     setSheets(0);
     buildDocument(editor, title, look.value, size.value).then(

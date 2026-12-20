@@ -3,11 +3,11 @@ import type { Signal } from '@preact/signals';
 import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, type IconName } from '../../ui/Icon';
-import { askTarget } from './AskCard';
-import { editLink, linkOn } from './LinkCard';
+import type { AskTarget } from './AskCard';
+import { linkOn, selectLink, type LinkTarget } from './LinkCard';
+import { usePane } from './pane';
 import { place } from '../../lib/zoom';
 import { config } from '../../state/settings';
-import { current } from '../../state/notes';
 
 /** Selection position in viewport coordinates. */
 export type BubbleState = { x: number; top: number; bottom: number };
@@ -33,10 +33,17 @@ const EDGE = 12;
  * tree or off the window), and flips below the text when there's no room above.
  * Settings › Appearance can turn it off.
  */
-export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; editor: () => Editor | null }) {
+type Props = {
+  state: Signal<BubbleState | null>;
+  onAsk: (about: AskTarget) => void;
+  onLink: (link: LinkTarget) => void;
+};
+
+export function Bubble({ state, onAsk, onLink }: Props) {
+  const pane = usePane();
   const ref = useRef<HTMLDivElement>(null);
   const pos = state.value;
-  const ed = editor();
+  const ed = pane.editor.value;
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -57,14 +64,17 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
           <Icon name={m.icon} size={16} />
         </button>
       ))}
-      <button title="Link" class="bubble-btn" aria-pressed={!!linkOn(ed)} onClick={() => editLink(ed, pos)}>
+      <button title="Link" class="bubble-btn" aria-pressed={!!linkOn(ed)} onClick={() => onLink(selectLink(ed, pos))}>
         <Icon name="link" size={16} />
       </button>
       {/* Asking sends the passage to a model and logs it: never from a locked note. */}
-      {!current.value?.locked && (
+      {!pane.note.value?.locked && (
         <>
           <span class="bubble-sep" role="separator" />
-          <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => openAsk(ed, pos)}>
+          <button class="bubble-btn bubble-ask" title="Ask about this selection" onClick={() => {
+            const about = askAbout(ed, pos);
+            if (about) onAsk(about);
+          }}>
             <Icon name="assistant" size={16} />
             Ask
           </button>
@@ -74,12 +84,12 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
   );
 }
 
-/** Open the ask card for the current selection; answers can go just after its block. */
-function openAsk(ed: Editor, pos: BubbleState) {
+/** What the ask card is about: the current selection; answers can go just after its block. */
+function askAbout(ed: Editor, pos: BubbleState): AskTarget | null {
   const { from, to, $to } = ed.state.selection;
   const text = ed.state.doc.textBetween(from, to, '\n').trim();
-  if (!text) return;
-  askTarget.value = {
+  if (!text) return null;
+  return {
     id: Date.now(),
     text,
     insertAt: $to.depth >= 1 ? $to.after(1) : to,

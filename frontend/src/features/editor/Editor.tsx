@@ -1,54 +1,55 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { signal, useSignalEffect } from '@preact/signals';
+import { useSignal, useSignalEffect } from '@preact/signals';
 import { Editor as TipTap, type JSONContent } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { attachBody, current, markDirty, reloads } from '../../state/notes';
+import { focused } from '../../state/split';
 import { config } from '../../state/settings';
 import { isMac, modLabel } from '../../lib/keys';
 import { openLink, webAddress } from '../../lib/links';
-import { AskCard, askTarget } from './AskCard';
+import { AskCard, type AskTarget } from './AskCard';
 import { Bubble, type BubbleState } from './Bubble';
 import { CodeBlock } from './codeblock';
 import { Direction } from './direction';
-import { LinkCard, linkTarget } from './LinkCard';
+import { LinkCard, type LinkTarget } from './LinkCard';
 import { MathPreview } from './math';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
 import { Sums } from './sums';
 import { NoteMention } from './mentions';
 import { Find, closeFind, findUI, pendingFind, revealQuery, setFind } from './find';
+import { usePane } from './pane';
 import './editor.css';
 
-const bubble = signal<BubbleState | null>(null);
-let instance: TipTap | null = null;
-
 /** Lets the title field hand focus to the body. */
-export function focusBody(atStart = true) {
-  if (!instance) return;
+export function focusBody(editor: TipTap | null) {
+  if (!editor) return;
   // Focus now: TipTap's focus command waits a frame, and keys typed in that
   // frame would still land in the title.
-  instance.view.focus();
-  instance.commands.focus(atStart ? 'start' : 'end');
+  editor.view.focus();
+  editor.commands.focus('start');
 }
 
-/** The live editor (for the find bar, which lives outside it). */
-export const editorInstance = () => instance;
+/** The editor of the pane you're in. */
+export const editorInstance = () => focused.peek().editor.peek();
 
 /** Ctrl+F: open the find bar, starting from the selected text if any. */
 export function openFind() {
-  if (!instance) return;
-  const { from, to, empty } = instance.state.selection;
-  const picked = empty ? '' : instance.state.doc.textBetween(from, to, ' ').trim().slice(0, 100);
-  findUI.value = { ...findUI.peek(), open: true };
-  setFind(instance, picked || findUI.peek().query);
+  const editor = editorInstance();
+  if (!editor) return;
+  const { from, to, empty } = editor.state.selection;
+  const picked = empty ? '' : editor.state.doc.textBetween(from, to, ' ').trim().slice(0, 100);
+  const ui = findUI(editor);
+  ui.value = { ...ui.peek(), open: true };
+  setFind(editor, picked || ui.peek().query);
 }
 
 /** Add images, video, audio or files from the system picker at the cursor. */
 export function insertMedia() {
-  if (instance) void pickMedia(instance);
+  const editor = editorInstance();
+  if (editor) void pickMedia(editor);
 }
 
 function parse(body: string): JSONContent | string {
@@ -71,11 +72,15 @@ function around(editor: TipTap): BubbleState {
 }
 
 /**
- * The editor is mounted once and never re-rendered by Preact. Switching
+ * A pane's editor is mounted once and never re-rendered by Preact. Switching
  * notes swaps the document and resets history, so undo can't leak across
  * notes.
  */
 export function Editor() {
+  const pane = usePane();
+  const bubble = useSignal<BubbleState | null>(null);
+  const asking = useSignal<AskTarget | null>(null);
+  const linking = useSignal<LinkTarget | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const loadedId = useRef<string | null>(null);
 
@@ -101,7 +106,7 @@ export function Editor() {
         TaskList,
         TaskItem.configure({ nested: true }),
         Placeholder.configure({ placeholder: 'Blank page. Your move.' }),
-        Media,
+        Media.configure({ note: () => pane.note.peek()?.id ?? '' }),
         Superscript,
         Subscript,
         NoteMention,
@@ -125,7 +130,7 @@ export function Editor() {
           return true;
         },
       },
-      onUpdate: () => markDirty(),
+      onUpdate: () => pane.markDirty(),
       // Transactions (not just selection changes) so toggled marks show at once.
       onTransaction: ({ editor }) => {
         const sel = editor.state.selection;
@@ -140,11 +145,11 @@ export function Editor() {
         bubble.value = null;
       },
     });
-    instance = editor;
+    pane.editor.value = editor;
     // A pane opening or closing moves the text: the toolbar stays with it.
     const moved = new ResizeObserver(() => bubble.peek() && (bubble.value = around(editor)));
     moved.observe(host.current!);
-    attachBody(
+    pane.attachBody(
       () => JSON.stringify(editor.getJSON()),
       // A newer version saved elsewhere: swap it in where the cursor was,
       // without an undo step (undo shouldn't revert someone else's change).
@@ -161,8 +166,9 @@ export function Editor() {
     );
     return () => {
       moved.disconnect();
-      attachBody(null);
-      instance = null;
+      const left = JSON.stringify(editor.getJSON());
+      pane.attachBody(() => left); // a save that's still due writes what was last here
+      pane.editor.value = null;
       editor.destroy();
     };
   }, []);
@@ -170,29 +176,29 @@ export function Editor() {
   // Spellcheck setting, applied live.
   useSignalEffect(() => {
     const on = config.value?.spellcheck ?? true;
-    instance?.view.dom.setAttribute('spellcheck', String(on));
+    pane.editor.value?.view.dom.setAttribute('spellcheck', String(on));
   });
 
   useSignalEffect(() => {
-    const note = current.value;
-    const editor = instance;
+    const note = pane.note.value;
+    const editor = pane.editor.value;
     if (!note) {
       loadedId.current = null;
       return;
     }
-    const load = `${note.id} ${reloads.value}`;
+    const load = `${note.id} ${pane.reloads.value}`;
     if (!editor || loadedId.current === load) return;
     loadedId.current = load;
     editor.commands.setContent(parse(note.body), { emitUpdate: false });
     const { doc, plugins } = editor.state;
     editor.view.updateState(EditorState.create({ doc, plugins }));
     bubble.value = null;
-    askTarget.value = linkTarget.value = null; // a different note: the old selection is gone
+    asking.value = linking.value = null; // a different note: the old selection is gone
     // Opened from Ctrl+K on a word match: show where it matched.
     const q = pendingFind.peek();
     pendingFind.value = null;
     if (q) requestAnimationFrame(() => revealQuery(editor, q));
-    else if (findUI.peek().open) closeFind(editor, false);
+    else if (findUI(editor).peek().open) closeFind(editor, false);
   });
 
   return (
@@ -204,9 +210,9 @@ export function Editor() {
         e.currentTarget.title = href ? `${href}\n${modLabel}+click to open` : '';
       }}
     >
-      <Bubble state={bubble} editor={() => instance} />
-      <AskCard editor={() => instance} />
-      <LinkCard editor={() => instance} />
+      <Bubble state={bubble} onAsk={(t) => (asking.value = t)} onLink={(t) => (linking.value = t)} />
+      <AskCard target={asking} />
+      <LinkCard target={linking} />
     </div>
   );
 }

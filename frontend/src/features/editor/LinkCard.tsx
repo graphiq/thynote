@@ -1,6 +1,6 @@
 // The address of a link: add one to the selected text, change it, open it or
 // remove it. Opened from the selection toolbar.
-import { signal } from '@preact/signals';
+import type { Signal } from '@preact/signals';
 import type { Editor } from '@tiptap/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { focusOnMount } from '../../lib/focus';
@@ -8,8 +8,9 @@ import { onEscape } from '../../lib/keys';
 import { openLink, webAddress } from '../../lib/links';
 import { placeCard } from './AskCard';
 import type { BubbleState } from './Bubble';
+import { usePane } from './pane';
 
-export const linkTarget = signal<(BubbleState & { href: string }) | null>(null);
+export type LinkTarget = BubbleState & { href: string };
 
 /** The selection without spaces at its ends: a double-click on Windows takes the one after the word. */
 function words(ed: Editor) {
@@ -29,45 +30,46 @@ export function linkOn(ed: Editor): string {
   return href ?? '';
 }
 
-/** Edit the link on the selection. A selection inside a link means all of it. */
-export function editLink(ed: Editor, pos: BubbleState) {
+/** Select the link the selection is in, or just its words, to edit its address. */
+export function selectLink(ed: Editor, pos: BubbleState): LinkTarget {
   const href = linkOn(ed);
   ed.commands.setTextSelection(words(ed));
   if (href) ed.commands.extendMarkRange('link', { href });
-  linkTarget.value = { ...pos, href };
+  return { ...pos, href };
 }
 
-export function LinkCard({ editor }: { editor: () => Editor | null }) {
-  const t = linkTarget.value;
-  return t ? <Card target={t} editor={editor} /> : null;
+export function LinkCard({ target }: { target: Signal<LinkTarget | null> }) {
+  const t = target.value;
+  return t ? <Card target={t} onClose={() => (target.value = null)} /> : null;
 }
 
-function Card({ target, editor }: { target: BubbleState & { href: string }; editor: () => Editor | null }) {
+function Card({ target, onClose }: { target: LinkTarget; onClose: () => void }) {
+  const pane = usePane();
   const [url, setUrl] = useState(target.href);
   const [bad, setBad] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   const close = () => {
-    linkTarget.value = null;
-    editor()?.commands.focus();
+    onClose();
+    pane.editor.peek()?.commands.focus();
   };
   useEffect(() => onEscape(close), []);
   useEffect(() => {
-    const outside = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && (linkTarget.value = null);
+    const outside = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && onClose();
     window.addEventListener('mousedown', outside, true);
     return () => window.removeEventListener('mousedown', outside, true);
   }, []);
   useLayoutEffect(() => placeCard(ref.current, target));
 
   const remove = () => {
-    editor()?.chain().focus().unsetLink().run();
-    linkTarget.value = null;
+    pane.editor.peek()?.chain().focus().unsetLink().run();
+    onClose();
   };
   const save = () => {
     if (!url.trim()) return target.href ? remove() : close();
     const href = webAddress(url);
     if (!href) return setBad(true);
-    const ed = editor();
+    const ed = pane.editor.peek();
     // The editor keeps its selection while the field has the focus.
     if (ed && !ed.state.selection.empty) {
       ed.chain()
@@ -77,7 +79,7 @@ function Card({ target, editor }: { target: BubbleState & { href: string }; edit
         .command(({ tr }) => !!tr.removeStoredMark(ed.schema.marks.link)) // typing goes on after the link, not in it
         .run();
     }
-    linkTarget.value = null;
+    onClose();
   };
 
   return (

@@ -3,7 +3,9 @@
 import { computed, effect, signal } from '@preact/signals';
 import { Notes, Vault, message, on, type notes } from '../lib/api';
 import { confirmWith, toast } from './feedback';
-import { closeAndGoBack, current, deleteCurrent, deleteHere, flush } from './notes';
+import { deleteHere, deleteOpen, flush, leaveDeleted } from './notes';
+import type { NotePane } from './notePane';
+import { focused, panes, showing } from './split';
 
 export type FolderNode = { path: string; name: string; folders: FolderNode[]; notes: notes.Summary[] };
 
@@ -37,12 +39,14 @@ export async function reloadTree() {
   }
 }
 
-// Opening a note expands the folders leading to it, so it's visible in the tree.
-let shownId: string | undefined;
+// Opening a note expands the folders leading to it, so it's visible in the
+// tree. Only opening: going back to a pane leaves folders as you put them.
+const shown = new WeakMap<NotePane, string>();
 effect(() => {
-  const n = current.value;
-  if (!n || n.id === shownId) return;
-  shownId = n.id;
+  const pane = focused.value;
+  const n = pane.note.value;
+  if (!n || n.id === shown.get(pane)) return;
+  shown.set(pane, n.id);
   const missing = ancestors(n.folder).filter((p) => !expanded.peek().has(p));
   if (missing.length) {
     const next = new Set(expanded.peek());
@@ -135,12 +139,11 @@ function write(key: string, v: unknown) {
 
 // Actions ---------------------------------------------------------------
 
-/** Re-point the open note when its folder (or an ancestor) moves. */
+/** Re-point the open notes when their folder (or an ancestor) moves. */
 function followFolder(from: string, to: string) {
-  const n = current.peek();
-  if (!n) return;
-  if (n.folder === from || n.folder.startsWith(from + '/')) {
-    current.value = { ...n, folder: to + n.folder.slice(from.length) } as notes.Note;
+  for (const pane of panes.peek()) {
+    const folder = pane.note.peek()?.folder ?? '';
+    if (folder === from || folder.startsWith(from + '/')) pane.patch({ folder: to + folder.slice(from.length) });
   }
 }
 
@@ -156,9 +159,8 @@ async function attempt(fn: () => Promise<unknown>): Promise<boolean> {
 }
 
 export async function moveNote(id: string, folder: string) {
-  const n = current.peek();
   if (await attempt(() => Notes.Move(id, folder))) {
-    if (n?.id === id) current.value = { ...n, folder } as notes.Note;
+    showing(id)?.patch({ folder });
     if (folder) revealFolder(folder);
   }
 }
@@ -207,12 +209,13 @@ async function deleteFolderAndNotes(path: string, ids: string[]) {
     toast(`Deleted “${baseName(path)}” and ${n} ${n === 1 ? 'note' : 'notes'}`, {
       action: { label: 'Undo', run: () => void attempt(() => Notes.RestoreFolder(back)) },
     });
-    if (back.notes?.some((x) => x.id === current.peek()?.id)) await closeAndGoBack();
+    await leaveDeleted((back.notes ?? []).map((x) => x.id));
   });
 }
 
 export async function deleteNote(n: notes.Summary) {
-  if (current.peek()?.id === n.id) return deleteCurrent();
+  const pane = showing(n.id);
+  if (pane) return deleteOpen(pane);
   await attempt(() => Notes.Delete(n.id));
   toast(`Deleted “${n.title || 'Untitled'}”`, {
     action: { label: 'Undo', run: () => void Notes.Restore(n.id).then(reloadTree) },

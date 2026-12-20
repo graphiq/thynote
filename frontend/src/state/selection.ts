@@ -6,7 +6,7 @@ import { ASSISTANT } from '../lib/assistant';
 import { pretty } from '../lib/format';
 import { composerDraft } from './agent';
 import { toast } from './feedback';
-import { closeAndGoBack, current, deleteHere, flush } from './notes';
+import { current, deleteHere, flush, leaveDeleted } from './notes';
 import { lockedIds, reloadTree, titles } from './tree';
 import { agentOpen } from './ui';
 
@@ -67,8 +67,7 @@ export async function moveNotes(ids: string[], folder: string) {
 
 /** Delete several notes with one Undo for all of them. */
 export async function deleteNotes(ids: string[]) {
-  const openWasDeleted = ids.includes(current.peek()?.id ?? '');
-  if (openWasDeleted) await flush();
+  await flush();
   await deleteHere(ids, async () => {
     try {
       for (const id of ids) await Notes.Delete(id);
@@ -83,7 +82,7 @@ export async function deleteNotes(ids: string[]) {
         run: () => void Promise.all(ids.map((id) => Notes.Restore(id))).then(reloadTree),
       },
     });
-    if (openWasDeleted) await closeAndGoBack();
+    await leaveDeleted(ids);
   });
 }
 

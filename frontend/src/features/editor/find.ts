@@ -2,7 +2,7 @@
 // and selection are untouched), tracks the current one, and scrolls to it.
 // Matching is case-insensitive and works across formatting ("heap" inside
 // "**hea**p" still matches), within a paragraph.
-import { signal } from '@preact/signals';
+import { signal, type Signal } from '@preact/signals';
 import { Extension, type Editor } from '@tiptap/core';
 import type { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
@@ -13,8 +13,17 @@ type FindState = { query: string; matches: Match[]; index: number; deco: Decorat
 
 const key = new PluginKey<FindState>('find');
 
-/** What the find bar shows. */
-export const findUI = signal<{ open: boolean; query: string; count: number; index: number }>({ open: false, query: '', count: 0, index: 0 });
+type FindUI = { open: boolean; query: string; count: number; index: number };
+const closed: FindUI = { open: false, query: '', count: 0, index: 0 };
+
+/** What an editor's find bar shows. */
+export const findUI = (editor: Editor): Signal<FindUI> => editor.storage.find.ui;
+
+declare module '@tiptap/core' {
+  interface Storage {
+    find: { ui: Signal<FindUI> };
+  }
+}
 
 /** A query to run when the next note opens (set by Ctrl+K for word matches). */
 export const pendingFind = signal<string | null>(null);
@@ -59,6 +68,7 @@ function build(doc: PMNode, query: string, index: number): FindState {
 
 export const Find = Extension.create({
   name: 'find',
+  addStorage: () => ({ ui: signal(closed) }),
   addProseMirrorPlugins() {
     return [
       new Plugin<FindState>({
@@ -87,7 +97,8 @@ export function currentMatch(state: EditorState): Match | undefined {
 
 function sync(editor: Editor) {
   const s = key.getState(editor.state)!;
-  findUI.value = { ...findUI.peek(), query: s.query, count: s.matches.length, index: s.index };
+  const ui = findUI(editor);
+  ui.value = { ...ui.peek(), query: s.query, count: s.matches.length, index: s.index };
   // Bring the current match into view once the decoration is painted.
   requestAnimationFrame(() => editor.view.dom.querySelector('.find-current')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
 }
@@ -111,7 +122,7 @@ export function closeFind(editor: Editor, keepCursor = true) {
   const s = key.getState(editor.state)!;
   const m = s.matches[s.index];
   editor.view.dispatch(editor.state.tr.setMeta(key, { query: '' }));
-  findUI.value = { open: false, query: '', count: 0, index: 0 };
+  findUI(editor).value = closed;
   if (keepCursor && m) editor.chain().focus().setTextSelection(m.to).run();
 }
 
@@ -123,7 +134,7 @@ export function revealQuery(editor: Editor, query: string): boolean {
   const tries = [query.trim(), ...query.split(/\s+/).filter((w) => w.length > 2).sort((a, b) => b.length - a.length)];
   for (const t of tries) {
     if (t && setFind(editor, t) > 0) {
-      findUI.value = { ...findUI.peek(), open: true };
+      findUI(editor).value = { ...findUI(editor).peek(), open: true };
       return true;
     }
   }

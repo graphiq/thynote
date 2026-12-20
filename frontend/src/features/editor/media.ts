@@ -7,7 +7,6 @@ import type { Node as PMNode } from '@tiptap/pm/model';
 import { MediaFiles, message, type media } from '../../lib/api';
 import { bytes } from '../../lib/format';
 import { confirm, toast } from '../../state/feedback';
-import { current } from '../../state/notes';
 
 type Attrs = { src: string; kind: 'image' | 'video' | 'audio' | 'file'; name: string; size: number; width: number | null };
 
@@ -20,8 +19,9 @@ const dataAttr = (name: string, parse: (v: string) => unknown = (v) => v) => ({
   renderHTML: (attrs: Record<string, unknown>) => (attrs[name] == null ? {} : { [`data-${name}`]: String(attrs[name]) }),
 });
 
-export const Media = Node.create({
+export const Media = Node.create<{ note: () => string }>({
   name: 'media',
+  addOptions: () => ({ note: () => '' }), // the id of the note being edited
   group: 'block',
   atom: true,
   draggable: true,
@@ -72,7 +72,8 @@ async function addFiles(editor: Editor, files: File[], at: number) {
   const big = files.reduce((s, f) => s + f.size, 0) > 20 * 1024 * 1024;
   if (big) toast(files.length === 1 ? `Adding ${files[0].name}…` : `Adding ${files.length} files…`);
   const saved: media.Saved[] = [];
-  const note = current.peek()?.id ?? '';
+  const noteIn = noteOf(editor);
+  const note = noteIn();
   for (const f of files) {
     try {
       saved.push(await upload(f, note));
@@ -80,14 +81,20 @@ async function addFiles(editor: Editor, files: File[], at: number) {
       toast(`Couldn't add ${f.name}: ${message(e)}`);
     }
   }
-  insert(editor, saved, at);
+  if (noteIn() === note) insert(editor, saved, at);
+  else if (saved.length) toast("You opened another note before the file was ready, so it wasn't added. Add it again.");
 }
+
+/** Which note an editor has open: its pane's, whichever pane you're in. */
+const noteOf = (editor: Editor): (() => string) => editor.extensionManager.extensions.find((x) => x.name === 'media')!.options.note;
 
 /** Insert from the system file picker, at the cursor. */
 export async function pickMedia(editor: Editor) {
   try {
-    const saved = await MediaFiles.Pick(current.peek()?.id ?? '');
-    if (saved?.length) insert(editor, saved, editor.state.selection.from);
+    const note = noteOf(editor);
+    const id = note();
+    const saved = await MediaFiles.Pick(id);
+    if (saved?.length && note() === id) insert(editor, saved, editor.state.selection.from);
   } catch (e) {
     toast(message(e));
   }

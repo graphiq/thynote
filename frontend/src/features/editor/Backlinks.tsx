@@ -2,10 +2,11 @@
 // under the note. Nothing shows when no note mentions it.
 import { useEffect, useState } from 'preact/hooks';
 import { Notes, on, type notes } from '../../lib/api';
-import { current, openNote } from '../../state/notes';
+import { openNote } from '../../state/notes';
+import { usePane } from './pane';
 
 export function Backlinks() {
-  const id = current.value?.id;
+  const id = usePane().note.value?.id;
   const [links, setLinks] = useState<notes.Link[]>([]);
   useEffect(() => {
     if (!id) return setLinks([]);

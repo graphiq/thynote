@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { bind, isMac, onEscape } from './lib/keys';
 import { newNote, sealed } from './state/notes';
-import { closeNote, goBack, goForward, restoreSession } from './state/session';
+import { closePane, goBack, goForward, restoreSession } from './state/session';
 import { refreshVault } from './state/vault';
 import { refreshContext } from './state/context';
 import { reloadTree, toggleSidebar } from './state/tree';
 import { loadSettings, zoomBy } from './state/settings';
 import { followRoom } from './state/panes';
+import { focused } from './state/split';
 import { agentOpen, finderOpen, go, view } from './state/ui';
 import { AgentPane } from './features/agent/AgentPane';
 import { NotePage } from './features/editor/NotePage';
+import { PaneContext } from './features/editor/pane';
 import { openFind } from './features/editor/Editor';
 import { Finder } from './features/finder/Finder';
 import { InsightsView } from './features/insights/InsightsView';
@@ -47,7 +49,7 @@ export function App() {
       }),
       bind('mod+d', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
-      bind('mod+w', () => view.peek() === 'note' && void closeNote()),
+      bind('mod+w', () => view.peek() === 'note' && void closePane()),
       bind('mod+,', () => go('settings')),
       bind('mod+shift+t', () => go('tasks')),
       // Zoom: = and + (with or without Shift, or the keypad), −, and 0 to reset.
@@ -116,7 +118,9 @@ function Stage() {
   return (
     <>
       <div hidden={v !== 'note'} style={{ height: '100%' }}>
-        <NotePage />
+        <PaneContext.Provider value={focused.value}>
+          <NotePage />
+        </PaneContext.Provider>
       </div>
       {v === 'tasks' && <TasksView />}
       {v === 'schedule' && <ScheduleView />}

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { until } from '../../lib/format';
 import { modLabel } from '../../lib/keys';
 import { activeContext } from '../../state/context';
-import { current, deleteCurrent, newNote, sealed } from '../../state/notes';
+import { current, deleteOpen, newNote, sealed } from '../../state/notes';
+import { focused } from '../../state/split';
 import { sidebarOpen, toggleSidebar } from '../../state/tree';
 import { agentOpen, finderOpen, go, view, type View } from '../../state/ui';
 import { Icon, type IconName } from '../../ui/Icon';
@@ -11,7 +12,7 @@ import { NoteCrumbs } from './NoteCrumbs';
 import { historyOpen } from '../editor/History';
 import { exportOpen } from '../export/ExportDialog';
 import { closeVault, lockNote, removeLock, vault } from '../../state/vault';
-import { closeNote } from '../../state/session';
+import { closePane } from '../../state/session';
 import './shell.css';
 import { ASSISTANT } from '../../lib/assistant';
 
@@ -132,8 +133,8 @@ function More() {
             (current.value.locked
               ? item('lock', 'Remove lock', () => void removeLock(current.peek()!.id))
               : item('lock', 'Lock note', () => void lockNote(current.peek()!.id)))}
-          {view.value === 'note' && current.value && item('close', 'Close note', () => void closeNote(), `${modLabel} W`)}
-          {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteCurrent(), undefined, true)}
+          {view.value === 'note' && current.value && item('close', 'Close note', () => void closePane(), `${modLabel} W`)}
+          {view.value === 'note' && current.value && item('trash', 'Delete note', () => void deleteOpen(focused.peek()), undefined, true)}
         </div>
       )}
     </div>

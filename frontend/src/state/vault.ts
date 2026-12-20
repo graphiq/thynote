@@ -6,7 +6,8 @@ import { Sync, Vault, message, on, type vault as api } from '../lib/api';
 import { ASSISTANT } from '../lib/assistant';
 import { clear as clearChat } from './agent';
 import { toast } from './feedback';
-import { current, flush, reloadCurrent } from './notes';
+import { flush } from './notes';
+import { panes, showing } from './split';
 import { reloadTree } from './tree';
 
 export const vault = signal<api.Status>({ exists: false, open: false, locked: 0 });
@@ -40,7 +41,7 @@ export async function refreshVault() {
 on('vault:changed', () => {
   void refreshVault();
   void reloadTree(); // real titles while it's open, "Locked note" otherwise
-  if (current.peek()?.locked) void reloadCurrent();
+  for (const pane of panes.peek()) if (pane.note.peek()?.locked) void pane.reload();
 });
 
 /** Unlock the locked notes first if needed, or set the password the first time. */
@@ -52,12 +53,11 @@ async function ready(): Promise<boolean> {
 
 export async function lockNote(id: string) {
   if (!(await ready())) return;
-  const open = current.peek()?.id === id;
   try {
-    if (open) await flush();
+    await flush();
     const { stillPlain } = await Vault.Lock(id);
     clearChat(); // it may quote the note, and is sent along with the next request
-    if (open) await reloadCurrent();
+    await showing(id)?.reload();
     const notes = [
       stillPlain && 'a file in it is also in another note, so it stays readable there',
       (await Sync.Status().catch(() => null))?.peers?.length && 'your other computers keep the copy they have',
@@ -73,11 +73,10 @@ export async function lockNote(id: string) {
 
 export async function removeLock(id: string) {
   if (!(await ready())) return;
-  const open = current.peek()?.id === id;
   try {
-    if (open) await flush();
+    await flush();
     await Vault.Remove(id);
-    if (open) await reloadCurrent();
+    await showing(id)?.reload();
     toast('The lock is removed. It’s an ordinary note again.');
   } catch (e) {
     toast(message(e));

@@ -2,8 +2,8 @@
 // a card under it. Only the selection and the request are sent (no tools,
 // no other notes), to the model chosen in Settings, and the card says
 // where before anything leaves.
-import { signal } from '@preact/signals';
-import type { Editor, JSONContent } from '@tiptap/core';
+import type { Signal } from '@preact/signals';
+import type { JSONContent } from '@tiptap/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Agent, message } from '../../lib/api';
 import { focusOnMount } from '../../lib/focus';
@@ -13,10 +13,10 @@ import { config, providers } from '../../state/settings';
 import { Icon } from '../../ui/Icon';
 import { RichText } from '../agent/RichText';
 import { place } from '../../lib/zoom';
+import { usePane } from './pane';
 import { ollamaPlace, placeOf, type Place } from '../../lib/where';
 
 export type AskTarget = { id: number; text: string; insertAt: number; x: number; top: number; bottom: number };
-export const askTarget = signal<AskTarget | null>(null);
 
 const presets = [
   { label: 'Explain', request: 'Explain this simply, as if teaching it.' },
@@ -49,14 +49,15 @@ export function placeCard(el: HTMLElement | null, at: { x: number; top: number; 
   );
 }
 
-export function AskCard({ editor }: { editor: () => Editor | null }) {
-  const t = askTarget.value;
-  return t ? <Card key={t.id} target={t} editor={editor} /> : null;
+export function AskCard({ target }: { target: Signal<AskTarget | null> }) {
+  const t = target.value;
+  return t ? <Card key={t.id} target={t} onClose={() => (target.value = null)} /> : null;
 }
 
 type Phase = { kind: 'pick' } | { kind: 'running'; id: string } | { kind: 'done'; reply: string } | { kind: 'error'; text: string };
 
-function Card({ target, editor }: { target: AskTarget; editor: () => Editor | null }) {
+function Card({ target, onClose }: { target: AskTarget; onClose: () => void }) {
+  const pane = usePane();
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' });
   const [question, setQuestion] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -64,7 +65,7 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
 
   const close = () => {
     if (phase.kind === 'running') void Agent.Cancel(phase.id);
-    askTarget.value = null;
+    onClose();
   };
   useEffect(() => onEscape(close), [phase]);
 
@@ -87,8 +88,8 @@ function Card({ target, editor }: { target: AskTarget; editor: () => Editor | nu
   };
 
   const insert = (reply: string) => {
-    editor()?.chain().focus().insertContentAt(target.insertAt, toNodes(reply)).run();
-    askTarget.value = null;
+    pane.editor.peek()?.chain().focus().insertContentAt(target.insertAt, toNodes(reply)).run();
+    onClose();
   };
 
   return (
