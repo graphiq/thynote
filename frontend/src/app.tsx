@@ -39,11 +39,13 @@ export function App() {
     const unbind = [
       bind('mod+k', () => (finderOpen.value = !finderOpen.value)),
       bind('mod+n', () => void newNote()),
+      bind('mod+t', toggleSidebar), // Ctrl+B is bold
       bind('mod+\\', toggleSidebar),
       bind('mod+f', () => {
         if (view.peek() === 'settings') document.querySelector<HTMLInputElement>('.settings-search input')?.select();
         else if (view.peek() === 'note' && !sealed.peek()) openFind();
       }),
+      bind('mod+d', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+j', () => (agentOpen.value = !agentOpen.value)),
       bind('mod+w', () => view.peek() === 'note' && void closeNote()),
       bind('mod+,', () => go('settings')),

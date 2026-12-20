@@ -546,6 +546,18 @@
   margin-top: var(--s-3);
 }
 
+/* A link's address (LinkCard.tsx), in the same card. */
+.link-card {
+  width: min(340px, calc(100vw - 32px));
+}
+.link-card .ask-actions {
+  margin-top: var(--s-2);
+}
+.link-bad {
+  margin: var(--s-2) var(--s-1) 0;
+  font-size: var(--fs-sm);
+}
+
 /* @mentions ----------------------------------------------------------------- */
 .note-mention {
   padding: 1px 5px;

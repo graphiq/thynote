@@ -4,8 +4,8 @@
 // block gets automatic text direction (Arabic reads right to left), and web
 // links open in the browser instead of replacing the app.
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
-import { BrowserOpenURL } from '../../../wailsjs/runtime/runtime';
 import type { agent } from '../../lib/api';
+import { openLink } from '../../lib/links';
 import { renderMarkdown, typesetMath } from '../../lib/markdown';
 import { openNote } from '../../state/notes';
 import { linker } from './noteLinks';
@@ -37,7 +37,7 @@ export function RichText({ text, refs }: { text: string; refs?: agent.Ref[] }) {
     const a = target.closest<HTMLAnchorElement>('a[href]');
     if (a) {
       e.preventDefault(); // navigating would replace the app itself
-      if (/^(https?:|mailto:)/i.test(a.href)) BrowserOpenURL(a.href);
+      openLink(a.href);
     }
   };
 

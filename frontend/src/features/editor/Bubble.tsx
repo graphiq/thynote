@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon, type IconName } from '../../ui/Icon';
 import { askTarget } from './AskCard';
+import { editLink, linkOn } from './LinkCard';
 import { place } from '../../lib/zoom';
 import { config } from '../../state/settings';
 import { current } from '../../state/notes';
@@ -56,6 +57,9 @@ export function Bubble({ state, editor }: { state: Signal<BubbleState | null>; e
           <Icon name={m.icon} size={16} />
         </button>
       ))}
+      <button title="Link" class="bubble-btn" aria-pressed={!!linkOn(ed)} onClick={() => editLink(ed, pos)}>
+        <Icon name="link" size={16} />
+      </button>
       {/* Asking sends the passage to a model and logs it: never from a locked note. */}
       {!current.value?.locked && (
         <>

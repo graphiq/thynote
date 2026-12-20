@@ -30,7 +30,7 @@ export function TopBar() {
   return (
     <header class="topbar">
       <nav class="topbar-left">
-        <button class="icon-btn" title={`Notes & folders (${modLabel} \\)`} aria-pressed={sidebarOpen.value} onClick={toggleSidebar}>
+        <button class="icon-btn" title={`Notes & folders (${modLabel} T)`} aria-pressed={sidebarOpen.value} onClick={toggleSidebar}>
           <Icon name="sidebar" />
         </button>
         <Crumbs />
@@ -51,7 +51,7 @@ export function TopBar() {
         <button
           class="icon-btn"
           data-assistant
-          title={`${ASSISTANT}, your assistant (${modLabel} J)`}
+          title={`${ASSISTANT}, your assistant (${modLabel} D)`}
           aria-pressed={agentOpen.value}
           onClick={() => (agentOpen.value = !agentOpen.value)}
         >

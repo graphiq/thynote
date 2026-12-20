@@ -16,11 +16,14 @@ import { ASSISTANT } from '../../lib/assistant';
 
 export function Sidebar() {
   const open = sidebarOpen.value;
-  const { mounted, leaving } = usePresence(open, 220);
-  return mounted ? <Panel leaving={leaving} /> : null;
+  const { mounted, leaving } = usePresence(open, 260);
+  // Open from last time: it's simply there when the app starts.
+  const still = useRef(open);
+  if (!open) still.current = false;
+  return mounted ? <Panel leaving={leaving} still={still.current} /> : null;
 }
 
-function Panel({ leaving }: { leaving: boolean }) {
+function Panel({ leaving, still }: { leaving: boolean; still: boolean }) {
   const [query, setQuery] = useState('');
   const [over, setOver] = useState(false);
   useEffect(() => void reloadTree(), []);
@@ -35,7 +38,7 @@ function Panel({ leaving }: { leaving: boolean }) {
   useEffect(() => keepRover(treeRef.current, current.value ? `n:${current.value.id}` : ''));
 
   return (
-    <aside class="sidebar" data-leaving={leaving} aria-label="Notes and folders" inert={leaving}>
+    <aside class="sidebar" data-leaving={leaving} data-still={still} aria-label="Notes and folders" inert={leaving}>
       <div class="sidebar-head">
         <label class="tree-filter">
           <Icon name="search" size={14} />

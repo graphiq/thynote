@@ -7,10 +7,13 @@ import { Placeholder } from '@tiptap/extensions';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { attachBody, current, markDirty, reloads } from '../../state/notes';
 import { config } from '../../state/settings';
+import { isMac, modLabel } from '../../lib/keys';
+import { openLink, webAddress } from '../../lib/links';
 import { AskCard, askTarget } from './AskCard';
 import { Bubble, type BubbleState } from './Bubble';
 import { CodeBlock } from './codeblock';
 import { Direction } from './direction';
+import { LinkCard, linkTarget } from './LinkCard';
 import { MathPreview } from './math';
 import { Media, pickMedia } from './media';
 import { Subscript, Superscript } from './scripts';
@@ -56,6 +59,16 @@ function parse(body: string): JSONContent | string {
   }
 }
 
+/** The address of the link under the pointer, if any. */
+const linkAt = (e: MouseEvent) => (e.target as Element).closest?.('.prose a[href]')?.getAttribute('href') ?? '';
+
+/** Where the selection is, in viewport coordinates; the bubble clamps itself to the writing area. */
+function around(editor: TipTap): BubbleState {
+  const a = editor.view.coordsAtPos(editor.state.selection.from);
+  const b = editor.view.coordsAtPos(editor.state.selection.to);
+  return { x: (a.left + b.right) / 2, top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+}
+
 /**
  * The editor is mounted once and never re-rendered by Preact. Switching
  * notes swaps the document and resets history, so undo can't leak across
@@ -71,7 +84,14 @@ export function Editor() {
       extensions: [
         StarterKit.configure({
           heading: { levels: [1, 2, 3] },
-          link: { openOnClick: false, autolink: true },
+          link: {
+            openOnClick: false, // a click edits; Ctrl+click opens (handleClick below)
+            autolink: true,
+            defaultProtocol: 'https',
+            markdownLinks: true, // [text](https://…) as typed
+            // Not any word in brackets: "f[x](y)" is maths or code, not a link.
+            isAllowedUri: (url, { defaultValidate }) => defaultValidate(url) && (/^[a-z][\w+.-]*:/i.test(url) || !!webAddress(url)),
+          },
           codeBlock: false, // replaced by the highlighted one
           code: { HTMLAttributes: { spellcheck: 'false' } }, // inline `code`
         }),
@@ -96,27 +116,32 @@ export function Editor() {
           'aria-multiline': 'true',
           'aria-label': 'Note',
         }),
+        handleClick: (_view, _pos, e) => {
+          const href = linkAt(e);
+          if (!href || !(isMac ? e.metaKey : e.ctrlKey)) return false;
+          openLink(href);
+          return true;
+        },
       },
       onUpdate: () => markDirty(),
       // Transactions (not just selection changes) so toggled marks show at once.
       onTransaction: ({ editor }) => {
         const sel = editor.state.selection;
-        const { from, to, empty } = sel;
         // No text formatting for an empty selection or a selected block like an image.
-        if (empty || !editor.isFocused || 'node' in sel) {
+        if (sel.empty || !editor.isFocused || 'node' in sel) {
           if (bubble.peek()) bubble.value = null;
           return;
         }
-        // Viewport coordinates; the bubble clamps itself to the writing area.
-        const a = editor.view.coordsAtPos(from);
-        const b = editor.view.coordsAtPos(to);
-        bubble.value = { x: (a.left + b.right) / 2, top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom) };
+        bubble.value = around(editor);
       },
       onBlur: () => {
         bubble.value = null;
       },
     });
     instance = editor;
+    // A pane opening or closing moves the text: the toolbar stays with it.
+    const moved = new ResizeObserver(() => bubble.peek() && (bubble.value = around(editor)));
+    moved.observe(host.current!);
     attachBody(
       () => JSON.stringify(editor.getJSON()),
       // A newer version saved elsewhere: swap it in where the cursor was,
@@ -133,6 +158,7 @@ export function Editor() {
       },
     );
     return () => {
+      moved.disconnect();
       attachBody(null);
       instance = null;
       editor.destroy();
@@ -159,7 +185,7 @@ export function Editor() {
     const { doc, plugins } = editor.state;
     editor.view.updateState(EditorState.create({ doc, plugins }));
     bubble.value = null;
-    askTarget.value = null; // a different note: the old selection is gone
+    askTarget.value = linkTarget.value = null; // a different note: the old selection is gone
     // Opened from Ctrl+K on a word match: show where it matched.
     const q = pendingFind.peek();
     pendingFind.value = null;
@@ -168,9 +194,17 @@ export function Editor() {
   });
 
   return (
-    <div class="editor-host" ref={host}>
+    <div
+      class="editor-host"
+      ref={host}
+      onMouseOver={(e) => {
+        const href = linkAt(e);
+        e.currentTarget.title = href ? `${href}\n${modLabel}+click to open` : '';
+      }}
+    >
       <Bubble state={bubble} editor={() => instance} />
       <AskCard editor={() => instance} />
+      <LinkCard editor={() => instance} />
     </div>
   );
 }
