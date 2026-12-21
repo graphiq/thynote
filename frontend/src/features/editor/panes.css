@@ -8,6 +8,10 @@
   display: flex;
   flex-direction: column;
   outline: none;
+  /* Nothing of a pane shows outside it, even while the line between two
+     panes moves. Not contain: its fixed popups must still escape. */
+  overflow: hidden;
+  background: var(--bg);
 }
 .note-pane[hidden] {
   display: none;

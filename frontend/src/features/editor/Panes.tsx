@@ -96,8 +96,12 @@ function PaneHead({ pane }: { pane: NotePane }) {
   return (
     <header
       class="note-pane-head"
-      title="Drag to move this pane"
+      title="Drag to move this pane. Middle-click closes it"
       draggable
+      // Middle-click closes, as it does a browser tab. Its mousedown would
+      // otherwise start Windows' autoscroll.
+      onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+      onAuxClick={(e) => e.button === 1 && void closePane(pane)}
       onDragStart={(e) => startDrag(e, { pane: pane.id, notes: note ? [note.id] : undefined })}
       onContextMenu={(e) =>
         openMenu(e, [
